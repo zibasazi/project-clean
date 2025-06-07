@@ -81,7 +81,6 @@ export function RequestForm() {
 
     if (actualCategoryChanged) {
       form.setValue("subCategory", "", { shouldValidate: false, shouldDirty: false });
-      // Clear out all previously rendered specific field values from the form
       previouslyRenderedSpecificFieldNamesRef.current.forEach(fieldName => {
         form.setValue(fieldName as keyof RequestFormValues, "", { shouldDirty: false });
       });
@@ -97,7 +96,6 @@ export function RequestForm() {
       }
     }
 
-    // Clear form values for specific fields that are about to be removed from UI
     const newSpecificFieldNames = determinedSpecificFields.map(f => f.name);
     previouslyRenderedSpecificFieldNamesRef.current.forEach(oldFieldName => {
       if (!newSpecificFieldNames.includes(oldFieldName)) {
@@ -110,6 +108,15 @@ export function RequestForm() {
 
   }, [watchedCategoryValue, watchedSubCategoryValue, form, selectedCategory?.value]);
 
+  const shouldShowGeneralBudget = React.useMemo(() => {
+    if (selectedCategory?.value === 'real_estate' && watchedSubCategoryValue === 'mortgage_rent') {
+      // This subcategory has specific mortgage and rent fields, so hide general budget.
+      return false;
+    }
+    // Add other conditions here if other categories/subcategories get their own specific price fields.
+    return true; // Show general budget by default.
+  }, [selectedCategory, watchedSubCategoryValue]);
+
   function onSubmit(data: RequestFormValues) {
     console.log("Form submitted:", data);
     setIsSubmitted(true);
@@ -119,7 +126,7 @@ export function RequestForm() {
       variant: "default",
       duration: 5000,
     });
-    form.reset(); // Resets to defaultValues defined in useForm
+    form.reset(); 
     setSelectedCategory(undefined);
     setSubcategories([]);
     setCurrentSpecificFields([]);
@@ -254,26 +261,38 @@ export function RequestForm() {
               </div>
             </Transition>
 
-            <FormField
-              control={form.control}
-              name="budget"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-lg">بودجه مدنظر (تومان - اختیاری)</FormLabel>
-                  <FormControl>
-                    <Input 
-                      placeholder="مثلاً: ۵۰,۰۰۰,۰۰۰ یا توافقی" {...field} 
-                      className="text-base h-12 text-right" 
-                      dir="rtl"
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    در صورت تمایل، بودجه کلی مورد نظر خود را وارد کنید.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <Transition
+              show={shouldShowGeneralBudget}
+              enter="transition-opacity duration-300 ease-out"
+              enterFrom="opacity-0"
+              enterTo="opacity-100"
+              leave="transition-opacity duration-200 ease-in"
+              leaveFrom="opacity-100"
+              leaveTo="opacity-0"
+            >
+              <div className={!shouldShowGeneralBudget ? "hidden" : ""}>
+                <FormField
+                  control={form.control}
+                  name="budget"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-lg">بودجه مدنظر (تومان - اختیاری)</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="مثلاً: ۵۰,۰۰۰,۰۰۰ یا توافقی" {...field} 
+                          className="text-base h-12 text-right" 
+                          dir="rtl"
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        در صورت تمایل، بودجه کلی مورد نظر خود را وارد کنید.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </Transition>
 
             <FormField
               control={form.control}
@@ -304,3 +323,5 @@ export function RequestForm() {
     </Card>
   );
 }
+
+    
