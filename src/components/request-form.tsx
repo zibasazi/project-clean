@@ -36,11 +36,19 @@ const formSchema = z.object({
   subCategory: z.string().optional(),
   budget: z.string().optional(),
   description: z.string({ required_error: "توضیحات الزامی است." }).min(10, "توضیحات باید حداقل ۱۰ کاراکتر باشد."),
-  // Specific fields for real estate
+  // Real estate specific fields
   area: z.string().optional(),
   mortgageAmount: z.string().optional(),
   rentAmount: z.string().optional(),
-  // Add other specific field names here as they are defined in constants.ts
+  // Electronics -> Mobile & Tablet specific fields
+  desiredBrand: z.string().optional(),
+  desiredModel: z.string().optional(),
+  minimumStorage: z.string().optional(), // Stored as string, can be parsed to number if needed
+  // Vehicles -> Car Purchase specific fields
+  desiredCarBrand: z.string().optional(),
+  desiredCarModel: z.string().optional(),
+  maxMileage: z.string().optional(), // Stored as string
+  minManufactureYear: z.string().optional(), // Stored as string
 });
 
 type RequestFormValues = z.infer<typeof formSchema>;
@@ -64,6 +72,13 @@ export function RequestForm() {
       area: "",
       mortgageAmount: "",
       rentAmount: "",
+      desiredBrand: "",
+      desiredModel: "",
+      minimumStorage: "",
+      desiredCarBrand: "",
+      desiredCarModel: "",
+      maxMileage: "",
+      minManufactureYear: "",
     },
   });
 
@@ -110,11 +125,9 @@ export function RequestForm() {
 
   const shouldShowGeneralBudget = React.useMemo(() => {
     if (selectedCategory?.value === 'real_estate' && watchedSubCategoryValue === 'mortgage_rent') {
-      // This subcategory has specific mortgage and rent fields, so hide general budget.
       return false;
     }
-    // Add other conditions here if other categories/subcategories get their own specific price fields.
-    return true; // Show general budget by default.
+    return true;
   }, [selectedCategory, watchedSubCategoryValue]);
 
   function onSubmit(data: RequestFormValues) {
@@ -186,9 +199,10 @@ export function RequestForm() {
                 </FormItem>
               )}
             />
-
+            
             <Transition
               show={!!(selectedCategory && subcategories.length > 0)}
+              as={React.Fragment}
               enter="transition-opacity duration-300 ease-out"
               enterFrom="opacity-0"
               enterTo="opacity-100"
@@ -196,7 +210,7 @@ export function RequestForm() {
               leaveFrom="opacity-100"
               leaveTo="opacity-0"
             >
-              <div className={ !(selectedCategory && subcategories.length > 0) ? "hidden" : ""}>
+              <div>
                 {selectedCategory && subcategories.length > 0 && (
                   <FormField
                     control={form.control}
@@ -228,6 +242,7 @@ export function RequestForm() {
             
             <Transition
               show={currentSpecificFields.length > 0}
+              as={React.Fragment}
               enter="transition-opacity duration-300 ease-out"
               enterFrom="opacity-0"
               enterTo="opacity-100"
@@ -251,6 +266,7 @@ export function RequestForm() {
                             className="text-base h-12 text-right"
                             dir="rtl"
                             type={sField.type === 'number' ? 'number' : 'text'}
+                            value={formHookField.value || ''}
                           />
                         </FormControl>
                         <FormMessage />
@@ -263,6 +279,7 @@ export function RequestForm() {
 
             <Transition
               show={shouldShowGeneralBudget}
+              as={React.Fragment}
               enter="transition-opacity duration-300 ease-out"
               enterFrom="opacity-0"
               enterTo="opacity-100"
@@ -270,27 +287,30 @@ export function RequestForm() {
               leaveFrom="opacity-100"
               leaveTo="opacity-0"
             >
-              <div className={!shouldShowGeneralBudget ? "hidden" : ""}>
-                <FormField
-                  control={form.control}
-                  name="budget"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-base font-medium">بودجه مدنظر (تومان - اختیاری)</FormLabel>
-                      <FormControl>
-                        <Input 
-                          placeholder="مثلاً: ۵۰,۰۰۰,۰۰۰ یا توافقی" {...field} 
-                          className="text-base h-12 text-right" 
-                          dir="rtl"
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        در صورت تمایل، بودجه کلی مورد نظر خود را وارد کنید.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+              <div>
+                {shouldShowGeneralBudget && (
+                    <FormField
+                    control={form.control}
+                    name="budget"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel className="text-base font-medium">بودجه مدنظر (تومان - اختیاری)</FormLabel>
+                        <FormControl>
+                            <Input 
+                            placeholder="مثلاً: ۵۰,۰۰۰,۰۰۰ یا توافقی" {...field} 
+                            className="text-base h-12 text-right" 
+                            dir="rtl"
+                            value={field.value || ''}
+                            />
+                        </FormControl>
+                        <FormDescription>
+                            در صورت تمایل، بودجه کلی مورد نظر خود را وارد کنید.
+                        </FormDescription>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                )}
               </div>
             </Transition>
 
@@ -305,6 +325,7 @@ export function RequestForm() {
                       placeholder="جزئیات کامل درخواست خود را اینجا بنویسید. هرچه دقیق‌تر، بهتر..."
                       className="min-h-[150px] text-base leading-relaxed p-4"
                       {...field}
+                      value={field.value || ''}
                     />
                   </FormControl>
                    <FormDescription>
@@ -323,3 +344,4 @@ export function RequestForm() {
     </Card>
   );
 }
+

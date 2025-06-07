@@ -56,8 +56,6 @@ export const CATEGORIES: Category[] = [
         label: 'خرید/اجاره تجاری و اداری',
         specificFields: [
           { name: 'area', label: 'منطقه', type: 'text', placeholder: 'مثلاً: ونک، جردن' },
-          // Could add rent/mortgage here too if 'اجاره' is part of it.
-          // For now, users can use the general budget field or description.
         ],
       },
     ],
@@ -66,7 +64,15 @@ export const CATEGORIES: Category[] = [
     value: 'electronics',
     label: 'لوازم الکترونیکی',
     subCategories: [
-      { value: 'mobile_tablet', label: 'موبایل و تبلت' },
+      {
+        value: 'mobile_tablet',
+        label: 'موبایل و تبلت',
+        specificFields: [
+          { name: 'desiredBrand', label: 'برند مدنظر', type: 'text', placeholder: 'مثلاً: سامسونگ، اپل' },
+          { name: 'desiredModel', label: 'مدل مدنظر (اختیاری)', type: 'text', placeholder: 'مثلاً: Galaxy S23, iPhone 14 Pro' },
+          { name: 'minimumStorage', label: 'حداقل حافظه داخلی (گیگابایت - اختیاری)', type: 'number', placeholder: 'مثلاً: 128' },
+        ]
+      },
       { value: 'computer_laptop', label: 'کامپیوتر و لپ‌تاپ' },
       { value: 'home_appliances', label: 'صوتی و تصویری و لوازم خانگی برقی' },
       { value: 'game_console', label: 'کنسول بازی' },
@@ -87,7 +93,16 @@ export const CATEGORIES: Category[] = [
     value: 'vehicles',
     label: 'وسایل نقلیه',
     subCategories: [
-      { value: 'car_purchase', label: 'خرید خودرو' },
+      {
+        value: 'car_purchase',
+        label: 'خرید خودرو',
+        specificFields: [
+          { name: 'desiredCarBrand', label: 'برند خودروی مدنظر', type: 'text', placeholder: 'مثلاً: ایران خودرو، سایپا، BMW' },
+          { name: 'desiredCarModel', label: 'مدل خودروی مدنظر (اختیاری)', type: 'text', placeholder: 'مثلاً: پژو پارس، تیبا، X3' },
+          { name: 'maxMileage', label: 'حداکثر کارکرد (کیلومتر - اختیاری)', type: 'number', placeholder: 'مثلاً: 50000' },
+          { name: 'minManufactureYear', label: 'سال ساخت (از - اختیاری)', type: 'number', placeholder: 'مثلاً: 1398' },
+        ]
+      },
       { value: 'motorcycle_purchase', label: 'خرید موتور سیکلت' },
       { value: 'car_parts', label: 'قطعات یدکی خودرو' },
     ],
