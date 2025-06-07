@@ -161,13 +161,13 @@ export function RequestForm() {
       </CardHeader>
       <CardContent>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField
               control={form.control}
               name="category"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-lg">دسته بندی اصلی</FormLabel>
+                  <FormLabel className="text-base font-medium">دسته بندی اصلی</FormLabel>
                   <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value} dir="rtl">
                     <FormControl>
                       <SelectTrigger className="text-base h-12">
@@ -203,7 +203,7 @@ export function RequestForm() {
                     name="subCategory"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-lg">زیردسته</FormLabel>
+                        <FormLabel className="text-base font-medium">زیردسته</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value} dir="rtl">
                           <FormControl>
                             <SelectTrigger className="text-base h-12">
@@ -235,7 +235,7 @@ export function RequestForm() {
               leaveFrom="opacity-100"
               leaveTo="opacity-0"
             >
-              <div className={`space-y-8 ${currentSpecificFields.length === 0 ? 'hidden' : 'mt-8'}`}>
+              <div className={`space-y-6 ${currentSpecificFields.length === 0 ? 'hidden' : 'mt-6'}`}>
                 {currentSpecificFields.map((sField) => (
                   <FormField
                     key={sField.name}
@@ -243,7 +243,7 @@ export function RequestForm() {
                     name={sField.name as keyof RequestFormValues}
                     render={({ field: formHookField }) => (
                       <FormItem>
-                        <FormLabel className="text-lg">{sField.label}</FormLabel>
+                        <FormLabel className="text-base font-medium">{sField.label}</FormLabel>
                         <FormControl>
                           <Input
                             placeholder={sField.placeholder || ''}
@@ -276,7 +276,7 @@ export function RequestForm() {
                   name="budget"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-lg">بودجه مدنظر (تومان - اختیاری)</FormLabel>
+                      <FormLabel className="text-base font-medium">بودجه مدنظر (تومان - اختیاری)</FormLabel>
                       <FormControl>
                         <Input 
                           placeholder="مثلاً: ۵۰,۰۰۰,۰۰۰ یا توافقی" {...field} 
@@ -299,7 +299,7 @@ export function RequestForm() {
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-lg">توضیحات کامل و مشخصات</FormLabel>
+                  <FormLabel className="text-base font-medium">توضیحات کامل و مشخصات</FormLabel>
                   <FormControl>
                     <Textarea
                       placeholder="جزئیات کامل درخواست خود را اینجا بنویسید. هرچه دقیق‌تر، بهتر..."
@@ -314,7 +314,7 @@ export function RequestForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full h-14 text-xl font-semibold bg-accent hover:bg-accent/90 text-accent-foreground transition-all duration-300 ease-in-out transform hover:scale-105">
+            <Button type="submit" className="w-full h-14 text-lg font-semibold bg-accent hover:bg-accent/90 text-accent-foreground transition-all duration-300 ease-in-out transform hover:scale-105">
               ثبت و ارسال درخواست
             </Button>
           </form>
@@ -323,5 +323,3 @@ export function RequestForm() {
     </Card>
   );
 }
-
-    
