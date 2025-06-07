@@ -31,7 +31,8 @@ import { useToast } from "@/hooks/use-toast";
 import { CATEGORIES, type Category, type SubCategory, type FormFieldDefinition } from "@/lib/constants";
 import { CheckCircle } from "lucide-react";
 
-const formSchema = z.object({
+// Base schema
+const baseFormSchema = {
   category: z.string({ required_error: "انتخاب دسته بندی الزامی است." }).min(1, "انتخاب دسته بندی الزامی است."),
   subCategory: z.string().optional(),
   budget: z.string().optional(),
@@ -40,18 +41,42 @@ const formSchema = z.object({
   area: z.string().optional(),
   mortgageAmount: z.string().optional(),
   rentAmount: z.string().optional(),
+  minAreaSize: z.string().optional(),
+  numberOfRooms: z.string().optional(),
+  minAreaSizeRent: z.string().optional(),
+  numberOfRoomsRent: z.string().optional(),
+  landUsage: z.string().optional(),
+  commercialType: z.string().optional(),
   // Electronics -> Mobile & Tablet specific fields
   desiredBrand: z.string().optional(),
   desiredModel: z.string().optional(),
-  minimumStorage: z.string().optional(), // Stored as string, can be parsed to number if needed
+  minimumStorage: z.string().optional(),
+  condition: z.string().optional(),
+  // Electronics -> Computer & Laptop specific fields
+  computerType: z.string().optional(),
+  pcBrand: z.string().optional(),
+  minRam: z.string().optional(),
+  processorFamily: z.string().optional(),
+  // Services -> Educational specific fields
+  subjectNeeded: z.string().optional(),
+  educationLevel: z.string().optional(),
+  preferredTime: z.string().optional(),
   // Vehicles -> Car Purchase specific fields
   desiredCarBrand: z.string().optional(),
   desiredCarModel: z.string().optional(),
-  maxMileage: z.string().optional(), // Stored as string
-  minManufactureYear: z.string().optional(), // Stored as string
-});
+  maxMileage: z.string().optional(),
+  minManufactureYear: z.string().optional(),
+  carColor: z.string().optional(),
+};
+
+const formSchema = z.object(baseFormSchema);
 
 type RequestFormValues = z.infer<typeof formSchema>;
+
+const ALL_SPECIFIC_FIELD_NAMES = Object.keys(baseFormSchema).filter(
+  key => !['category', 'subCategory', 'budget', 'description'].includes(key)
+) as Array<keyof Omit<RequestFormValues, 'category' | 'subCategory' | 'budget' | 'description'>>;
+
 
 export function RequestForm() {
   const { toast } = useToast();
@@ -60,8 +85,6 @@ export function RequestForm() {
   const [currentSpecificFields, setCurrentSpecificFields] = React.useState<FormFieldDefinition[]>([]);
   const [isSubmitted, setIsSubmitted] = React.useState(false);
   
-  const previouslyRenderedSpecificFieldNamesRef = React.useRef<string[]>([]);
-
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -69,16 +92,32 @@ export function RequestForm() {
       subCategory: "",
       budget: "",
       description: "",
+      // Initialize all potential specific fields to empty
       area: "",
       mortgageAmount: "",
       rentAmount: "",
+      minAreaSize: "",
+      numberOfRooms: "",
+      minAreaSizeRent: "",
+      numberOfRoomsRent: "",
+      landUsage: "",
+      commercialType: "",
       desiredBrand: "",
       desiredModel: "",
       minimumStorage: "",
+      condition: "",
+      computerType: "",
+      pcBrand: "",
+      minRam: "",
+      processorFamily: "",
+      subjectNeeded: "",
+      educationLevel: "",
+      preferredTime: "",
       desiredCarBrand: "",
       desiredCarModel: "",
       maxMileage: "",
       minManufactureYear: "",
+      carColor: "",
     },
   });
 
@@ -87,51 +126,96 @@ export function RequestForm() {
 
   React.useEffect(() => {
     const newCategory = CATEGORIES.find((c) => c.value === watchedCategoryValue);
-    
-    const actualCategoryChanged = newCategory?.value !== selectedCategory?.value;
-    setSelectedCategory(newCategory);
+    const categoryChanged = newCategory?.value !== selectedCategory?.value;
 
-    const newSubcategories = newCategory?.subCategories || [];
-    setSubcategories(newSubcategories);
-
-    if (actualCategoryChanged) {
-      form.setValue("subCategory", "", { shouldValidate: false, shouldDirty: false });
-      previouslyRenderedSpecificFieldNamesRef.current.forEach(fieldName => {
-        form.setValue(fieldName as keyof RequestFormValues, "", { shouldDirty: false });
+    if (categoryChanged) {
+      // Reset subCategory and all specific fields if category changes
+      form.setValue("subCategory", "", { shouldValidate: true, shouldDirty: true });
+      ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
+        form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
       });
+      setSelectedCategory(newCategory);
+      setSubcategories(newCategory?.subCategories || []);
+      setCurrentSpecificFields(newCategory?.specificFields || []); // Handle categories with direct specific fields
+    } else {
+      setSelectedCategory(newCategory);
+      setSubcategories(newCategory?.subCategories || []);
     }
     
+    // Determine specific fields based on category and subCategory
     let determinedSpecificFields: FormFieldDefinition[] = [];
     if (newCategory) {
-      if (watchedSubCategoryValue) {
-        const subCat = newCategory.subCategories?.find(sc => sc.value === watchedSubCategoryValue);
+      if (watchedSubCategoryValue && newCategory.subCategories?.length) {
+        const subCat = newCategory.subCategories.find(sc => sc.value === watchedSubCategoryValue);
         determinedSpecificFields = subCat?.specificFields || [];
+         // If subcategory changes, reset only fields not in the new subcategory's specificFields
+        if (!categoryChanged) {
+            const currentSubCatFields = determinedSpecificFields.map(f => f.name);
+            ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
+                if (!currentSubCatFields.includes(fieldName)) {
+                    form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
+                }
+            });
+        }
+
       } else if ((!newCategory.subCategories || newCategory.subCategories.length === 0) && newCategory.specificFields) {
+        // Category has specific fields but no subcategories, or no subcategory selected yet
         determinedSpecificFields = newCategory.specificFields;
+         if (!categoryChanged) { // only reset if subcategory was deselected or category has no subcategories
+            const currentCatFields = determinedSpecificFields.map(f => f.name);
+            ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
+                if (!currentCatFields.includes(fieldName)) {
+                    form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
+                }
+            });
+        }
+      } else if (!watchedSubCategoryValue && !categoryChanged) {
+        // Subcategory was deselected, clear all specific fields
+        ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
+            form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
+        });
       }
+    } else {
+        // No category selected, clear all specific fields
+        ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
+            form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
+        });
     }
-
-    const newSpecificFieldNames = determinedSpecificFields.map(f => f.name);
-    previouslyRenderedSpecificFieldNamesRef.current.forEach(oldFieldName => {
-      if (!newSpecificFieldNames.includes(oldFieldName)) {
-        form.setValue(oldFieldName as keyof RequestFormValues, "", { shouldDirty: false });
-      }
-    });
-
     setCurrentSpecificFields(determinedSpecificFields);
-    previouslyRenderedSpecificFieldNamesRef.current = newSpecificFieldNames;
 
   }, [watchedCategoryValue, watchedSubCategoryValue, form, selectedCategory?.value]);
+
 
   const shouldShowGeneralBudget = React.useMemo(() => {
     if (selectedCategory?.value === 'real_estate' && watchedSubCategoryValue === 'mortgage_rent') {
       return false;
     }
-    return true;
-  }, [selectedCategory, watchedSubCategoryValue]);
+    // Also hide general budget if specific fields for pricing are present in currentSpecificFields
+    const hasSpecificPriceField = currentSpecificFields.some(field => 
+      field.name === 'mortgageAmount' || field.name === 'rentAmount' // Add other specific price fields if any
+    );
+    if (hasSpecificPriceField) return false;
+
+    return true; // Show by default if no specific condition hides it
+  }, [selectedCategory, watchedSubCategoryValue, currentSpecificFields]);
 
   function onSubmit(data: RequestFormValues) {
-    console.log("Form submitted:", data);
+    const relevantData: Partial<RequestFormValues> = {
+      category: data.category,
+      description: data.description,
+    };
+    if (data.subCategory) {
+      relevantData.subCategory = data.subCategory;
+    }
+    if (shouldShowGeneralBudget && data.budget) {
+      relevantData.budget = data.budget;
+    }
+    currentSpecificFields.forEach(field => {
+      if (data[field.name as keyof RequestFormValues]) {
+        relevantData[field.name as keyof RequestFormValues] = data[field.name as keyof RequestFormValues];
+      }
+    });
+    console.log("Form submitted:", relevantData);
     setIsSubmitted(true);
     toast({
       title: "درخواست شما ثبت شد!",
@@ -139,18 +223,19 @@ export function RequestForm() {
       variant: "default",
       duration: 5000,
     });
+    
+    // Reset form fields to their default empty values
     form.reset(); 
     setSelectedCategory(undefined);
     setSubcategories([]);
     setCurrentSpecificFields([]);
-    previouslyRenderedSpecificFieldNamesRef.current = [];
-    
+        
     setTimeout(() => setIsSubmitted(false), 6000);
   }
 
   if (isSubmitted) {
     return (
-      <Card className="w-full max-w-2xl p-6 sm:p-8 md:p-10 bg-white/70 backdrop-blur-xl border border-white/50 rounded-2xl shadow-2xl text-center animate-in fade-in duration-500">
+      <Card className="w-full max-w-2xl p-6 sm:p-8 md:p-10 bg-card backdrop-blur-xl border border-border/50 rounded-2xl shadow-2xl text-center animate-in fade-in duration-500">
         <CardHeader>
           <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-primary/10 mb-4">
             <CheckCircle className="h-10 w-10 text-primary" />
@@ -165,7 +250,7 @@ export function RequestForm() {
   }
 
   return (
-    <Card className="w-full p-6 sm:p-8 md:p-10 bg-white/70 backdrop-blur-xl border border-white/50 rounded-2xl shadow-2xl animate-in fade-in duration-500">
+    <Card className="w-full p-6 sm:p-8 md:p-10 bg-card backdrop-blur-xl border-border/50 rounded-2xl shadow-2xl animate-in fade-in duration-500">
       <CardHeader className="mb-6">
         <CardTitle className="font-headline text-3xl text-center text-primary tracking-tight">فرم ثبت درخواست</CardTitle>
         <CardDescription className="text-center text-lg text-foreground/80 mt-2">
@@ -181,7 +266,7 @@ export function RequestForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="text-base font-medium">دسته بندی اصلی</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value} dir="rtl">
+                  <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl">
                     <FormControl>
                       <SelectTrigger className="text-base h-12">
                         <SelectValue placeholder="یک دسته بندی انتخاب کنید..." />
@@ -218,7 +303,7 @@ export function RequestForm() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-base font-medium">زیردسته</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value} dir="rtl">
+                        <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl">
                           <FormControl>
                             <SelectTrigger className="text-base h-12">
                               <SelectValue placeholder={`یک زیردسته برای ${selectedCategory.label} انتخاب کنید...`} />
@@ -259,16 +344,33 @@ export function RequestForm() {
                     render={({ field: formHookField }) => (
                       <FormItem>
                         <FormLabel className="text-base font-medium">{sField.label}</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder={sField.placeholder || ''}
-                            {...formHookField}
-                            className="text-base h-12 text-right"
-                            dir="rtl"
-                            type={sField.type === 'number' ? 'number' : 'text'}
-                            value={formHookField.value || ''}
-                          />
-                        </FormControl>
+                        {sField.type === 'select' && sField.options ? (
+                           <Select onValueChange={formHookField.onChange} value={formHookField.value || ""} dir="rtl">
+                             <FormControl>
+                               <SelectTrigger className="text-base h-12">
+                                 <SelectValue placeholder={sField.placeholder || `انتخاب ${sField.label}...`} />
+                               </SelectTrigger>
+                             </FormControl>
+                             <SelectContent>
+                               {sField.options.map((option) => (
+                                 <SelectItem key={option.value} value={option.value} className="text-base text-right">
+                                   {option.label}
+                                 </SelectItem>
+                               ))}
+                             </SelectContent>
+                           </Select>
+                        ) : (
+                          <FormControl>
+                            <Input
+                              placeholder={sField.placeholder || ''}
+                              {...formHookField}
+                              className="text-base h-12 text-right"
+                              dir="rtl"
+                              type={sField.type === 'number' ? 'number' : 'text'}
+                              value={formHookField.value || ''}
+                            />
+                          </FormControl>
+                        )}
                         <FormMessage />
                       </FormItem>
                     )}
@@ -344,4 +446,3 @@ export function RequestForm() {
     </Card>
   );
 }
-
