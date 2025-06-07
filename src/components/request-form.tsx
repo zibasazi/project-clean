@@ -429,7 +429,7 @@ export function RequestForm() {
 
   if (isSubmitted) {
     return (
-      <Card className="w-full max-w-2xl p-6 sm:p-8 md:p-10 bg-card backdrop-blur-xl border border-border/50 rounded-2xl shadow-2xl text-center animate-in fade-in duration-500">
+      <Card className="w-full max-w-2xl p-6 sm:p-8 md:p-10 bg-card/75 dark:bg-card/75 backdrop-blur-lg border-border/40 rounded-2xl shadow-xl text-center animate-in fade-in duration-500">
         <CardHeader>
           <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-primary/10 mb-4">
             <CheckCircle className="h-10 w-10 text-primary" />
@@ -444,7 +444,7 @@ export function RequestForm() {
   }
 
   return (
-    <Card className="w-full p-6 sm:p-8 md:p-10 bg-card backdrop-blur-xl border-border/50 rounded-2xl shadow-2xl animate-in fade-in duration-500">
+    <Card className="w-full p-6 sm:p-8 md:p-10 bg-card/75 dark:bg-card/75 backdrop-blur-lg border-border/40 rounded-2xl shadow-xl animate-in fade-in duration-500">
       <CardHeader className="mb-6">
         <CardTitle className="font-headline text-3xl text-center text-primary tracking-tight">فرم ثبت درخواست</CardTitle>
         <CardDescription className="text-center text-lg text-foreground/80 mt-2">
@@ -641,7 +641,10 @@ export function RequestForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full h-14 text-lg font-semibold bg-accent hover:bg-accent/90 text-accent-foreground transition-all duration-300 ease-in-out transform hover:scale-105">
+            <Button 
+              type="submit" 
+              className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-accent-foreground shadow-md hover:shadow-lg transition-all duration-300 ease-in-out transform hover:scale-105"
+            >
               ثبت و ارسال درخواست
             </Button>
           </form>
@@ -650,5 +653,3 @@ export function RequestForm() {
     </Card>
   );
 }
-
-    
