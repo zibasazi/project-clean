@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -153,32 +154,34 @@ export function RequestForm() {
               leaveFrom="opacity-100"
               leaveTo="opacity-0"
             >
-              {selectedCategory && subcategories.length > 0 && (
-                <FormField
-                  control={form.control}
-                  name="subCategory"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-lg">زیردسته (اختیاری)</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value} dir="rtl">
-                        <FormControl>
-                          <SelectTrigger className="text-base h-12">
-                            <SelectValue placeholder={`یک زیردسته برای ${selectedCategory.label} انتخاب کنید...`} />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {subcategories.map((subCat) => (
-                            <SelectItem key={subCat.value} value={subCat.value} className="text-base text-right">
-                              {subCat.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
+              <div> {/* This div ensures Transition has a child that can accept a ref */}
+                {selectedCategory && subcategories.length > 0 && (
+                  <FormField
+                    control={form.control}
+                    name="subCategory"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-lg">زیردسته (اختیاری)</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value} dir="rtl">
+                          <FormControl>
+                            <SelectTrigger className="text-base h-12">
+                              <SelectValue placeholder={`یک زیردسته برای ${selectedCategory.label} انتخاب کنید...`} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {subcategories.map((subCat) => (
+                              <SelectItem key={subCat.value} value={subCat.value} className="text-base text-right">
+                                {subCat.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+              </div>
             </Transition>
 
             <FormField
@@ -231,3 +234,5 @@ export function RequestForm() {
     </Card>
   );
 }
+
+    
