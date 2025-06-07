@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Transition } from '@headlessui/react';
 
-
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -29,15 +28,19 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { CATEGORIES, type Category, type SubCategory } from "@/lib/constants";
+import { CATEGORIES, type Category, type SubCategory, type FormFieldDefinition } from "@/lib/constants";
 import { CheckCircle } from "lucide-react";
-
 
 const formSchema = z.object({
   category: z.string({ required_error: "انتخاب دسته بندی الزامی است." }).min(1, "انتخاب دسته بندی الزامی است."),
   subCategory: z.string().optional(),
   budget: z.string().optional(),
   description: z.string({ required_error: "توضیحات الزامی است." }).min(10, "توضیحات باید حداقل ۱۰ کاراکتر باشد."),
+  // Specific fields for real estate
+  area: z.string().optional(),
+  mortgageAmount: z.string().optional(),
+  rentAmount: z.string().optional(),
+  // Add other specific field names here as they are defined in constants.ts
 });
 
 type RequestFormValues = z.infer<typeof formSchema>;
@@ -46,8 +49,10 @@ export function RequestForm() {
   const { toast } = useToast();
   const [selectedCategory, setSelectedCategory] = React.useState<Category | undefined>(undefined);
   const [subcategories, setSubcategories] = React.useState<SubCategory[]>([]);
+  const [currentSpecificFields, setCurrentSpecificFields] = React.useState<FormFieldDefinition[]>([]);
   const [isSubmitted, setIsSubmitted] = React.useState(false);
-
+  
+  const previouslyRenderedSpecificFieldNamesRef = React.useRef<string[]>([]);
 
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(formSchema),
@@ -56,39 +61,70 @@ export function RequestForm() {
       subCategory: "",
       budget: "",
       description: "",
+      area: "",
+      mortgageAmount: "",
+      rentAmount: "",
     },
   });
 
-  const watchCategory = form.watch("category");
+  const watchedCategoryValue = form.watch("category");
+  const watchedSubCategoryValue = form.watch("subCategory");
 
   React.useEffect(() => {
-    if (watchCategory) {
-      const category = CATEGORIES.find((c) => c.value === watchCategory);
-      setSelectedCategory(category);
-      setSubcategories(category?.subCategories || []);
-      form.setValue("subCategory", ""); // Reset subcategory when category changes
-    } else {
-      setSelectedCategory(undefined);
-      setSubcategories([]);
+    const newCategory = CATEGORIES.find((c) => c.value === watchedCategoryValue);
+    
+    const actualCategoryChanged = newCategory?.value !== selectedCategory?.value;
+    setSelectedCategory(newCategory);
+
+    const newSubcategories = newCategory?.subCategories || [];
+    setSubcategories(newSubcategories);
+
+    if (actualCategoryChanged) {
+      form.setValue("subCategory", "", { shouldValidate: false, shouldDirty: false });
+      // Clear out all previously rendered specific field values from the form
+      previouslyRenderedSpecificFieldNamesRef.current.forEach(fieldName => {
+        form.setValue(fieldName as keyof RequestFormValues, "", { shouldDirty: false });
+      });
     }
-  }, [watchCategory, form]);
+    
+    let determinedSpecificFields: FormFieldDefinition[] = [];
+    if (newCategory) {
+      if (watchedSubCategoryValue) {
+        const subCat = newCategory.subCategories?.find(sc => sc.value === watchedSubCategoryValue);
+        determinedSpecificFields = subCat?.specificFields || [];
+      } else if ((!newCategory.subCategories || newCategory.subCategories.length === 0) && newCategory.specificFields) {
+        determinedSpecificFields = newCategory.specificFields;
+      }
+    }
+
+    // Clear form values for specific fields that are about to be removed from UI
+    const newSpecificFieldNames = determinedSpecificFields.map(f => f.name);
+    previouslyRenderedSpecificFieldNamesRef.current.forEach(oldFieldName => {
+      if (!newSpecificFieldNames.includes(oldFieldName)) {
+        form.setValue(oldFieldName as keyof RequestFormValues, "", { shouldDirty: false });
+      }
+    });
+
+    setCurrentSpecificFields(determinedSpecificFields);
+    previouslyRenderedSpecificFieldNamesRef.current = newSpecificFieldNames;
+
+  }, [watchedCategoryValue, watchedSubCategoryValue, form, selectedCategory?.value]);
 
   function onSubmit(data: RequestFormValues) {
     console.log("Form submitted:", data);
-    // Here you would typically send data to a server/API or Genkit flow
-    // For now, simulate submission success
     setIsSubmitted(true);
     toast({
       title: "درخواست شما ثبت شد!",
       description: "درخواست شما با موفقیت برای بررسی ارسال گردید.",
-      variant: "default", // 'default' variant uses primary color accents
+      variant: "default",
       duration: 5000,
     });
-    form.reset();
+    form.reset(); // Resets to defaultValues defined in useForm
     setSelectedCategory(undefined);
     setSubcategories([]);
+    setCurrentSpecificFields([]);
+    previouslyRenderedSpecificFieldNamesRef.current = [];
     
-    // Revert back to form after a delay
     setTimeout(() => setIsSubmitted(false), 6000);
   }
 
@@ -108,7 +144,6 @@ export function RequestForm() {
     );
   }
 
-
   return (
     <Card className="w-full p-6 sm:p-8 md:p-10 bg-white/70 backdrop-blur-xl border border-white/50 rounded-2xl shadow-2xl animate-in fade-in duration-500">
       <CardHeader className="mb-6">
@@ -126,7 +161,7 @@ export function RequestForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="text-lg">دسته بندی اصلی</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value} dir="rtl">
+                  <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value} dir="rtl">
                     <FormControl>
                       <SelectTrigger className="text-base h-12">
                         <SelectValue placeholder="یک دسته بندی انتخاب کنید..." />
@@ -154,15 +189,15 @@ export function RequestForm() {
               leaveFrom="opacity-100"
               leaveTo="opacity-0"
             >
-              <div> {/* This div ensures Transition has a child that can accept a ref */}
+              <div className={ !(selectedCategory && subcategories.length > 0) ? "hidden" : ""}>
                 {selectedCategory && subcategories.length > 0 && (
                   <FormField
                     control={form.control}
                     name="subCategory"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-lg">زیردسته (اختیاری)</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value} dir="rtl">
+                        <FormLabel className="text-lg">زیردسته</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value} dir="rtl">
                           <FormControl>
                             <SelectTrigger className="text-base h-12">
                               <SelectValue placeholder={`یک زیردسته برای ${selectedCategory.label} انتخاب کنید...`} />
@@ -183,6 +218,41 @@ export function RequestForm() {
                 )}
               </div>
             </Transition>
+            
+            <Transition
+              show={currentSpecificFields.length > 0}
+              enter="transition-opacity duration-300 ease-out"
+              enterFrom="opacity-0"
+              enterTo="opacity-100"
+              leave="transition-opacity duration-200 ease-in"
+              leaveFrom="opacity-100"
+              leaveTo="opacity-0"
+            >
+              <div className={`space-y-8 ${currentSpecificFields.length === 0 ? 'hidden' : 'mt-8'}`}>
+                {currentSpecificFields.map((sField) => (
+                  <FormField
+                    key={sField.name}
+                    control={form.control}
+                    name={sField.name as keyof RequestFormValues}
+                    render={({ field: formHookField }) => (
+                      <FormItem>
+                        <FormLabel className="text-lg">{sField.label}</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder={sField.placeholder || ''}
+                            {...formHookField}
+                            className="text-base h-12 text-right"
+                            dir="rtl"
+                            type={sField.type === 'number' ? 'number' : 'text'}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ))}
+              </div>
+            </Transition>
 
             <FormField
               control={form.control}
@@ -198,7 +268,7 @@ export function RequestForm() {
                     />
                   </FormControl>
                   <FormDescription>
-                    در صورت تمایل، بودجه مورد نظر خود را وارد کنید.
+                    در صورت تمایل، بودجه کلی مورد نظر خود را وارد کنید.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -234,5 +304,3 @@ export function RequestForm() {
     </Card>
   );
 }
-
-    

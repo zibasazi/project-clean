@@ -1,12 +1,26 @@
+
+import type * as z from 'zod';
+
+export type FormFieldDefinition = {
+  name: string;
+  label: string;
+  type: 'text' | 'number' | 'select';
+  placeholder?: string;
+  options?: Array<{ value: string; label: string }>;
+  validation?: z.ZodTypeAny;
+};
+
 export type SubCategory = {
   value: string;
   label: string;
+  specificFields?: FormFieldDefinition[];
 };
 
 export type Category = {
   value: string;
   label: string;
   subCategories?: SubCategory[];
+  specificFields?: FormFieldDefinition[];
 };
 
 export const CATEGORIES: Category[] = [
@@ -14,10 +28,38 @@ export const CATEGORIES: Category[] = [
     value: 'real_estate',
     label: 'املاک',
     subCategories: [
-      { value: 'apartment_purchase', label: 'خرید آپارتمان' },
-      { value: 'mortgage_rent', label: 'رهن و اجاره آپارتمان/خانه' },
-      { value: 'land_purchase', label: 'خرید زمین/کلنگی' },
-      { value: 'commercial_purchase_rent', label: 'خرید/اجاره تجاری و اداری' },
+      {
+        value: 'apartment_purchase',
+        label: 'خرید آپارتمان',
+        specificFields: [
+          { name: 'area', label: 'منطقه', type: 'text', placeholder: 'مثلاً: سعادت آباد، مرکز شهر' },
+        ],
+      },
+      {
+        value: 'mortgage_rent',
+        label: 'رهن و اجاره آپارتمان/خانه',
+        specificFields: [
+          { name: 'area', label: 'منطقه', type: 'text', placeholder: 'مثلاً: سعادت آباد، مرکز شهر' },
+          { name: 'mortgageAmount', label: 'مبلغ رهن (تومان)', type: 'text', placeholder: 'مثلاً: ۵۰۰,۰۰۰,۰۰۰ یا توافقی' },
+          { name: 'rentAmount', label: 'مبلغ اجاره ماهانه (تومان)', type: 'text', placeholder: 'مثلاً: ۱۰,۰۰۰,۰۰۰ یا توافقی' },
+        ],
+      },
+      {
+        value: 'land_purchase',
+        label: 'خرید زمین/کلنگی',
+        specificFields: [
+          { name: 'area', label: 'منطقه', type: 'text', placeholder: 'مثلاً: شمال، لواسان' },
+        ],
+      },
+      {
+        value: 'commercial_purchase_rent',
+        label: 'خرید/اجاره تجاری و اداری',
+        specificFields: [
+          { name: 'area', label: 'منطقه', type: 'text', placeholder: 'مثلاً: ونک، جردن' },
+          // Could add rent/mortgage here too if 'اجاره' is part of it.
+          // For now, users can use the general budget field or description.
+        ],
+      },
     ],
   },
   {
