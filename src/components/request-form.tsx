@@ -57,16 +57,130 @@ const baseFormSchema = {
   pcBrand: z.string().optional(),
   minRam: z.string().optional(),
   processorFamily: z.string().optional(),
-  // Services -> Educational specific fields
-  subjectNeeded: z.string().optional(),
-  educationLevel: z.string().optional(),
-  preferredTime: z.string().optional(),
+  conditionElectronics: z.string().optional(),
+  // Electronics -> Audio/Video specific fields
+  itemTypeAudioVideo: z.string().optional(),
+  brandAudioVideo: z.string().optional(),
+  modelAudioVideo: z.string().optional(),
+  conditionElectronicsAV: z.string().optional(),
+  // Electronics -> Home Appliances Electric specific fields
+  applianceTypeElec: z.string().optional(),
+  brandApplianceElec: z.string().optional(),
+  conditionElectronicsAppliance: z.string().optional(),
+  // Electronics -> Game Console specific fields
+  consoleItemType: z.string().optional(),
+  consoleBrand: z.string().optional(),
+  consoleModel_GameTitle: z.string().optional(),
+  conditionElectronicsConsole: z.string().optional(),
   // Vehicles -> Car Purchase specific fields
   desiredCarBrand: z.string().optional(),
   desiredCarModel: z.string().optional(),
   maxMileage: z.string().optional(),
   minManufactureYear: z.string().optional(),
   carColor: z.string().optional(),
+  // Vehicles -> Motorcycle Purchase specific fields
+  motorcycleBrand: z.string().optional(),
+  motorcycleModel: z.string().optional(),
+  maxMileageMotor: z.string().optional(),
+  minManufactureYearMotor: z.string().optional(),
+  motorcycleType: z.string().optional(),
+  // Vehicles -> Car Parts specific fields
+  partName: z.string().optional(),
+  vehicleBrandForPart: z.string().optional(),
+  vehicleModelForPart: z.string().optional(),
+  partCondition: z.string().optional(),
+  // Vehicles -> Car Rental specific fields
+  carTypeNeededRental: z.string().optional(),
+  rentalDuration: z.string().optional(),
+  rentalLocation: z.string().optional(),
+  // Home & Kitchen -> Furniture specific fields
+  furnitureType: z.string().optional(),
+  materialFurniture: z.string().optional(),
+  styleFurniture: z.string().optional(),
+  // Home & Kitchen -> Kitchenware specific fields
+  kitchenwareType: z.string().optional(),
+  materialKitchenware: z.string().optional(),
+  // Home & Kitchen -> Floor Covering specific fields
+  floorCoveringType: z.string().optional(),
+  dimensionsTextile: z.string().optional(),
+  design_colorTextile: z.string().optional(),
+  // Home & Kitchen -> Decorative & Lighting specific fields
+  decorItemType: z.string().optional(),
+  styleDecor: z.string().optional(),
+  // Home & Kitchen -> Tools & Building Materials specific fields
+  toolOrMaterialNeeded: z.string().optional(),
+  quantityNeeded: z.string().optional(),
+  conditionToolMaterial: z.string().optional(),
+  // Personal Items -> Clothing & Footwear specific fields
+  clothingItemType: z.string().optional(),
+  clothingSize: z.string().optional(),
+  genderClothing: z.string().optional(),
+  clothingCondition: z.string().optional(),
+  // Personal Items -> Jewelry & Watches specific fields
+  jewelryType: z.string().optional(),
+  materialJewelry: z.string().optional(),
+  brandJewelry: z.string().optional(),
+  // Personal Items -> Cosmetics & Health specific fields
+  cosmeticProductType: z.string().optional(),
+  brandCosmetic: z.string().optional(),
+  specificFeatureCosmetic: z.string().optional(),
+  // Personal Items -> Books, Stationery & Art specific fields
+  itemTypePersonalArt: z.string().optional(),
+  bookTitle_Author_Subject: z.string().optional(),
+  conditionBookStationery: z.string().optional(),
+  // Personal Items -> Kids & Toys specific fields
+  kidsItemType: z.string().optional(),
+  ageRangeKids: z.string().optional(),
+  conditionKidsItem: z.string().optional(),
+  // Leisure & Hobbies -> Musical Instruments specific fields
+  instrumentType: z.string().optional(),
+  brandInstrument: z.string().optional(),
+  conditionInstrument: z.string().optional(),
+  // Leisure & Hobbies -> Sports, Travel, Tickets specific fields
+  leisureItemType: z.string().optional(),
+  specificDetailsLeisure: z.string().optional(),
+  // Leisure & Hobbies -> Pets & Accessories specific fields
+  petRelatedItem: z.string().optional(),
+  petTypeNeeded: z.string().optional(),
+  petBreed: z.string().optional(),
+  petAccessoryNeeded: z.string().optional(),
+  // Services -> Educational specific fields
+  subjectNeeded: z.string().optional(),
+  educationLevel: z.string().optional(),
+  preferredTime: z.string().optional(),
+  teachingMethod: z.string().optional(),
+  // Services -> Technical & Engineering specific fields
+  serviceTypeTech: z.string().optional(),
+  urgencyTech: z.string().optional(),
+  projectLocationTech: z.string().optional(),
+  // Services -> Cleaning & Gardening specific fields
+  serviceTypeCleanGarden: z.string().optional(),
+  propertySizeClean: z.string().optional(),
+  frequencyClean: z.string().optional(),
+  // Services -> Transportation & Moving specific fields
+  transportServiceType: z.string().optional(),
+  originTransport: z.string().optional(),
+  destinationTransport: z.string().optional(),
+  dateNeededTransport: z.string().optional(),
+  // Services -> Repair & Maintenance specific fields
+  itemToRepairService: z.string().optional(),
+  brandModelRepair: z.string().optional(),
+  problemDescriptionService: z.string().optional(),
+  // Services -> Beauty & Health specific fields
+  beautyServiceNeeded: z.string().optional(),
+  preferredLocationBeauty: z.string().optional(),
+  genderPreferenceBeauty: z.string().optional(),
+  // Services -> Events & Catering specific fields
+  eventTypeCatering: z.string().optional(),
+  numberOfGuests: z.string().optional(),
+  dateOfEvent: z.string().optional(),
+  eventLocation: z.string().optional(),
+  // Workforce & Specialist Request specific fields
+  jobTitleSought: z.string().optional(),
+  experienceLevelSought: z.string().optional(),
+  employmentTypeSought: z.string().optional(),
+  skillsRequiredSought: z.string().optional(),
+  workLocationSought: z.string().optional(),
 };
 
 const formSchema = z.object(baseFormSchema);
@@ -110,14 +224,102 @@ export function RequestForm() {
       pcBrand: "",
       minRam: "",
       processorFamily: "",
-      subjectNeeded: "",
-      educationLevel: "",
-      preferredTime: "",
+      conditionElectronics: "",
+      itemTypeAudioVideo: "",
+      brandAudioVideo: "",
+      modelAudioVideo: "",
+      conditionElectronicsAV: "",
+      applianceTypeElec: "",
+      brandApplianceElec: "",
+      conditionElectronicsAppliance: "",
+      consoleItemType: "",
+      consoleBrand: "",
+      consoleModel_GameTitle: "",
+      conditionElectronicsConsole: "",
       desiredCarBrand: "",
       desiredCarModel: "",
       maxMileage: "",
       minManufactureYear: "",
       carColor: "",
+      motorcycleBrand: "",
+      motorcycleModel: "",
+      maxMileageMotor: "",
+      minManufactureYearMotor: "",
+      motorcycleType: "",
+      partName: "",
+      vehicleBrandForPart: "",
+      vehicleModelForPart: "",
+      partCondition: "",
+      carTypeNeededRental: "",
+      rentalDuration: "",
+      rentalLocation: "",
+      furnitureType: "",
+      materialFurniture: "",
+      styleFurniture: "",
+      kitchenwareType: "",
+      materialKitchenware: "",
+      floorCoveringType: "",
+      dimensionsTextile: "",
+      design_colorTextile: "",
+      decorItemType: "",
+      styleDecor: "",
+      toolOrMaterialNeeded: "",
+      quantityNeeded: "",
+      conditionToolMaterial: "",
+      clothingItemType: "",
+      clothingSize: "",
+      genderClothing: "",
+      clothingCondition: "",
+      jewelryType: "",
+      materialJewelry: "",
+      brandJewelry: "",
+      cosmeticProductType: "",
+      brandCosmetic: "",
+      specificFeatureCosmetic: "",
+      itemTypePersonalArt: "",
+      bookTitle_Author_Subject: "",
+      conditionBookStationery: "",
+      kidsItemType: "",
+      ageRangeKids: "",
+      conditionKidsItem: "",
+      instrumentType: "",
+      brandInstrument: "",
+      conditionInstrument: "",
+      leisureItemType: "",
+      specificDetailsLeisure: "",
+      petRelatedItem: "",
+      petTypeNeeded: "",
+      petBreed: "",
+      petAccessoryNeeded: "",
+      subjectNeeded: "",
+      educationLevel: "",
+      preferredTime: "",
+      teachingMethod: "",
+      serviceTypeTech: "",
+      urgencyTech: "",
+      projectLocationTech: "",
+      serviceTypeCleanGarden: "",
+      propertySizeClean: "",
+      frequencyClean: "",
+      transportServiceType: "",
+      originTransport: "",
+      destinationTransport: "",
+      dateNeededTransport: "",
+      itemToRepairService: "",
+      brandModelRepair: "",
+      problemDescriptionService: "",
+      beautyServiceNeeded: "",
+      preferredLocationBeauty: "",
+      genderPreferenceBeauty: "",
+      eventTypeCatering: "",
+      numberOfGuests: "",
+      dateOfEvent: "",
+      eventLocation: "",
+      jobTitleSought: "",
+      experienceLevelSought: "",
+      employmentTypeSought: "",
+      skillsRequiredSought: "",
+      workLocationSought: "",
     },
   });
 
@@ -129,26 +331,23 @@ export function RequestForm() {
     const categoryChanged = newCategory?.value !== selectedCategory?.value;
 
     if (categoryChanged) {
-      // Reset subCategory and all specific fields if category changes
       form.setValue("subCategory", "", { shouldValidate: true, shouldDirty: true });
       ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
         form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
       });
       setSelectedCategory(newCategory);
       setSubcategories(newCategory?.subCategories || []);
-      setCurrentSpecificFields(newCategory?.specificFields || []); // Handle categories with direct specific fields
+      setCurrentSpecificFields(newCategory?.specificFields || []); 
     } else {
       setSelectedCategory(newCategory);
       setSubcategories(newCategory?.subCategories || []);
     }
     
-    // Determine specific fields based on category and subCategory
     let determinedSpecificFields: FormFieldDefinition[] = [];
     if (newCategory) {
       if (watchedSubCategoryValue && newCategory.subCategories?.length) {
         const subCat = newCategory.subCategories.find(sc => sc.value === watchedSubCategoryValue);
         determinedSpecificFields = subCat?.specificFields || [];
-         // If subcategory changes, reset only fields not in the new subcategory's specificFields
         if (!categoryChanged) {
             const currentSubCatFields = determinedSpecificFields.map(f => f.name);
             ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
@@ -159,9 +358,8 @@ export function RequestForm() {
         }
 
       } else if ((!newCategory.subCategories || newCategory.subCategories.length === 0) && newCategory.specificFields) {
-        // Category has specific fields but no subcategories, or no subcategory selected yet
         determinedSpecificFields = newCategory.specificFields;
-         if (!categoryChanged) { // only reset if subcategory was deselected or category has no subcategories
+         if (!categoryChanged) { 
             const currentCatFields = determinedSpecificFields.map(f => f.name);
             ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
                 if (!currentCatFields.includes(fieldName)) {
@@ -170,13 +368,11 @@ export function RequestForm() {
             });
         }
       } else if (!watchedSubCategoryValue && !categoryChanged) {
-        // Subcategory was deselected, clear all specific fields
         ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
             form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
         });
       }
     } else {
-        // No category selected, clear all specific fields
         ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
             form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
         });
@@ -190,13 +386,12 @@ export function RequestForm() {
     if (selectedCategory?.value === 'real_estate' && watchedSubCategoryValue === 'mortgage_rent') {
       return false;
     }
-    // Also hide general budget if specific fields for pricing are present in currentSpecificFields
     const hasSpecificPriceField = currentSpecificFields.some(field => 
-      field.name === 'mortgageAmount' || field.name === 'rentAmount' // Add other specific price fields if any
+      field.name === 'mortgageAmount' || field.name === 'rentAmount'
     );
     if (hasSpecificPriceField) return false;
 
-    return true; // Show by default if no specific condition hides it
+    return true;
   }, [selectedCategory, watchedSubCategoryValue, currentSpecificFields]);
 
   function onSubmit(data: RequestFormValues) {
@@ -224,7 +419,6 @@ export function RequestForm() {
       duration: 5000,
     });
     
-    // Reset form fields to their default empty values
     form.reset(); 
     setSelectedCategory(undefined);
     setSubcategories([]);
@@ -359,6 +553,16 @@ export function RequestForm() {
                                ))}
                              </SelectContent>
                            </Select>
+                        ) : sField.type === 'textarea' ? (
+                           <FormControl>
+                            <Textarea
+                              placeholder={sField.placeholder || ''}
+                              {...formHookField}
+                              className="text-base min-h-[100px] text-right"
+                              dir="rtl"
+                              value={formHookField.value || ''}
+                            />
+                          </FormControl>
                         ) : (
                           <FormControl>
                             <Input
@@ -446,3 +650,5 @@ export function RequestForm() {
     </Card>
   );
 }
+
+    
