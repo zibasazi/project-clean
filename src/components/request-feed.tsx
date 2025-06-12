@@ -4,12 +4,13 @@
 import * as React from 'react';
 import { MOCK_REQUESTS, type MockRequest } from '@/lib/mock-requests';
 import { RequestMessageItem } from '@/components/request-message-item';
-import { RequestForm } from '@/components/request-form';
+import { RequestForm, type RequestFormValues } from '@/components/request-form';
+import { CATEGORIES } from '@/lib/constants';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
@@ -21,9 +22,8 @@ export function RequestFeed() {
   const [selectedCity, setSelectedCity] = React.useState("مشهد");
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
   const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>("خودرو سواری و وانت");
-  const [activeFiltersCount, setActiveFiltersCount] = React.useState(2);
+  const [activeFiltersCount, setActiveFiltersCount] = React.useState(2); // Example count
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
-
 
   React.useEffect(() => {
     if (scrollAreaRef.current) {
@@ -38,17 +38,61 @@ export function RequestFeed() {
     setSearchTerm(event.target.value);
   };
 
+  const handleFormSubmit = (formData: RequestFormValues) => {
+    const categoryObj = CATEGORIES.find(c => c.value === formData.category);
+    const categoryLabel = categoryObj?.label || formData.category;
+    
+    let subCategoryLabel = "";
+    if (formData.subCategory && categoryObj?.subCategories) {
+      subCategoryLabel = categoryObj.subCategories.find(sc => sc.value === formData.subCategory)?.label || "";
+    }
+    const fullCategoryPath = subCategoryLabel ? `${categoryLabel} > ${subCategoryLabel}` : categoryLabel;
+
+    let specificDetails = "";
+    if (categoryObj) {
+        const fieldsToShow = formData.subCategory 
+            ? categoryObj.subCategories?.find(sc => sc.value === formData.subCategory)?.specificFields
+            : categoryObj.specificFields;
+        
+        if (fieldsToShow) {
+            specificDetails = fieldsToShow
+                .map(field => {
+                    const value = formData[field.name as keyof RequestFormValues];
+                    return value ? `${field.label}: ${value}` : null;
+                })
+                .filter(Boolean)
+                .join('\n');
+        }
+    }
+     if (formData.budget && !(formData.mortgageAmount || formData.rentAmount)) {
+      // Add general budget if specific price fields (like mortgage/rent) are not present or filled
+       const budgetLine = `بودجه مدنظر: ${formData.budget}`;
+       specificDetails = specificDetails ? `${specificDetails}\n${budgetLine}` : budgetLine;
+    }
+
+
+    const newRequest: MockRequest = {
+      id: Date.now().toString(),
+      userName: 'شما',
+      avatarFallback: 'ش',
+      // avatarImage: 'https://placehold.co/100x100.png', // Example placeholder
+      // dataAiHint: 'user avatar',
+      category: fullCategoryPath,
+      description: specificDetails ? `${formData.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : formData.description,
+      timestamp: new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
+      isOwnRequest: true,
+    };
+
+    setRequests(prevRequests => [...prevRequests, newRequest]);
+    setIsFormModalOpen(false); // Close modal after successful submission
+  };
+  
   const filteredRequests = requests.filter(req => 
     (req.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
     req.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
     req.userName.toLowerCase().includes(searchTerm.toLowerCase())) &&
-    (activeCategoryFilter ? req.category.includes(activeCategoryFilter.split(' ')[0]) : true)
+    (activeCategoryFilter ? req.category.includes(activeCategoryFilter.split(' ')[0]) : true) // Basic category filter check
   );
-
-  const handleFormSuccess = () => {
-    setIsFormModalOpen(false);
-    // Potentially refresh requests or show a global success message
-  };
 
   return (
     <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden my-0 sm:my-4">
@@ -164,12 +208,12 @@ export function RequestFeed() {
             </Button>
           </DialogTrigger>
         </footer>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto p-0">
+          <DialogHeader className="p-6 pb-2">
             <DialogTitle className="text-center text-2xl font-headline text-primary">ثبت درخواست جدید</DialogTitle>
           </DialogHeader>
-          <div className="p-1">
-            <RequestForm onFormSubmitSuccess={handleFormSuccess} />
+          <div className="p-6 pt-2">
+            <RequestForm onActualFormSubmit={handleFormSubmit} />
           </div>
         </DialogContent>
       </Dialog>

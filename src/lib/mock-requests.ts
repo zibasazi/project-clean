@@ -8,7 +8,7 @@ export type MockRequest = {
   category: string;
   description: string;
   timestamp: string;
-  isOwnRequest?: boolean; // For potential future use if user sends requests
+  isOwnRequest?: boolean;
 };
 
 export const MOCK_REQUESTS: MockRequest[] = [
@@ -21,6 +21,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'املاک > رهن و اجاره آپارتمان/خانه',
     description: 'نیازمند آپارتمان دو خوابه، حداقل ۸۰ متر در محدوده ونک یا جردن هستم. بودجه رهن تا ۵۰۰ میلیون و اجاره تا ۱۵ میلیون تومان.',
     timestamp: '۱۰:۳۰ صبح',
+    isOwnRequest: false,
   },
   {
     id: '2',
@@ -31,6 +32,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'وسایل نقلیه > خرید خودرو',
     description: 'خریدار پژو ۲۰۷ مدل ۹۹ یا ۱۴۰۰ سفید رنگ، کارکرد زیر ۵۰ هزار کیلومتر، بدون رنگ و خط و خش. لطفا فقط مصرف کننده تماس بگیرد.',
     timestamp: '۱۱:۱۵ صبح',
+    isOwnRequest: false,
   },
   {
     id: '3',
@@ -52,6 +54,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'لوازم الکترونیکی > موبایل و تبلت',
     description: 'درخواست خرید عمده گوشی موبایل سامسونگ A54 و A34 به تعداد بالا. لطفا همکاران واردکننده قیمت و شرایط خود را اعلام نمایند.',
     timestamp: '۱:۴۵ بعد از ظهر',
+    isOwnRequest: false,
   },
   {
     id: '5',
@@ -62,6 +65,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'خدمات > آموزشی',
     description: 'نیازمند مدرس زبان انگلیسی خانم، با سابقه تدریس آیلتس، برای همکاری در شیفت عصر هستیم. رزومه خود را ارسال کنید.',
     timestamp: '۲:۲۰ بعد از ظهر',
+    isOwnRequest: false,
   },
   {
     id: '6',
@@ -72,6 +76,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'مربوط به خانه و آشپزخانه > مبلمان و لوازم چوبی',
     description: 'درخواست خرید مبلمان راحتی ۷ نفره، سبک مدرن، رنگ طوسی یا کرم. حداکثر بودجه ۴۰ میلیون تومان.',
     timestamp: '۳:۰۰ بعد از ظهر',
+    isOwnRequest: false,
   },
   {
     id: '7',
@@ -82,6 +87,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'خدمات > حمل و نقل و اسباب‌کشی',
     description: 'نیاز فوری به وانت بار مسقف برای اسباب کشی از محدوده پونک به مرکز شهر. تاریخ: فردا صبح.',
     timestamp: '۳:۴۵ بعد از ظهر',
+    isOwnRequest: false,
   },
   {
     id: '8',
@@ -92,6 +98,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'لوازم شخصی > کتاب، لوازم التحریر و هنری',
     description: 'درخواست کتاب "صد سال تنهایی" چاپ اصلی یا ترجمه معتبر. لطفا اگر موجود دارید اطلاع دهید.',
     timestamp: '۴:۱۰ بعد از ظهر',
+    isOwnRequest: false,
   },
   {
     id: '9',
@@ -102,6 +109,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'خدمات > مراسم و پذیرایی',
     description: 'نیازمند عکاس و فیلمبردار حرفه‌ای برای پوشش مراسم عقد و عروسی. ارائه نمونه کار الزامی است.',
     timestamp: '۴:۵۵ بعد از ظهر',
+    isOwnRequest: false,
   },
   {
     id: '10',
@@ -112,6 +120,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'درخواست نیروی کار و متخصص > درخواست نیروی کار عمومی یا ماهر',
     description: 'به یک پرستار کودک خانم، با تجربه و صبور، برای نگهداری از کودک ۲ ساله در منزل نیازمندیم. محدوده نیاوران.',
     timestamp: '۵:۳۰ بعد از ظهر',
+    isOwnRequest: false,
   },
   {
     id: '11',
@@ -122,6 +131,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'لوازم الکترونیکی > کنسول بازی و لوازم جانبی',
     description: 'خریدار تعداد ۵ عدد دسته بازی PS5 کارکرده و سالم. قیمت منصفانه.',
     timestamp: '۶:۱۵ عصر',
+    isOwnRequest: false,
   },
   {
     id: '12',
@@ -132,5 +142,6 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'خدمات > نظافت و باغبانی',
     description: 'نیاز به باغبان ماهر برای رسیدگی هفتگی به باغچه سبزیجات ارگانیک در منطقه لواسان. کوددهی و سمپاشی ارگانیک.',
     timestamp: '۷:۰۰ شب',
+    isOwnRequest: false,
   }
 ];

@@ -1,18 +1,34 @@
 
 import type { MockRequest } from '@/lib/mock-requests';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Clock } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface RequestMessageItemProps {
   request: MockRequest;
 }
 
 export function RequestMessageItem({ request }: RequestMessageItemProps) {
+  const cardAlignmentClass = request.isOwnRequest ? 'ml-auto rtl:mr-auto' : 'mr-auto rtl:ml-auto';
+  const cardBgClass = request.isOwnRequest ? 'bg-primary/10 dark:bg-primary/20' : 'bg-card dark:bg-muted/5';
+  const headerBgClass = request.isOwnRequest ? 'bg-primary/5 dark:bg-primary/10' : 'bg-muted/30 dark:bg-muted/10';
+  
   return (
-    <Card className="w-full shadow-md hover:shadow-lg transition-shadow duration-300 rounded-xl border-border/50 overflow-hidden bg-card dark:bg-muted/5">
-      <CardHeader className="flex flex-row items-start space-x-4 rtl:space-x-reverse p-4 bg-muted/30 dark:bg-muted/10 border-b border-border/30">
+    <Card 
+      className={cn(
+        "w-full max-w-2xl shadow-md hover:shadow-lg transition-shadow duration-300 rounded-xl border-border/50 overflow-hidden",
+        cardAlignmentClass,
+        cardBgClass
+      )}
+    >
+      <CardHeader 
+        className={cn(
+          "flex flex-row items-start space-x-4 rtl:space-x-reverse p-4 border-b border-border/30",
+          headerBgClass
+        )}
+      >
         <Avatar className="h-12 w-12 border-2 border-primary/50">
           {request.avatarImage ? (
             <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint={request.dataAiHint || 'person placeholder'} />
@@ -35,7 +51,7 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
       </CardContent>
       <CardFooter className="p-3 bg-muted/20 dark:bg-muted/5 border-t border-border/30">
         <div className="flex items-center text-xs text-muted-foreground w-full">
-          <Clock className="h-3.5 w-3.5 mr-1.5 rtl:ml-1.5 rtl:mr-0" />
+          <Clock className="h-3.5 w-3.5 rtl:ml-1.5 ltr:mr-1.5" />
           <span>ارسال شده در: {request.timestamp}</span>
         </div>
       </CardFooter>

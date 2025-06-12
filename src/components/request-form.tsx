@@ -26,12 +26,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { CATEGORIES, type Category, type SubCategory, type FormFieldDefinition } from "@/lib/constants";
-import { CheckCircle } from "lucide-react";
+// import { CheckCircle } from "lucide-react"; // Not used anymore
 
-// Base schema
 const baseFormSchema = {
   category: z.string({ required_error: "انتخاب دسته بندی الزامی است." }).min(1, "انتخاب دسته بندی الزامی است."),
   subCategory: z.string().optional(),
@@ -154,23 +153,23 @@ const baseFormSchema = {
 
 const formSchema = z.object(baseFormSchema);
 
-type RequestFormValues = z.infer<typeof formSchema>;
+export type RequestFormValues = z.infer<typeof formSchema>;
 
 const ALL_SPECIFIC_FIELD_NAMES = Object.keys(baseFormSchema).filter(
   key => !['category', 'subCategory', 'budget', 'description'].includes(key)
 ) as Array<keyof Omit<RequestFormValues, 'category' | 'subCategory' | 'budget' | 'description'>>;
 
 interface RequestFormProps {
-  onFormSubmitSuccess?: () => void;
-  isInModal?: boolean;
+  onActualFormSubmit: (data: RequestFormValues) => void; // Changed prop name and signature
+  // isInModal prop is removed as it's always in a modal now in the main use case
 }
 
-export function RequestForm({ onFormSubmitSuccess, isInModal = false }: RequestFormProps) {
+export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
   const { toast } = useToast();
   const [selectedCategory, setSelectedCategory] = React.useState<Category | undefined>(undefined);
   const [subcategories, setSubcategories] = React.useState<SubCategory[]>([]);
   const [currentSpecificFields, setCurrentSpecificFields] = React.useState<FormFieldDefinition[]>([]);
-  const [isSubmitted, setIsSubmitted] = React.useState(false);
+  // const [isSubmitted, setIsSubmitted] = React.useState(false); // This state might not be needed if modal closes immediately
   
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(formSchema),
@@ -340,11 +339,20 @@ export function RequestForm({ onFormSubmitSuccess, isInModal = false }: RequestF
             });
         }
       } else if (!watchedSubCategoryValue && !categoryChanged) {
+        // Category selected, but subcategory cleared or not yet selected AND category hasn't changed
+        // This means we should clear specific fields if they belong to a previously selected subcategory
+        // or if the category itself has specific fields but no subcategory is selected.
+        let fieldsToClearBasedOnCategory = newCategory.specificFields || [];
+         const categorySpecificFieldNames = fieldsToClearBasedOnCategory.map(f => f.name);
+
         ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
-            form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
+           if (!categorySpecificFieldNames.includes(fieldName)){ // if form field is not part of current category's direct specific fields
+             form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
+           }
         });
       }
     } else {
+        // No category selected, clear all specific fields
         ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
             form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
         });
@@ -378,70 +386,33 @@ export function RequestForm({ onFormSubmitSuccess, isInModal = false }: RequestF
       relevantData.budget = data.budget;
     }
     currentSpecificFields.forEach(field => {
-      if (data[field.name as keyof RequestFormValues]) {
-        relevantData[field.name as keyof RequestFormValues] = data[field.name as keyof RequestFormValues];
+      const fieldValue = data[field.name as keyof RequestFormValues];
+      if (fieldValue !== undefined && fieldValue !== null && fieldValue !== '') {
+        relevantData[field.name as keyof RequestFormValues] = fieldValue;
       }
     });
-    console.log("Form submitted:", relevantData);
-    setIsSubmitted(true);
+    
+    onActualFormSubmit(relevantData as RequestFormValues); // Pass all relevant data up
+
     toast({
       title: "درخواست شما ثبت شد!",
       description: "درخواست شما با موفقیت برای بررسی ارسال گردید.",
       variant: "default",
-      duration: 5000,
+      duration: 3000, // Reduced duration as modal will close
     });
     
-    if (onFormSubmitSuccess) {
-        setTimeout(() => { // Add a slight delay to allow toast to be seen before modal closes
-          onFormSubmitSuccess();
-          form.reset(); 
-          setSelectedCategory(undefined);
-          setSubcategories([]);
-          setCurrentSpecificFields([]);
-          setIsSubmitted(false); // Reset submission state after modal closes and form resets
-        }, 1000); 
-    } else {
-        form.reset(); 
-        setSelectedCategory(undefined);
-        setSubcategories([]);
-        setCurrentSpecificFields([]);
-        setTimeout(() => setIsSubmitted(false), 6000);
-    }
+    form.reset(); 
+    setSelectedCategory(undefined);
+    setSubcategories([]);
+    setCurrentSpecificFields([]);
+    // setIsSubmitted(true) can be set if needed for internal logic, but modal closing is parent's job
   }
 
-  if (isSubmitted && !isInModal) { // Only show full-card success if not in modal
-    return (
-      <Card className="w-full max-w-2xl p-6 sm:p-8 md:p-10 bg-card/75 dark:bg-card/75 backdrop-blur-lg border-border/40 rounded-2xl shadow-xl text-center animate-in fade-in duration-500">
-        <CardHeader>
-          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-primary/10 mb-4">
-            <CheckCircle className="h-10 w-10 text-primary" />
-          </div>
-          <CardTitle className="font-headline text-3xl text-primary">درخواست شما با موفقیت ثبت شد</CardTitle>
-          <CardDescription className="text-muted-foreground text-lg mt-2">
-            از اینکه نیاز خود را با ما در میان گذاشتید سپاسگزاریم. نتیجه در اسرع وقت به اطلاع شما خواهد رسید.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-  
-  // If submitted and in modal, the success is handled by the toast and modal closure.
-  // So we don't render the success card here to avoid it flashing inside the modal.
-  if (isSubmitted && isInModal) {
-    return null; // Or a very minimal loading/success indicator if desired before modal closes
-  }
-
+  // Removed the full-card success message as it's always in a modal now
 
   return (
-    <div className={`w-full ${isInModal ? '' : 'p-6 sm:p-8 md:p-10 bg-card/75 dark:bg-card/75 backdrop-blur-lg border-border/40 rounded-2xl shadow-xl animate-in fade-in duration-500'}`}>
-      {!isInModal && (
-        <CardHeader className="mb-6 text-center">
-          <CardTitle className="font-headline text-3xl text-primary tracking-tight">فرم ثبت درخواست</CardTitle>
-          <CardDescription className="text-lg text-foreground/80 mt-2">
-            لطفاً جزئیات نیازمندی خود را با دقت وارد نمایید.
-          </CardDescription>
-        </CardHeader>
-      )}
+    <div className="w-full">
+      {/* Header removed as it's now part of the Dialog in RequestFeed */}
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <FormField
