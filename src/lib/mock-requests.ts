@@ -7,7 +7,7 @@ export type MockRequest = {
   dataAiHint?: string;
   category: string;
   description: string;
-  timestamp: string;
+  timestamp: string; // Should be ISO string for consistent sorting
   isOwnRequest?: boolean;
 };
 
@@ -20,7 +20,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'woman portrait',
     category: 'املاک > رهن و اجاره آپارتمان/خانه',
     description: 'نیازمند آپارتمان دو خوابه، حداقل ۸۰ متر در محدوده ونک یا جردن هستم. بودجه رهن تا ۵۰۰ میلیون و اجاره تا ۱۵ میلیون تومان.',
-    timestamp: '۱۰:۳۰ صبح',
+    timestamp: new Date(Date.now() - 1000 * 60 * 120).toISOString(), // 2 hours ago
     isOwnRequest: false,
   },
   {
@@ -31,7 +31,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'man portrait',
     category: 'وسایل نقلیه > خرید خودرو',
     description: 'خریدار پژو ۲۰۷ مدل ۹۹ یا ۱۴۰۰ سفید رنگ، کارکرد زیر ۵۰ هزار کیلومتر، بدون رنگ و خط و خش. لطفا فقط مصرف کننده تماس بگیرد.',
-    timestamp: '۱۱:۱۵ صبح',
+    timestamp: new Date(Date.now() - 1000 * 60 * 90).toISOString(), // 90 minutes ago
     isOwnRequest: false,
   },
   {
@@ -42,7 +42,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'office building',
     category: 'خدمات > فنی و مهندسی',
     description: 'به یک نفر متخصص لوله‌کشی آب و فاضلاب جهت همکاری در پروژه ساختمانی نیازمندیم. دارای حداقل ۵ سال سابقه کار مرتبط.',
-    timestamp: '۱۲:۰۰ ظهر',
+    timestamp: new Date(Date.now() - 1000 * 60 * 60).toISOString(), // 60 minutes ago
     isOwnRequest: false,
   },
    {
@@ -53,7 +53,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'storefront electronics',
     category: 'لوازم الکترونیکی > موبایل و تبلت',
     description: 'درخواست خرید عمده گوشی موبایل سامسونگ A54 و A34 به تعداد بالا. لطفا همکاران واردکننده قیمت و شرایط خود را اعلام نمایند.',
-    timestamp: '۱:۴۵ بعد از ظهر',
+    timestamp: new Date(Date.now() - 1000 * 60 * 45).toISOString(), // 45 minutes ago
     isOwnRequest: false,
   },
   {
@@ -64,7 +64,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'books library',
     category: 'خدمات > آموزشی',
     description: 'نیازمند مدرس زبان انگلیسی خانم، با سابقه تدریس آیلتس، برای همکاری در شیفت عصر هستیم. رزومه خود را ارسال کنید.',
-    timestamp: '۲:۲۰ بعد از ظهر',
+    timestamp: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // 30 minutes ago
     isOwnRequest: false,
   },
   {
@@ -75,7 +75,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'woman smile',
     category: 'مربوط به خانه و آشپزخانه > مبلمان و لوازم چوبی',
     description: 'درخواست خرید مبلمان راحتی ۷ نفره، سبک مدرن، رنگ طوسی یا کرم. حداکثر بودجه ۴۰ میلیون تومان.',
-    timestamp: '۳:۰۰ بعد از ظهر',
+    timestamp: new Date(Date.now() - 1000 * 60 * 20).toISOString(), // 20 minutes ago
     isOwnRequest: false,
   },
   {
@@ -86,7 +86,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'delivery truck',
     category: 'خدمات > حمل و نقل و اسباب‌کشی',
     description: 'نیاز فوری به وانت بار مسقف برای اسباب کشی از محدوده پونک به مرکز شهر. تاریخ: فردا صبح.',
-    timestamp: '۳:۴۵ بعد از ظهر',
+    timestamp: new Date(Date.now() - 1000 * 60 * 15).toISOString(), // 15 minutes ago
     isOwnRequest: false,
   },
   {
@@ -97,7 +97,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'man thinking',
     category: 'لوازم شخصی > کتاب، لوازم التحریر و هنری',
     description: 'درخواست کتاب "صد سال تنهایی" چاپ اصلی یا ترجمه معتبر. لطفا اگر موجود دارید اطلاع دهید.',
-    timestamp: '۴:۱۰ بعد از ظهر',
+    timestamp: new Date(Date.now() - 1000 * 60 * 10).toISOString(), // 10 minutes ago
     isOwnRequest: false,
   },
   {
@@ -108,7 +108,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'camera lens',
     category: 'خدمات > مراسم و پذیرایی',
     description: 'نیازمند عکاس و فیلمبردار حرفه‌ای برای پوشش مراسم عقد و عروسی. ارائه نمونه کار الزامی است.',
-    timestamp: '۴:۵۵ بعد از ظهر',
+    timestamp: new Date(Date.now() - 1000 * 60 * 5).toISOString(), // 5 minutes ago
     isOwnRequest: false,
   },
   {
@@ -119,7 +119,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'woman professional',
     category: 'درخواست نیروی کار و متخصص > درخواست نیروی کار عمومی یا ماهر',
     description: 'به یک پرستار کودک خانم، با تجربه و صبور، برای نگهداری از کودک ۲ ساله در منزل نیازمندیم. محدوده نیاوران.',
-    timestamp: '۵:۳۰ بعد از ظهر',
+    timestamp: new Date(Date.now() - 1000 * 60 * 2).toISOString(), // 2 minutes ago
     isOwnRequest: false,
   },
   {
@@ -130,7 +130,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'game controller',
     category: 'لوازم الکترونیکی > کنسول بازی و لوازم جانبی',
     description: 'خریدار تعداد ۵ عدد دسته بازی PS5 کارکرده و سالم. قیمت منصفانه.',
-    timestamp: '۶:۱۵ عصر',
+    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(), // 3 hours ago
     isOwnRequest: false,
   },
   {
@@ -141,7 +141,9 @@ export const MOCK_REQUESTS: MockRequest[] = [
     dataAiHint: 'vegetable garden',
     category: 'خدمات > نظافت و باغبانی',
     description: 'نیاز به باغبان ماهر برای رسیدگی هفتگی به باغچه سبزیجات ارگانیک در منطقه لواسان. کوددهی و سمپاشی ارگانیک.',
-    timestamp: '۷:۰۰ شب',
+    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(), // 4 hours ago
     isOwnRequest: false,
   }
 ];
+
+    

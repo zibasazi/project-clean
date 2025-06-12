@@ -21,8 +21,7 @@ export function RequestFeed() {
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
   const [selectedCity, setSelectedCity] = React.useState("مشهد");
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
-  const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>("خودرو سواری و وانت");
-  const [activeFiltersCount, setActiveFiltersCount] = React.useState(2); // Example count
+  const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null); // Default to no category selected
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -32,10 +31,20 @@ export function RequestFeed() {
         viewport.scrollTop = viewport.scrollHeight;
       }
     }
-  }, [requests]);
+  }, [requests.length]); // Trigger scroll on new request addition
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(event.target.value);
+  };
+
+  const handleRefresh = () => {
+    setSearchTerm('');
+    setActiveCategoryFilter(null);
+    setCurrentSort("جدیدترین");
+  };
+  
+  const handleClearSearch = () => {
+    setSearchTerm('');
   };
 
   const handleFormSubmit = (formData: RequestFormValues) => {
@@ -65,40 +74,63 @@ export function RequestFeed() {
         }
     }
      if (formData.budget && !(formData.mortgageAmount || formData.rentAmount)) {
-      // Add general budget if specific price fields (like mortgage/rent) are not present or filled
        const budgetLine = `بودجه مدنظر: ${formData.budget}`;
        specificDetails = specificDetails ? `${specificDetails}\n${budgetLine}` : budgetLine;
     }
-
 
     const newRequest: MockRequest = {
       id: Date.now().toString(),
       userName: 'شما',
       avatarFallback: 'ش',
-      // avatarImage: 'https://placehold.co/100x100.png', // Example placeholder
-      // dataAiHint: 'user avatar',
       category: fullCategoryPath,
       description: specificDetails ? `${formData.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : formData.description,
-      timestamp: new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: new Date().toISOString(), // Use ISO string for easier sorting
       isOwnRequest: true,
     };
 
     setRequests(prevRequests => [...prevRequests, newRequest]);
-    setIsFormModalOpen(false); // Close modal after successful submission
+    setIsFormModalOpen(false); 
   };
   
-  const filteredRequests = requests.filter(req => 
-    (req.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    req.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    req.userName.toLowerCase().includes(searchTerm.toLowerCase())) &&
-    (activeCategoryFilter ? req.category.includes(activeCategoryFilter.split(' ')[0]) : true) // Basic category filter check
-  );
+  const processedRequests = React.useMemo(() => {
+    let tempRequests = [...requests];
+
+    // Sorting
+    if (currentSort === "جدیدترین") {
+      tempRequests.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    } else if (currentSort === "قدیمی‌ترین") {
+      tempRequests.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+    }
+    // Add other sort logic here if needed for "ارزان‌ترین", "گران‌ترین"
+
+    return tempRequests;
+  }, [requests, currentSort]);
+
+  const filteredRequests = React.useMemo(() => {
+    return processedRequests.filter(req => 
+      (req.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      req.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      req.userName.toLowerCase().includes(searchTerm.toLowerCase())) &&
+      (activeCategoryFilter ? req.category.toLowerCase().includes(activeCategoryFilter.toLowerCase().split(' ')[0]) : true)
+    );
+  }, [processedRequests, searchTerm, activeCategoryFilter]);
+
+  const activeFiltersCount = React.useMemo(() => {
+    let count = 0;
+    if (activeCategoryFilter) count++;
+    // Add other active filter checks here if "More Filters" becomes functional
+    return count;
+  }, [activeCategoryFilter]);
+
+  const getDisplayTimestamp = (isoTimestamp: string) => {
+    return new Date(isoTimestamp).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+  };
 
   return (
     <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden my-0 sm:my-4">
       <header className="p-3 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-20">
         <div className="flex items-center space-x-2 rtl:space-x-reverse">
-          <Button variant="ghost" size="icon" className="relative">
+          <Button variant="ghost" size="icon" className="relative" onClick={handleRefresh}>
             <RefreshCw className="h-5 w-5" />
             <Badge variant="destructive" className="absolute -top-1 -right-2 text-xs px-1 py-0 leading-none">آزمایشی</Badge>
           </Button>
@@ -110,20 +142,25 @@ export function RequestFeed() {
             <Search className="h-5 w-5 text-muted-foreground rtl:ml-2 ltr:mr-2" />
             <Input
               type="text"
-              placeholder="جستجو در سواری و وانت..."
+              placeholder={`جستجو در ${activeCategoryFilter || 'همه‌ی نیازها'}...`}
               value={searchTerm}
               onChange={handleSearchChange}
               className="w-full h-9 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm p-0"
             />
+             {searchTerm && (
+              <Button variant="ghost" size="icon" onClick={handleClearSearch} className="h-7 w-7">
+                <X className="h-4 w-4" />
+              </Button>
+            )}
           </div>
 
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" onClick={handleClearSearch}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </div>
       </header>
 
-      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10">
+      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10"> {/* Approximate sticky position */}
         <div className="flex items-center space-x-2 rtl:space-x-reverse overflow-x-auto pb-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -136,8 +173,8 @@ export function RequestFeed() {
               <DropdownMenuItem onSelect={() => setCurrentSort("جدیدترین")}>جدیدترین</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setCurrentSort("قدیمی‌ترین")}>قدیمی‌ترین</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setCurrentSort("ارزان‌ترین")}>ارزان‌ترین</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setCurrentSort("گران‌ترین")}>گران‌ترین</DropdownMenuItem>
+              <DropdownMenuItem disabled>ارزان‌ترین (به زودی)</DropdownMenuItem>
+              <DropdownMenuItem disabled>گران‌ترین (به زودی)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -157,9 +194,16 @@ export function RequestFeed() {
                         انتخاب دسته
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                    <DropdownMenuItem onSelect={() => setActiveCategoryFilter("خودرو سواری و وانت")}>خودرو سواری و وانت</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setActiveCategoryFilter("املاک")}>املاک</DropdownMenuItem>
+                <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
+                    {CATEGORIES.map(category => (
+                        <DropdownMenuItem key={category.value} onSelect={() => setActiveCategoryFilter(category.label)}>
+                            {category.label}
+                        </DropdownMenuItem>
+                    ))}
+                     <DropdownMenuSeparator />
+                     <DropdownMenuItem onSelect={() => setActiveCategoryFilter(null)} className="text-destructive">
+                        پاک کردن فیلتر دسته
+                    </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -172,8 +216,8 @@ export function RequestFeed() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem>فیلتر نمونه ۱</DropdownMenuItem>
-              <DropdownMenuItem>فیلتر نمونه ۲</DropdownMenuItem>
+              <DropdownMenuItem disabled>فیلتر نمونه ۱ (غیرفعال)</DropdownMenuItem>
+              <DropdownMenuItem disabled>فیلتر نمونه ۲ (غیرفعال)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -183,7 +227,7 @@ export function RequestFeed() {
         <div className="space-y-4">
           {filteredRequests.length > 0 ? (
             filteredRequests.map((req) => (
-              <RequestMessageItem key={req.id} request={req} />
+              <RequestMessageItem key={req.id} request={{...req, timestamp: getDisplayTimestamp(req.timestamp)}} />
             ))
           ) : (
              <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
@@ -220,3 +264,5 @@ export function RequestFeed() {
     </div>
   );
 }
+
+    
