@@ -7,7 +7,7 @@ import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm, type RequestFormValues } from '@/components/request-form';
 import { CATEGORIES } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES, type Province as LocationProvince, type City as LocationCity } from '@/lib/iran-locations';
-import { ScrollArea } from '@/components/ui/scroll-area';
+// ScrollArea is removed
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -22,27 +22,17 @@ import { faIR } from 'date-fns/locale';
 export function RequestFeed() {
   const [requests, setRequests] = React.useState<MockRequest[]>(MOCK_REQUESTS);
   const [searchTerm, setSearchTerm] = React.useState('');
-  const scrollAreaRef = React.useRef<HTMLDivElement>(null);
-  const [selectedLocation, setSelectedLocation] = React.useState("مشهد"); // Default location
+  // scrollAreaRef is removed as ScrollArea is removed
+  const [selectedLocation, setSelectedLocation] = React.useState("مشهد"); 
   const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
   const [locationSearchTerm, setLocationSearchTerm] = React.useState('');
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
-  const [activeCategoryFilter, setActiveCategoryFilter = React.useState<string | null>(null);
-  const [isFormModalOpen, setIsFormModalOpen = React.useState(false);
+  const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
+  const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
   
-  React.useEffect(() => {
-    if (scrollAreaRef.current) {
-      const viewport = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
-      if (viewport) {
-        const lastRequestIsOwn = requests.length > 0 && requests[requests.length - 1].isOwnRequest;
-        if (lastRequestIsOwn) {
-           viewport.scrollTop = viewport.scrollHeight;
-        }
-      }
-    }
-  }, [requests]);
+  // useEffect for scrollAreaRef is removed
 
-  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement) => {
+  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(event.target.value);
   };
 
@@ -50,7 +40,7 @@ export function RequestFeed() {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
-    setRequests(MOCK_REQUESTS.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())); // Reset to default sort of mock data
+    setRequests(MOCK_REQUESTS.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
   };
   
   const handleClearSearch = () => {
@@ -100,7 +90,7 @@ export function RequestFeed() {
       isOwnRequest: true,
     };
 
-    setRequests(prevRequests => [newRequest, ...prevRequests]); // Add to the beginning to appear first with "جدیدترین"
+    setRequests(prevRequests => [newRequest, ...prevRequests]); 
     setIsFormModalOpen(false); 
   };
   
@@ -127,7 +117,6 @@ export function RequestFeed() {
   const activeFiltersCount = React.useMemo(() => {
     let count = 0;
     if (activeCategoryFilter) count++;
-    // Add other filter conditions here if they exist
     return count;
   }, [activeCategoryFilter]);
 
@@ -170,7 +159,7 @@ export function RequestFeed() {
                 </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-md p-0 max-h-[80vh] flex flex-col">
-                <DialogHeader className="p-4 border-b">
+                <DialogHeader className="p-4 border-b shrink-0">
                   <DialogTitle className="text-center text-xl">انتخاب شهر</DialogTitle>
                 </DialogHeader>
                 <div className="p-4 border-b shrink-0">
@@ -181,7 +170,8 @@ export function RequestFeed() {
                     onChange={(e) => setLocationSearchTerm(e.target.value)}
                   />
                 </div>
-                <ScrollArea className="flex-1 min-h-0 w-full">
+                {/* ScrollArea replaced with a div with overflow-y-auto */}
+                <div className="flex-1 min-h-0 overflow-y-auto">
                   <div className="px-4 pb-4 pt-2">
                     {filteredLocations.length === 0 && (
                       <p className="text-center text-muted-foreground py-4">موردی یافت نشد.</p>
@@ -216,7 +206,7 @@ export function RequestFeed() {
                       ))}
                     </Accordion>
                   </div>
-                </ScrollArea>
+                </div>
                  <DialogFooter className="p-4 border-t shrink-0">
                     <DialogClose asChild>
                         <Button type="button" variant="outline">انصراف</Button>
@@ -309,7 +299,8 @@ export function RequestFeed() {
         </div>
       </div>
 
-      <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
+      {/* Main feed ScrollArea */}
+      <div className="flex-1 min-h-0 overflow-y-auto p-4">
         <div className="space-y-4">
           {filteredRequests.length > 0 ? (
             filteredRequests.map((req) => (
@@ -327,10 +318,10 @@ export function RequestFeed() {
               </Card>
           )}
         </div>
-      </ScrollArea>
+      </div>
       
       <Dialog open={isFormModalOpen} onOpenChange={setIsFormModalOpen}>
-        <footer className="p-4 border-t border-border bg-card dark:bg-muted/20 sticky bottom-0 z-10">
+        <footer className="p-4 border-t border-border bg-card dark:bg-muted/20 sticky bottom-0 z-10 shrink-0">
           <DialogTrigger asChild>
             <Button className="w-full bg-accent hover:bg-accent/90 text-accent-foreground rounded-lg h-10 text-sm font-semibold">
               <SendHorizontal className="rtl:ml-2 ltr:mr-2 h-5 w-5" />
@@ -338,12 +329,15 @@ export function RequestFeed() {
             </Button>
           </DialogTrigger>
         </footer>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto p-0">
-          <DialogHeader className="p-6 pb-2">
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] flex flex-col p-0">
+          <DialogHeader className="p-6 pb-2 shrink-0">
             <DialogTitle className="text-center text-2xl font-headline text-primary">ثبت درخواست جدید</DialogTitle>
           </DialogHeader>
-          <div className="p-6 pt-2">
-            <RequestForm onActualFormSubmit={handleFormSubmit} />
+          {/* Scrollable area for the form itself */}
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <div className="p-6 pt-2">
+                <RequestForm onActualFormSubmit={handleFormSubmit} />
+            </div>
           </div>
         </DialogContent>
       </Dialog>
