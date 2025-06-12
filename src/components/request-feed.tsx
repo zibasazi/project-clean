@@ -11,7 +11,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal, ChevronDown, UserCircle2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -27,8 +27,8 @@ export function RequestFeed() {
   const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
   const [locationSearchTerm, setLocationSearchTerm] = React.useState('');
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
-  const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
-  const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
+  const [activeCategoryFilter, setActiveCategoryFilter = React.useState<string | null>(null);
+  const [isFormModalOpen, setIsFormModalOpen = React.useState(false);
   
   React.useEffect(() => {
     if (scrollAreaRef.current) {
@@ -42,7 +42,7 @@ export function RequestFeed() {
     }
   }, [requests]);
 
-  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement) => {
     setSearchTerm(event.target.value);
   };
 
@@ -50,6 +50,7 @@ export function RequestFeed() {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
+    setRequests(MOCK_REQUESTS.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())); // Reset to default sort of mock data
   };
   
   const handleClearSearch = () => {
@@ -99,7 +100,7 @@ export function RequestFeed() {
       isOwnRequest: true,
     };
 
-    setRequests(prevRequests => [...prevRequests, newRequest]);
+    setRequests(prevRequests => [newRequest, ...prevRequests]); // Add to the beginning to appear first with "جدیدترین"
     setIsFormModalOpen(false); 
   };
   
@@ -126,6 +127,7 @@ export function RequestFeed() {
   const activeFiltersCount = React.useMemo(() => {
     let count = 0;
     if (activeCategoryFilter) count++;
+    // Add other filter conditions here if they exist
     return count;
   }, [activeCategoryFilter]);
 
@@ -168,10 +170,10 @@ export function RequestFeed() {
                 </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-md p-0 max-h-[80vh] flex flex-col">
-                <DialogHeader className="p-4 border-b shrink-0">
+                <DialogHeader className="p-4 border-b">
                   <DialogTitle className="text-center text-xl">انتخاب شهر</DialogTitle>
                 </DialogHeader>
-                <div className="p-4 shrink-0">
+                <div className="p-4 border-b shrink-0">
                   <Input 
                     type="text"
                     placeholder="جستجوی استان یا شهر..."
@@ -179,8 +181,8 @@ export function RequestFeed() {
                     onChange={(e) => setLocationSearchTerm(e.target.value)}
                   />
                 </div>
-                <div className="flex-1 min-h-0 overflow-y-hidden">
-                  <ScrollArea className="h-full w-full px-4 pb-4">
+                <ScrollArea className="flex-1 min-h-0 w-full">
+                  <div className="px-4 pb-4 pt-2">
                     {filteredLocations.length === 0 && (
                       <p className="text-center text-muted-foreground py-4">موردی یافت نشد.</p>
                     )}
@@ -213,13 +215,13 @@ export function RequestFeed() {
                         </AccordionItem>
                       ))}
                     </Accordion>
-                  </ScrollArea>
-                </div>
-                 <div className="p-4 border-t shrink-0 flex justify-end">
+                  </div>
+                </ScrollArea>
+                 <DialogFooter className="p-4 border-t shrink-0">
                     <DialogClose asChild>
                         <Button type="button" variant="outline">انصراف</Button>
                     </DialogClose>
-                </div>
+                </DialogFooter>
               </DialogContent>
             </Dialog>
             <div className="h-4 w-px bg-border mx-2"></div>
@@ -285,7 +287,7 @@ export function RequestFeed() {
                         </DropdownMenuItem>
                     ))}
                      <DropdownMenuSeparator />
-                     <DropdownMenuItem onSelect={() => setActiveCategoryFilter(null)} className="text-destructive">
+                     <DropdownMenuItem onSelect={() => setActiveCategoryFilter(null)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
                         پاک کردن فیلتر دسته
                     </DropdownMenuItem>
                 </DropdownMenuContent>
