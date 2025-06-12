@@ -106,10 +106,19 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       isOwnRequest: true,
     };
 
-    const updatedRequests = [newRequest, ...requests];
-    updatedRequests.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    setRequests(updatedRequests); 
-    setOriginalRequests(prevOriginal => [newRequest, ...prevOriginal].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())); // Also update original requests
+    // Update requests state (for immediate display, sorted)
+    const updatedRequestsDisplay = [newRequest, ...requests];
+    updatedRequestsDisplay.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    setRequests(updatedRequestsDisplay); 
+    
+    // Update originalRequests state using functional update for robustness
+    // This ensures the 'master' list for refresh functionality is also correctly updated and sorted
+    setOriginalRequests(prevOriginalRequests => {
+      const updatedOriginal = [newRequest, ...prevOriginalRequests];
+      updatedOriginal.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      return updatedOriginal;
+    });
+
     setIsFormModalOpen(false); 
   };
   
@@ -318,7 +327,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
           </div>
         </div>
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-28"> {/* Increased pb for FAB */}
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-28">
           <div className="space-y-4">
             {filteredRequests.length > 0 ? (
               filteredRequests.map((req) => (
@@ -338,17 +347,6 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
           </div>
         </main>
         
-        {/* Floating Action Button for New Request */}
-         <DialogTrigger asChild>
-            <Button
-                variant="default"
-                className="fixed bottom-24 rtl:left-6 ltr:right-6 z-30 h-14 w-14 rounded-full shadow-xl bg-primary hover:bg-primary/90 text-primary-foreground"
-                aria-label="ثبت درخواست جدید"
-            >
-                <Plus className="h-7 w-7" />
-            </Button>
-        </DialogTrigger>
-
         <footer className="fixed bottom-4 inset-x-0 z-30 mx-auto max-w-xs sm:max-w-sm">
           <nav className="flex items-center justify-around h-auto p-1.5 bg-background/30 dark:bg-black/20 backdrop-blur-xl shadow-2xl rounded-full border border-white/20 dark:border-white/10">
             <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-primary bg-white/40 dark:bg-white/15 rounded-xl shadow-sm">
@@ -359,8 +357,17 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
               <Bookmark className="h-5 w-5 mb-0.5" />
               نشان‌ها
             </Button>
-            {/* Placeholder for the central button, FAB is now separate */}
-             <div className="w-12 h-12"></div> 
+            
+            <DialogTrigger asChild>
+              <Button 
+                variant="ghost" 
+                className="h-14 w-14 rounded-full border-2 border-primary-foreground hover:bg-accent/10 flex items-center justify-center"
+                aria-label="ثبت درخواست جدید"
+              >
+                <Plus className="h-7 w-7 text-primary" />
+              </Button>
+            </DialogTrigger>
+
             <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5 rounded-xl">
               <Sparkles className="h-5 w-5 mb-0.5" />
               هوش مصنوعی
@@ -386,3 +393,5 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     </Dialog>
   );
 }
+
+    
