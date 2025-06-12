@@ -20,7 +20,7 @@ import {
   DialogFooter
 } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Sparkles } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Sparkles, SendHorizontal } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -308,7 +308,7 @@ export function RequestFeed() {
           </div>
         </div>
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-24"> {/* Adjusted pb-24 for footer height */}
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-24">
           <div className="space-y-4">
             {filteredRequests.length > 0 ? (
               filteredRequests.map((req) => (
@@ -329,8 +329,8 @@ export function RequestFeed() {
         </main>
         
         <footer className="fixed bottom-4 inset-x-0 z-30 mx-auto max-w-xs sm:max-w-sm">
-          <nav className="flex items-center justify-around h-auto p-1.5 bg-background/60 dark:bg-black/40 backdrop-blur-xl shadow-2xl rounded-full border border-white/20 dark:border-white/10">
-            <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-primary bg-white/50 dark:bg-white/20 rounded-xl shadow-sm">
+          <nav className="flex items-center justify-around h-auto p-1.5 bg-background/30 dark:bg-black/20 backdrop-blur-xl shadow-2xl rounded-full border border-white/20 dark:border-white/10">
+            <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-primary bg-white/40 dark:bg-white/15 rounded-xl shadow-sm">
               <Home className="h-5 w-5 mb-0.5" />
               آگهی‌ها
             </Button>
@@ -383,6 +383,7 @@ export function RequestFeed() {
     
 
     
+
 
 
 
