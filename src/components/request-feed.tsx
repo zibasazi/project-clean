@@ -329,29 +329,29 @@ export function RequestFeed() {
         </main>
         
         <footer className="fixed bottom-4 inset-x-0 z-30 mx-auto max-w-xs sm:max-w-sm">
-          <nav className="flex items-center justify-around h-16 p-2 bg-card/30 dark:bg-card/30 backdrop-blur-lg shadow-2xl rounded-full border border-border/30">
-            <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-primary">
+          <nav className="flex items-center justify-around h-auto p-1.5 bg-background/60 dark:bg-black/40 backdrop-blur-xl shadow-2xl rounded-full border border-white/20 dark:border-white/10">
+            <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-primary bg-white/50 dark:bg-white/20 rounded-xl shadow-sm">
               <Home className="h-5 w-5 mb-0.5" />
               آگهی‌ها
             </Button>
-            <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5 rounded-xl">
               <Bookmark className="h-5 w-5 mb-0.5" />
               نشان‌ها
             </Button>
             <DialogTrigger asChild>
                 <Button 
                     variant="ghost"
-                    className="rounded-full border-2 border-primary-foreground hover:bg-accent/10 flex items-center justify-center h-14 w-14 text-primary shadow-md"
+                    className="rounded-full border-2 border-primary-foreground bg-transparent hover:bg-white/20 dark:hover:bg-black/20 flex items-center justify-center h-14 w-14 text-primary shadow-md"
                     aria-label="ثبت درخواست جدید"
                 >
                     <Plus className="h-7 w-7" />
                 </Button>
             </DialogTrigger>
-            <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5 rounded-xl">
               <Sparkles className="h-5 w-5 mb-0.5" />
               هوش مصنوعی
             </Button>
-            <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5 rounded-xl">
               <UserCircle2 className="h-5 w-5 mb-0.5" />
               دیوار من
             </Button>
@@ -383,4 +383,6 @@ export function RequestFeed() {
     
 
     
+
+
 
