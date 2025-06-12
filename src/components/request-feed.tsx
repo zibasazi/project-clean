@@ -6,12 +6,14 @@ import { MOCK_REQUESTS, type MockRequest } from '@/lib/mock-requests';
 import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm, type RequestFormValues } from '@/components/request-form';
 import { CATEGORIES } from '@/lib/constants';
+import { IRAN_PROVINCES_CITIES, type Province as LocationProvince, type City as LocationCity } from '@/lib/iran-locations';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal, ChevronDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 
@@ -19,7 +21,9 @@ export function RequestFeed() {
   const [requests, setRequests] = React.useState<MockRequest[]>(MOCK_REQUESTS);
   const [searchTerm, setSearchTerm] = React.useState('');
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
-  const [selectedCity, setSelectedCity] = React.useState("مشهد");
+  const [selectedLocation, setSelectedLocation] = React.useState("مشهد"); // Default location
+  const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
+  const [locationSearchTerm, setLocationSearchTerm] = React.useState('');
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
   const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
@@ -41,6 +45,7 @@ export function RequestFeed() {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
+    // setSelectedLocation("مشهد"); // Optionally reset location
   };
   
   const handleClearSearch = () => {
@@ -80,12 +85,13 @@ export function RequestFeed() {
 
     const newRequest: MockRequest = {
       id: Date.now().toString(),
-      userName: 'شما',
+      userName: 'شما', // This should ideally come from auth
       avatarFallback: 'ش',
       category: fullCategoryPath,
       description: specificDetails ? `${formData.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : formData.description,
       timestamp: new Date().toISOString(),
       isOwnRequest: true,
+      // location: selectedLocation, // Add location if you want to store it with the request
     };
 
     setRequests(prevRequests => [...prevRequests, newRequest]);
@@ -100,6 +106,7 @@ export function RequestFeed() {
     } else if (currentSort === "قدیمی‌ترین") {
       tempRequests.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
     }
+    // Add logic for other sort options if implemented
 
     return tempRequests;
   }, [requests, currentSort]);
@@ -110,14 +117,35 @@ export function RequestFeed() {
       req.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
       req.userName.toLowerCase().includes(searchTerm.toLowerCase())) &&
       (activeCategoryFilter ? req.category.toLowerCase().includes(activeCategoryFilter.toLowerCase().split(' ')[0]) : true)
+      // Add location filter logic here if requests have a location field and you want to filter by selectedLocation
     );
   }, [processedRequests, searchTerm, activeCategoryFilter]);
 
   const activeFiltersCount = React.useMemo(() => {
     let count = 0;
     if (activeCategoryFilter) count++;
+    // Add other active filters to count if any
     return count;
   }, [activeCategoryFilter]);
+
+  const handleLocationSelect = (cityName: string) => {
+    setSelectedLocation(cityName);
+    setIsLocationModalOpen(false);
+  };
+
+  const filteredLocations = React.useMemo(() => {
+    if (!locationSearchTerm.trim()) {
+      return IRAN_PROVINCES_CITIES;
+    }
+    const lowerSearchTerm = locationSearchTerm.toLowerCase();
+    return IRAN_PROVINCES_CITIES
+      .map(province => ({
+        ...province,
+        cities: province.cities.filter(city => city.name.toLowerCase().includes(lowerSearchTerm)),
+      }))
+      .filter(province => province.name.toLowerCase().includes(lowerSearchTerm) || province.cities.length > 0);
+  }, [locationSearchTerm]);
+
 
   return (
     <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden my-0 sm:my-4">
@@ -125,17 +153,77 @@ export function RequestFeed() {
         <div className="flex items-center space-x-2 rtl:space-x-reverse">
           <Button variant="ghost" size="icon" className="relative" onClick={handleRefresh}>
             <RefreshCw className="h-5 w-5" />
-            <Badge variant="destructive" className="absolute -top-1 -right-2 text-xs px-1 py-0 leading-none">آزمایشی</Badge>
+            <Badge variant="destructive" className="absolute -top-1 -right-2 rtl:-left-2 rtl:right-auto text-xs px-1 py-0 leading-none">آزمایشی</Badge>
           </Button>
           
           <div className="flex-1 flex items-center border border-input rounded-md px-2 bg-background dark:bg-muted/30 focus-within:ring-1 focus-within:ring-ring">
-            <MapPin className="h-5 w-5 text-muted-foreground rtl:ml-2 ltr:mr-2" />
-            <span className="text-sm text-muted-foreground whitespace-nowrap">{selectedCity}</span>
+            <Dialog open={isLocationModalOpen} onOpenChange={setIsLocationModalOpen}>
+              <DialogTrigger asChild>
+                <Button variant="ghost" className="h-auto p-1 text-sm text-muted-foreground whitespace-nowrap hover:bg-transparent">
+                  <MapPin className="h-5 w-5 rtl:ml-2 ltr:mr-2" />
+                  {selectedLocation}
+                  <ChevronDown className="h-4 w-4 rtl:mr-1 ltr:ml-1 opacity-50" />
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md p-0 max-h-[80vh] flex flex-col">
+                <DialogHeader className="p-4 border-b">
+                  <DialogTitle className="text-center text-xl">انتخاب شهر</DialogTitle>
+                </DialogHeader>
+                <div className="p-4">
+                  <Input 
+                    type="text"
+                    placeholder="جستجوی استان یا شهر..."
+                    value={locationSearchTerm}
+                    onChange={(e) => setLocationSearchTerm(e.target.value)}
+                    className="mb-4"
+                  />
+                </div>
+                <ScrollArea className="flex-1 px-4 pb-4">
+                  {filteredLocations.length === 0 && (
+                    <p className="text-center text-muted-foreground py-4">موردی یافت نشد.</p>
+                  )}
+                  <Accordion type="multiple" className="w-full">
+                    {filteredLocations.map((province) => (
+                      <AccordionItem value={province.name} key={province.name}>
+                        <AccordionTrigger className="py-3 hover:no-underline">
+                          {province.name}
+                        </AccordionTrigger>
+                        <AccordionContent>
+                          <ul className="space-y-1 pt-2">
+                            {province.cities.map((city) => (
+                              <li key={city.name}>
+                                <Button
+                                  variant="ghost"
+                                  className="w-full justify-start h-auto py-2 px-2 text-sm font-normal"
+                                  onClick={() => handleLocationSelect(city.name)}
+                                >
+                                  {city.name}
+                                </Button>
+                              </li>
+                            ))}
+                             {province.cities.length === 0 && locationSearchTerm && (
+                                <li className="text-sm text-muted-foreground px-2 py-2">
+                                  شهری مطابق با جستجوی شما در این استان یافت نشد.
+                                </li>
+                            )}
+                          </ul>
+                        </AccordionContent>
+                      </AccordionItem>
+                    ))}
+                  </Accordion>
+                </ScrollArea>
+                 <div className="p-4 border-t flex justify-end">
+                    <DialogClose asChild>
+                        <Button type="button" variant="outline">انصراف</Button>
+                    </DialogClose>
+                </div>
+              </DialogContent>
+            </Dialog>
             <div className="h-4 w-px bg-border mx-2"></div>
             <Search className="h-5 w-5 text-muted-foreground rtl:ml-2 ltr:mr-2" />
             <Input
               type="text"
-              placeholder={`جستجو در ${activeCategoryFilter || 'همه‌ی نیازها'}...`}
+              placeholder={`جستجو در ${activeCategoryFilter || 'همه‌ی نیازها'} در ${selectedLocation}...`}
               value={searchTerm}
               onChange={handleSearchChange}
               className="w-full h-9 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm p-0"
@@ -147,13 +235,13 @@ export function RequestFeed() {
             )}
           </div>
 
-          <Button variant="ghost" size="icon" onClick={handleClearSearch}>
+          <Button variant="ghost" size="icon" onClick={handleClearSearch}> {/* Changed this to clear search for now */}
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </div>
       </header>
 
-      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10">
+      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10"> {/* Adjust top value based on actual header height */}
         <div className="flex items-center space-x-2 rtl:space-x-reverse overflow-x-auto pb-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -257,6 +345,3 @@ export function RequestFeed() {
     </div>
   );
 }
-    
-
-    
