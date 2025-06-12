@@ -7,7 +7,6 @@ import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm, type RequestFormValues } from '@/components/request-form';
 import { CATEGORIES } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES, type Province as LocationProvince, type City as LocationCity } from '@/lib/iran-locations';
-// ScrollArea is removed
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -22,7 +21,6 @@ import { faIR } from 'date-fns/locale';
 export function RequestFeed() {
   const [requests, setRequests] = React.useState<MockRequest[]>(MOCK_REQUESTS);
   const [searchTerm, setSearchTerm] = React.useState('');
-  // scrollAreaRef is removed as ScrollArea is removed
   const [selectedLocation, setSelectedLocation] = React.useState("مشهد"); 
   const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
   const [locationSearchTerm, setLocationSearchTerm] = React.useState('');
@@ -30,7 +28,6 @@ export function RequestFeed() {
   const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
   
-  // useEffect for scrollAreaRef is removed
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(event.target.value);
@@ -170,7 +167,6 @@ export function RequestFeed() {
                     onChange={(e) => setLocationSearchTerm(e.target.value)}
                   />
                 </div>
-                {/* ScrollArea replaced with a div with overflow-y-auto */}
                 <div className="flex-1 min-h-0 overflow-y-auto">
                   <div className="px-4 pb-4 pt-2">
                     {filteredLocations.length === 0 && (
@@ -299,7 +295,6 @@ export function RequestFeed() {
         </div>
       </div>
 
-      {/* Main feed ScrollArea */}
       <div className="flex-1 min-h-0 overflow-y-auto p-4">
         <div className="space-y-4">
           {filteredRequests.length > 0 ? (
@@ -333,7 +328,6 @@ export function RequestFeed() {
           <DialogHeader className="p-6 pb-2 shrink-0">
             <DialogTitle className="text-center text-2xl font-headline text-primary">ثبت درخواست جدید</DialogTitle>
           </DialogHeader>
-          {/* Scrollable area for the form itself */}
           <div className="flex-1 min-h-0 overflow-y-auto">
             <div className="p-6 pt-2">
                 <RequestForm onActualFormSubmit={handleFormSubmit} />
@@ -344,5 +338,3 @@ export function RequestFeed() {
     </div>
   );
 }
-
-    
