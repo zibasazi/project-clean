@@ -4,10 +4,12 @@
 import * as React from 'react';
 import { MOCK_REQUESTS, type MockRequest } from '@/lib/mock-requests';
 import { RequestMessageItem } from '@/components/request-message-item';
+import { RequestForm } from '@/components/request-form';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardDescription } from './ui/card';
+import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +22,7 @@ export function RequestFeed() {
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
   const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>("خودرو سواری و وانت");
   const [activeFiltersCount, setActiveFiltersCount] = React.useState(2);
+  const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
 
 
   React.useEffect(() => {
@@ -39,13 +42,16 @@ export function RequestFeed() {
     (req.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
     req.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
     req.userName.toLowerCase().includes(searchTerm.toLowerCase())) &&
-    // Placeholder for actual category filtering logic
     (activeCategoryFilter ? req.category.includes(activeCategoryFilter.split(' ')[0]) : true)
   );
 
+  const handleFormSuccess = () => {
+    setIsFormModalOpen(false);
+    // Potentially refresh requests or show a global success message
+  };
+
   return (
     <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden my-0 sm:my-4">
-      {/* New Header */}
       <header className="p-3 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-20">
         <div className="flex items-center space-x-2 rtl:space-x-reverse">
           <Button variant="ghost" size="icon" className="relative">
@@ -73,8 +79,7 @@ export function RequestFeed() {
         </div>
       </header>
 
-      {/* Filter Bar */}
-      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10"> {/* Adjust top value based on actual header height */}
+      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10">
         <div className="flex items-center space-x-2 rtl:space-x-reverse overflow-x-auto pb-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -100,7 +105,6 @@ export function RequestFeed() {
             </Button>
           )}
           
-          {/* Placeholder for category selection if no active filter */}
           {!activeCategoryFilter && (
              <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -112,7 +116,6 @@ export function RequestFeed() {
                 <DropdownMenuContent align="start">
                     <DropdownMenuItem onSelect={() => setActiveCategoryFilter("خودرو سواری و وانت")}>خودرو سواری و وانت</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setActiveCategoryFilter("املاک")}>املاک</DropdownMenuItem>
-                    {/* Add more categories */}
                 </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -127,7 +130,6 @@ export function RequestFeed() {
             <DropdownMenuContent align="start">
               <DropdownMenuItem>فیلتر نمونه ۱</DropdownMenuItem>
               <DropdownMenuItem>فیلتر نمونه ۲</DropdownMenuItem>
-              {/* Add more actual filters here */}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -152,21 +154,25 @@ export function RequestFeed() {
           )}
         </div>
       </ScrollArea>
-
-      <footer className="p-4 border-t border-border bg-card dark:bg-muted/20 sticky bottom-0 z-10">
-        <div className="flex items-center space-x-2 rtl:space-x-reverse">
-          <Input 
-            type="text" 
-            placeholder="ثبت درخواست جدید شما (به زودی...)" 
-            className="flex-1 h-10 rounded-lg text-sm" 
-            disabled 
-          />
-          <Button type="submit" size="icon" className="bg-accent hover:bg-accent/90 rounded-lg" disabled>
-            <SendHorizontal className="h-5 w-5 text-accent-foreground" />
-          </Button>
-        </div>
-      </footer>
+      
+      <Dialog open={isFormModalOpen} onOpenChange={setIsFormModalOpen}>
+        <footer className="p-4 border-t border-border bg-card dark:bg-muted/20 sticky bottom-0 z-10">
+          <DialogTrigger asChild>
+            <Button className="w-full bg-accent hover:bg-accent/90 text-accent-foreground rounded-lg h-10 text-sm font-semibold">
+              <SendHorizontal className="rtl:ml-2 ltr:mr-2 h-5 w-5" />
+              ثبت درخواست جدید
+            </Button>
+          </DialogTrigger>
+        </footer>
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl font-headline text-primary">ثبت درخواست جدید</DialogTitle>
+          </DialogHeader>
+          <div className="p-1">
+            <RequestForm onFormSubmitSuccess={handleFormSuccess} />
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
-
