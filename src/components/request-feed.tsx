@@ -21,7 +21,7 @@ export function RequestFeed() {
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
   const [selectedCity, setSelectedCity] = React.useState("مشهد");
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
-  const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null); // Default to no category selected
+  const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -31,7 +31,7 @@ export function RequestFeed() {
         viewport.scrollTop = viewport.scrollHeight;
       }
     }
-  }, [requests.length]); // Trigger scroll on new request addition
+  }, [requests.length]);
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(event.target.value);
@@ -84,7 +84,7 @@ export function RequestFeed() {
       avatarFallback: 'ش',
       category: fullCategoryPath,
       description: specificDetails ? `${formData.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : formData.description,
-      timestamp: new Date().toISOString(), // Use ISO string for easier sorting
+      timestamp: new Date().toISOString(),
       isOwnRequest: true,
     };
 
@@ -95,13 +95,11 @@ export function RequestFeed() {
   const processedRequests = React.useMemo(() => {
     let tempRequests = [...requests];
 
-    // Sorting
     if (currentSort === "جدیدترین") {
       tempRequests.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     } else if (currentSort === "قدیمی‌ترین") {
       tempRequests.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
     }
-    // Add other sort logic here if needed for "ارزان‌ترین", "گران‌ترین"
 
     return tempRequests;
   }, [requests, currentSort]);
@@ -118,13 +116,8 @@ export function RequestFeed() {
   const activeFiltersCount = React.useMemo(() => {
     let count = 0;
     if (activeCategoryFilter) count++;
-    // Add other active filter checks here if "More Filters" becomes functional
     return count;
   }, [activeCategoryFilter]);
-
-  const getDisplayTimestamp = (isoTimestamp: string) => {
-    return new Date(isoTimestamp).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
-  };
 
   return (
     <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden my-0 sm:my-4">
@@ -160,7 +153,7 @@ export function RequestFeed() {
         </div>
       </header>
 
-      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10"> {/* Approximate sticky position */}
+      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10">
         <div className="flex items-center space-x-2 rtl:space-x-reverse overflow-x-auto pb-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -227,7 +220,7 @@ export function RequestFeed() {
         <div className="space-y-4">
           {filteredRequests.length > 0 ? (
             filteredRequests.map((req) => (
-              <RequestMessageItem key={req.id} request={{...req, timestamp: getDisplayTimestamp(req.timestamp)}} />
+              <RequestMessageItem key={req.id} request={req} />
             ))
           ) : (
              <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
@@ -264,5 +257,6 @@ export function RequestFeed() {
     </div>
   );
 }
+    
 
     

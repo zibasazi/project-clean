@@ -1,16 +1,31 @@
 
+"use client";
+
 import type { MockRequest } from '@/lib/mock-requests';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useState, useEffect } from 'react';
 
 interface RequestMessageItemProps {
   request: MockRequest;
 }
 
 export function RequestMessageItem({ request }: RequestMessageItemProps) {
+  const [displayTimestamp, setDisplayTimestamp] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Format timestamp on the client side to avoid hydration mismatch
+    setDisplayTimestamp(
+      new Date(request.timestamp).toLocaleTimeString('fa-IR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    );
+  }, [request.timestamp]);
+
   const cardAlignmentClass = request.isOwnRequest ? 'ml-auto rtl:mr-auto' : 'mr-auto rtl:ml-auto';
   const cardBgClass = request.isOwnRequest ? 'bg-primary/10 dark:bg-primary/20' : 'bg-card dark:bg-muted/5';
   const headerBgClass = request.isOwnRequest ? 'bg-primary/5 dark:bg-primary/10' : 'bg-muted/30 dark:bg-muted/10';
@@ -52,9 +67,11 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
       <CardFooter className="p-3 bg-muted/20 dark:bg-muted/5 border-t border-border/30">
         <div className="flex items-center text-xs text-muted-foreground w-full">
           <Clock className="h-3.5 w-3.5 rtl:ml-1.5 ltr:mr-1.5" />
-          <span>ارسال شده در: {request.timestamp}</span>
+          <span>ارسال شده در: {displayTimestamp || 'بارگذاری...'}</span>
         </div>
       </CardFooter>
     </Card>
   );
 }
+
+    
