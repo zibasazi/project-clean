@@ -13,9 +13,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal, ChevronDown } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal, ChevronDown, UserCircle2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import { formatDistanceToNow } from 'date-fns';
+import { faIR } from 'date-fns/locale';
 
 export function RequestFeed() {
   const [requests, setRequests] = React.useState<MockRequest[]>(MOCK_REQUESTS);
@@ -27,15 +29,32 @@ export function RequestFeed() {
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
   const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
+  
+  // const getDisplayTimestamp = (timestamp: string): string => {
+  //   try {
+  //     const date = new Date(timestamp);
+  //     // To avoid hydration mismatch, this kind of formatting should happen client-side within useEffect or similar
+  //     // For now, let's keep it simple, but be aware of potential hydration issues if server/client timezones differ.
+  //     // A better approach is to pass the ISO string to RequestMessageItem and format it there using useEffect.
+  //     return date.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+  //   } catch (error) {
+  //     console.error("Error formatting date:", error);
+  //     return "زمان نامشخص"; // Fallback for invalid dates
+  //   }
+  // };
 
   React.useEffect(() => {
     if (scrollAreaRef.current) {
       const viewport = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
       if (viewport) {
-        viewport.scrollTop = viewport.scrollHeight;
+        // Scroll to bottom when a new request is added and it's likely the user's own
+        const lastRequestIsOwn = requests.length > 0 && requests[requests.length - 1].isOwnRequest;
+        if (lastRequestIsOwn) {
+           viewport.scrollTop = viewport.scrollHeight;
+        }
       }
     }
-  }, [requests.length]);
+  }, [requests]);
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(event.target.value);
@@ -83,13 +102,14 @@ export function RequestFeed() {
        specificDetails = specificDetails ? `${specificDetails}\n${budgetLine}` : budgetLine;
     }
 
+
     const newRequest: MockRequest = {
       id: Date.now().toString(),
-      userName: 'شما', // This should ideally come from auth
+      userName: 'شما', 
       avatarFallback: 'ش',
       category: fullCategoryPath,
       description: specificDetails ? `${formData.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : formData.description,
-      timestamp: new Date().toISOString(),
+      timestamp: new Date().toISOString(), // Use ISO string for consistent sorting
       isOwnRequest: true,
       // location: selectedLocation, // Add location if you want to store it with the request
     };
@@ -131,6 +151,7 @@ export function RequestFeed() {
   const handleLocationSelect = (cityName: string) => {
     setSelectedLocation(cityName);
     setIsLocationModalOpen(false);
+    setLocationSearchTerm(''); // Reset search term after selection
   };
 
   const filteredLocations = React.useMemo(() => {
@@ -178,7 +199,7 @@ export function RequestFeed() {
                     className="mb-4"
                   />
                 </div>
-                <ScrollArea className="flex-1 px-4 pb-4">
+                <ScrollArea className="flex-1 min-h-0 px-4 pb-4"> {/* Added min-h-0 here */}
                   {filteredLocations.length === 0 && (
                     <p className="text-center text-muted-foreground py-4">موردی یافت نشد.</p>
                   )}
