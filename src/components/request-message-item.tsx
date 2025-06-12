@@ -10,6 +10,7 @@ import { useState, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { faIR } from 'date-fns/locale';
 import Link from 'next/link';
+import Image from 'next/image'; // Import next/image
 
 interface RequestMessageItemProps {
   request: MockRequest;
@@ -43,6 +44,8 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
   const cardBgClass = request.isOwnRequest 
     ? 'bg-primary/5 dark:bg-primary/10' 
     : 'bg-card dark:bg-zinc-800/80';
+  
+  const altText = `تصویر پروفایل ${request.userName || 'کاربر'}`;
 
   return (
     <Link href={`/requests/${request.id}`} className="block no-underline group" aria-label={`مشاهده جزئیات برای ${title}`}>
@@ -56,18 +59,34 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
       >
         <CardHeader 
           className={cn(
-            "p-4 pt-3 pb-2 space-y-1"
+            "p-4 pt-3 pb-2 space-y-1 flex flex-row items-center gap-3" // Added flex for avatar layout
           )}
         >
-          <div className="text-xs text-muted-foreground/80 dark:text-gray-400 mb-1">
-            <Badge variant="secondary" className="font-normal text-xs py-0.5 px-1.5">{truncateText(categoryPath, 50)}</Badge>
-          </div>
-          <CardTitle className="text-lg sm:text-xl font-semibold text-foreground dark:text-gray-50 leading-tight group-hover:text-primary transition-colors">
-            {title}
-          </CardTitle>
-          <div className="flex items-center text-xs text-muted-foreground/90 dark:text-gray-300 pt-0.5">
-            <Clock className="h-3 w-3 rtl:ml-1.5 ltr:mr-1.5" />
-            <span>{relativeTimestamp || 'بارگذاری...'}</span>
+          {request.avatarImage && (
+            <div className="flex-shrink-0">
+              <Image 
+                src={request.avatarImage} 
+                alt={altText} // Added alt text
+                width={40} 
+                height={40} 
+                className="rounded-full"
+                data-ai-hint={request.dataAiHint || 'person avatar'} // Kept data-ai-hint
+              />
+            </div>
+          )}
+          <div className="flex-grow"> {/* Details container */}
+            <div className="text-xs text-muted-foreground/80 dark:text-gray-400 mb-1">
+              <Badge variant="secondary" className="font-normal text-xs py-0.5 px-1.5">{truncateText(categoryPath, 50)}</Badge>
+            </div>
+            <CardTitle className="text-lg sm:text-xl font-semibold text-foreground dark:text-gray-50 leading-tight group-hover:text-primary transition-colors">
+              {title}
+            </CardTitle>
+            <div className="flex items-center text-xs text-muted-foreground/90 dark:text-gray-300 pt-0.5">
+              <Clock className="h-3 w-3 rtl:ml-1.5 ltr:mr-1.5" />
+              <span>{relativeTimestamp || 'بارگذاری...'}</span>
+              <span className="mx-1 text-muted-foreground/50">|</span>
+              <span className="font-medium">{request.userName}</span>
+            </div>
           </div>
         </CardHeader>
         
