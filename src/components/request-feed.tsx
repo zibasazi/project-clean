@@ -6,17 +6,16 @@ import { MOCK_REQUESTS, type MockRequest } from '@/lib/mock-requests';
 import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm, type RequestFormValues } from '@/components/request-form';
 import { CATEGORIES } from '@/lib/constants';
-import { IRAN_PROVINCES_CITIES, type Province as LocationProvince, type City as LocationCity } from '@/lib/iran-locations';
+import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal, ChevronDown, UserCircle2 } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal, ChevronDown, UserCircle2, Home, Bookmark, Sparkles } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
-import { formatDistanceToNow } from 'date-fns';
-import { faIR } from 'date-fns/locale';
 
 export function RequestFeed() {
   const [requests, setRequests] = React.useState<MockRequest[]>(MOCK_REQUESTS);
@@ -138,203 +137,228 @@ export function RequestFeed() {
 
 
   return (
-    <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden my-0 sm:my-4">
-      <header className="p-3 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-20">
-        <div className="flex items-center space-x-2 rtl:space-x-reverse">
-          <Button variant="ghost" size="icon" className="relative" onClick={handleRefresh}>
-            <RefreshCw className="h-5 w-5" />
-            <Badge variant="destructive" className="absolute -top-1 -right-2 rtl:-left-2 rtl:right-auto text-xs px-1 py-0 leading-none">آزمایشی</Badge>
-          </Button>
-          
-          <div className="flex-1 flex items-center border border-input rounded-md px-2 bg-background dark:bg-muted/30 focus-within:ring-1 focus-within:ring-ring">
-            <Dialog open={isLocationModalOpen} onOpenChange={setIsLocationModalOpen}>
-              <DialogTrigger asChild>
-                <Button variant="ghost" className="h-auto p-1 text-sm text-muted-foreground whitespace-nowrap hover:bg-transparent">
-                  <MapPin className="h-5 w-5 rtl:ml-2 ltr:mr-2" />
-                  {selectedLocation}
-                  <ChevronDown className="h-4 w-4 rtl:mr-1 ltr:ml-1 opacity-50" />
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-md p-0 max-h-[80vh] flex flex-col">
-                <DialogHeader className="p-4 border-b shrink-0">
-                  <DialogTitle className="text-center text-xl">انتخاب شهر</DialogTitle>
-                </DialogHeader>
-                <div className="p-4 border-b shrink-0">
-                  <Input 
-                    type="text"
-                    placeholder="جستجوی استان یا شهر..."
-                    value={locationSearchTerm}
-                    onChange={(e) => setLocationSearchTerm(e.target.value)}
-                  />
-                </div>
-                <div className="flex-1 min-h-0 overflow-y-auto">
-                  <div className="px-4 pb-4 pt-2">
-                    {filteredLocations.length === 0 && (
-                      <p className="text-center text-muted-foreground py-4">موردی یافت نشد.</p>
-                    )}
-                    <Accordion type="multiple" className="w-full">
-                      {filteredLocations.map((province) => (
-                        <AccordionItem value={province.name} key={province.name}>
-                          <AccordionTrigger className="py-3 hover:no-underline">
-                            {province.name}
-                          </AccordionTrigger>
-                          <AccordionContent>
-                            <ul className="space-y-1 pt-2">
-                              {province.cities.map((city) => (
-                                <li key={city.name}>
-                                  <Button
-                                    variant="ghost"
-                                    className="w-full justify-start h-auto py-2 px-2 text-sm font-normal"
-                                    onClick={() => handleLocationSelect(city.name)}
-                                  >
-                                    {city.name}
-                                  </Button>
-                                </li>
-                              ))}
-                               {province.cities.length === 0 && locationSearchTerm && (
-                                  <li className="text-sm text-muted-foreground px-2 py-2">
-                                    شهری مطابق با جستجوی شما در این استان یافت نشد.
-                                  </li>
-                              )}
-                            </ul>
-                          </AccordionContent>
-                        </AccordionItem>
-                      ))}
-                    </Accordion>
+    <Dialog open={isFormModalOpen} onOpenChange={setIsFormModalOpen}>
+      <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden sm:my-4">
+        <header className="p-3 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-20">
+          <div className="flex items-center space-x-2 rtl:space-x-reverse">
+            <Button variant="ghost" size="icon" className="relative" onClick={handleRefresh}>
+              <RefreshCw className="h-5 w-5" />
+              <Badge variant="destructive" className="absolute -top-1 -right-2 rtl:-left-2 rtl:right-auto text-xs px-1 py-0 leading-none">آزمایشی</Badge>
+            </Button>
+            
+            <div className="flex-1 flex items-center border border-input rounded-md px-2 bg-background dark:bg-muted/30 focus-within:ring-1 focus-within:ring-ring">
+              <Dialog open={isLocationModalOpen} onOpenChange={setIsLocationModalOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="ghost" className="h-auto p-1 text-sm text-muted-foreground whitespace-nowrap hover:bg-transparent">
+                    <MapPin className="h-5 w-5 rtl:ml-2 ltr:mr-2" />
+                    {selectedLocation}
+                    <ChevronDown className="h-4 w-4 rtl:mr-1 ltr:ml-1 opacity-50" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md p-0 max-h-[80vh] flex flex-col">
+                  <DialogHeader className="p-4 border-b shrink-0">
+                    <DialogTitle className="text-center text-xl">انتخاب شهر</DialogTitle>
+                  </DialogHeader>
+                  <div className="p-4 border-b shrink-0">
+                    <Input 
+                      type="text"
+                      placeholder="جستجوی استان یا شهر..."
+                      value={locationSearchTerm}
+                      onChange={(e) => setLocationSearchTerm(e.target.value)}
+                    />
                   </div>
-                </div>
-                 <DialogFooter className="p-4 border-t shrink-0">
-                    <DialogClose asChild>
-                        <Button type="button" variant="outline">انصراف</Button>
-                    </DialogClose>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-            <div className="h-4 w-px bg-border mx-2"></div>
-            <Search className="h-5 w-5 text-muted-foreground rtl:ml-2 ltr:mr-2" />
-            <Input
-              type="text"
-              placeholder={`جستجو در ${activeCategoryFilter || 'همه‌ی نیازها'} در ${selectedLocation}...`}
-              value={searchTerm}
-              onChange={handleSearchChange}
-              className="w-full h-9 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm p-0"
-            />
-             {searchTerm && (
-              <Button variant="ghost" size="icon" onClick={handleClearSearch} className="h-7 w-7">
-                <X className="h-4 w-4" />
+                  <div className="flex-1 min-h-0 overflow-y-auto">
+                    <div className="px-4 pb-4 pt-2">
+                      {filteredLocations.length === 0 && (
+                        <p className="text-center text-muted-foreground py-4">موردی یافت نشد.</p>
+                      )}
+                      <Accordion type="multiple" className="w-full">
+                        {filteredLocations.map((province) => (
+                          <AccordionItem value={province.name} key={province.name}>
+                            <AccordionTrigger className="py-3 hover:no-underline">
+                              {province.name}
+                            </AccordionTrigger>
+                            <AccordionContent>
+                              <ul className="space-y-1 pt-2">
+                                {province.cities.map((city) => (
+                                  <li key={city.name}>
+                                    <Button
+                                      variant="ghost"
+                                      className="w-full justify-start h-auto py-2 px-2 text-sm font-normal"
+                                      onClick={() => handleLocationSelect(city.name)}
+                                    >
+                                      {city.name}
+                                    </Button>
+                                  </li>
+                                ))}
+                                 {province.cities.length === 0 && locationSearchTerm && (
+                                    <li className="text-sm text-muted-foreground px-2 py-2">
+                                      شهری مطابق با جستجوی شما در این استان یافت نشد.
+                                    </li>
+                                )}
+                              </ul>
+                            </AccordionContent>
+                          </AccordionItem>
+                        ))}
+                      </Accordion>
+                    </div>
+                  </div>
+                   <DialogFooter className="p-4 border-t shrink-0">
+                      <DialogClose asChild>
+                          <Button type="button" variant="outline">انصراف</Button>
+                      </DialogClose>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+              <div className="h-4 w-px bg-border mx-2"></div>
+              <Search className="h-5 w-5 text-muted-foreground rtl:ml-2 ltr:mr-2" />
+              <Input
+                type="text"
+                placeholder={`جستجو در ${activeCategoryFilter || 'همه‌ی نیازها'} در ${selectedLocation}...`}
+                value={searchTerm}
+                onChange={handleSearchChange}
+                className="w-full h-9 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm p-0"
+              />
+               {searchTerm && (
+                <Button variant="ghost" size="icon" onClick={handleClearSearch} className="h-7 w-7">
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+
+            <Button variant="ghost" size="icon" onClick={handleClearSearch}>
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          </div>
+        </header>
+
+        <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10">
+          <div className="flex items-center space-x-2 rtl:space-x-reverse overflow-x-auto pb-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
+                  <ListFilter className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                  {currentSort}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={() => setCurrentSort("جدیدترین")}>جدیدترین</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setCurrentSort("قدیمی‌ترین")}>قدیمی‌ترین</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled>ارزان‌ترین (به زودی)</DropdownMenuItem>
+                <DropdownMenuItem disabled>گران‌ترین (به زودی)</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {activeCategoryFilter && (
+              <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
+                <ListChecks className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                {activeCategoryFilter}
+                <X onClick={() => setActiveCategoryFilter(null)} className="rtl:mr-1.5 ltr:ml-1.5 h-4 w-4 cursor-pointer hover:text-destructive" />
               </Button>
             )}
-          </div>
+            
+            {!activeCategoryFilter && (
+               <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
+                          <ListChecks className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                          انتخاب دسته
+                      </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
+                      {CATEGORIES.map(category => (
+                          <DropdownMenuItem key={category.value} onSelect={() => setActiveCategoryFilter(category.label)}>
+                              {category.label}
+                          </DropdownMenuItem>
+                      ))}
+                       <DropdownMenuSeparator />
+                       <DropdownMenuItem onSelect={() => setActiveCategoryFilter(null)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
+                          پاک کردن فیلتر دسته
+                      </DropdownMenuItem>
+                  </DropdownMenuContent>
+              </DropdownMenu>
+            )}
 
-          <Button variant="ghost" size="icon" onClick={handleClearSearch}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-        </div>
-      </header>
-
-      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10">
-        <div className="flex items-center space-x-2 rtl:space-x-reverse overflow-x-auto pb-1">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
-                <ListFilter className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
-                {currentSort}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem onSelect={() => setCurrentSort("جدیدترین")}>جدیدترین</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setCurrentSort("قدیمی‌ترین")}>قدیمی‌ترین</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled>ارزان‌ترین (به زودی)</DropdownMenuItem>
-              <DropdownMenuItem disabled>گران‌ترین (به زودی)</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {activeCategoryFilter && (
-            <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
-              <ListChecks className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
-              {activeCategoryFilter}
-              <X onClick={() => setActiveCategoryFilter(null)} className="rtl:mr-1.5 ltr:ml-1.5 h-4 w-4 cursor-pointer hover:text-destructive" />
-            </Button>
-          )}
-          
-          {!activeCategoryFilter && (
-             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
-                        <ListChecks className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
-                        انتخاب دسته
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-                    {CATEGORIES.map(category => (
-                        <DropdownMenuItem key={category.value} onSelect={() => setActiveCategoryFilter(category.label)}>
-                            {category.label}
-                        </DropdownMenuItem>
-                    ))}
-                     <DropdownMenuSeparator />
-                     <DropdownMenuItem onSelect={() => setActiveCategoryFilter(null)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
-                        پاک کردن فیلتر دسته
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
+                  <SlidersHorizontal className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                  {activeFiltersCount > 0 ? `${activeFiltersCount} فیلتر` : "فیلترها"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem disabled>فیلتر نمونه ۱ (غیرفعال)</DropdownMenuItem>
+                <DropdownMenuItem disabled>فیلتر نمونه ۲ (غیرفعال)</DropdownMenuItem>
+              </DropdownMenuContent>
             </DropdownMenu>
-          )}
+          </div>
+        </div>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
-                <SlidersHorizontal className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
-                {activeFiltersCount > 0 ? `${activeFiltersCount} فیلتر` : "فیلترها"}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-24">
+          <div className="space-y-4">
+            {filteredRequests.length > 0 ? (
+              filteredRequests.map((req) => (
+                <RequestMessageItem key={req.id} request={req} />
+              ))
+            ) : (
+               <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
+                  <CardHeader>
+                    <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                    <CardTitle className="text-xl font-semibold text-foreground">نیازی مطابق با جستجو و فیلترهای شما یافت نشد</CardTitle>
+                    <CardDescription className="text-muted-foreground mt-1">
+                      عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند.
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+            )}
+          </div>
+        </div>
+        
+        <footer className="sticky bottom-0 left-0 right-0 z-30 p-1 border-t border-border/60 bg-card/90 dark:bg-muted/70 backdrop-blur-lg shadow-t-lg">
+          <nav className="flex items-center justify-around max-w-md mx-auto h-16">
+            <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-primary">
+              <Home className="h-5 w-5 mb-0.5" />
+              آگهی‌ها
+            </Button>
+            <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
+              <Bookmark className="h-5 w-5 mb-0.5" />
+              نشان‌ها
+            </Button>
+            
+            <DialogTrigger asChild>
+              <Button 
+                variant="default" 
+                className="flex flex-col items-center justify-center h-14 w-14 rounded-full p-0 text-xs bg-accent hover:bg-accent/90 text-accent-foreground shadow-lg -translate-y-3 ring-4 ring-background dark:ring-card"
+              >
+                <SendHorizontal className="h-6 w-6" />
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem disabled>فیلتر نمونه ۱ (غیرفعال)</DropdownMenuItem>
-              <DropdownMenuItem disabled>فیلتر نمونه ۲ (غیرفعال)</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+            </DialogTrigger>
 
-      <div className="flex-1 min-h-0 overflow-y-auto p-4">
-        <div className="space-y-4">
-          {filteredRequests.length > 0 ? (
-            filteredRequests.map((req) => (
-              <RequestMessageItem key={req.id} request={req} />
-            ))
-          ) : (
-             <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
-                <CardHeader>
-                  <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                  <CardTitle className="text-xl font-semibold text-foreground">نیازی مطابق با جستجو و فیلترهای شما یافت نشد</CardTitle>
-                  <CardDescription className="text-muted-foreground mt-1">
-                    عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-          )}
-        </div>
+            <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
+              <Sparkles className="h-5 w-5 mb-0.5" />
+              هوش مصنوعی
+            </Button>
+            <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
+              <UserCircle2 className="h-5 w-5 mb-0.5" />
+              دیوار من
+            </Button>
+          </nav>
+        </footer>
       </div>
       
-      <Dialog open={isFormModalOpen} onOpenChange={setIsFormModalOpen}>
-        <footer className="p-4 border-t border-border bg-card dark:bg-muted/20 sticky bottom-0 z-10 shrink-0">
-          <DialogTrigger asChild>
-            <Button className="w-full bg-accent hover:bg-accent/90 text-accent-foreground rounded-lg h-10 text-sm font-semibold">
-              <SendHorizontal className="rtl:ml-2 ltr:mr-2 h-5 w-5" />
-              ثبت درخواست جدید
-            </Button>
-          </DialogTrigger>
-        </footer>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] flex flex-col p-0">
-          <DialogHeader className="p-6 pb-2 shrink-0">
-            <DialogTitle className="text-center text-2xl font-headline text-primary">ثبت درخواست جدید</DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            <div className="p-6 pt-2">
-                <RequestForm onActualFormSubmit={handleFormSubmit} />
-            </div>
+      <DialogContent className="sm:max-w-[600px] max-h-[90vh] flex flex-col p-0">
+        <DialogHeader className="p-6 pb-2 shrink-0">
+          <DialogTitle className="text-center text-2xl font-headline text-primary">ثبت درخواست جدید</DialogTitle>
+        </DialogHeader>
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="p-6 pt-2">
+              <RequestForm onActualFormSubmit={handleFormSubmit} />
           </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
+
+    
