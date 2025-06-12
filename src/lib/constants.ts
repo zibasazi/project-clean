@@ -4,7 +4,7 @@ import type * as z from 'zod';
 export type FormFieldDefinition = {
   name: string;
   label: string;
-  type: 'text' | 'number' | 'select';
+  type: 'text' | 'number' | 'select' | 'textarea'; // Added textarea
   placeholder?: string;
   options?: Array<{ value: string; label: string }>;
   validation?: z.ZodTypeAny;
@@ -22,6 +22,14 @@ export type Category = {
   subCategories?: SubCategory[];
   specificFields?: FormFieldDefinition[];
 };
+
+const SHARED_EMPLOYMENT_FIELDS: FormFieldDefinition[] = [
+  { name: 'jobTitleSought', label: 'عنوان شغلی یا تخصص مورد نیاز', type: 'text', placeholder: 'مثلاً: کارشناس اداری، برنامه‌نویس، راننده' },
+  { name: 'experienceLevelSought', label: 'سطح تجربه مورد نیاز (اختیاری)', type: 'select', options: [{value: 'entry_level', label: 'مبتدی/بدون سابقه'}, {value: 'junior', label: 'کم سابقه (۱-۲ سال)'}, {value: 'mid_level', label: 'با سابقه (۳-۵ سال)'}, {value: 'senior_level', label: 'ارشد (بیش از ۵ سال)'}, {value: 'any_experience', label: 'فرقی نمی‌کند'}], placeholder: 'انتخاب کنید...' },
+  { name: 'employmentTypeSought', label: 'نوع همکاری', type: 'select', options: [{value: 'full_time', label: 'تمام وقت'}, {value: 'part_time', label: 'پاره وقت'}, {value: 'project_based', label: 'پروژه‌ای/قراردادی'}, {value: 'internship', label: 'کارآموزی'}, {value: 'remote', label: 'دورکاری'}, {value: 'flexible_employment', label: 'توافقی/فرقی ندارد'}], placeholder: 'انتخاب کنید...' },
+  { name: 'skillsRequiredSought', label: 'مهارت‌های کلیدی مورد نیاز (اختیاری)', type: 'textarea', placeholder: 'مهارت‌های خاصی که فرد باید داشته باشد را لیست کنید (مثلاً: تسلط به Office، آشنایی با Photoshop، گواهینامه پایه یک)' },
+  { name: 'workLocationSought', label: 'محل کار (اختیاری)', type: 'text', placeholder: 'مثلاً: دفتر شرکت در مرکز شهر، دورکاری، محدوده ونک' },
+];
 
 export const CATEGORIES: Category[] = [
   {
@@ -376,22 +384,23 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    value: 'workforce_specialist_request',
-    label: 'درخواست نیروی کار و متخصص',
+    value: 'workforce_specialist_request', // Kept original value for now, consider changing to 'recruitment_employment' later if needed
+    label: 'استخدام و کاریابی',
     subCategories: [
-      {
-        value: 'request_manpower',
-        label: 'درخواست نیروی کار عمومی یا ماهر',
-        specificFields: [
-          { name: 'jobTitleSought', label: 'عنوان شغلی یا تخصص مورد نیاز', type: 'text', placeholder: 'مثلاً: کارگر ساده، آشپز، برنامه‌نویس، منشی' },
-          { name: 'experienceLevelSought', label: 'سطح تجربه مورد نیاز (اختیاری)', type: 'select', options: [{value: 'entry_level', label: 'مبتدی/بدون سابقه'}, {value: 'junior', label: 'کم سابقه (۱-۲ سال)'}, {value: 'mid_level', label: 'با سابقه (۳-۵ سال)'}, {value: 'senior_level', label: 'ارشد (بیش از ۵ سال)'}], placeholder: 'انتخاب کنید...' },
-          { name: 'employmentTypeSought', label: 'نوع همکاری', type: 'select', options: [{value: 'full_time', label: 'تمام وقت'}, {value: 'part_time', label: 'پاره وقت'}, {value: 'project_based', label: 'پروژه‌ای/قراردادی'}, {value: 'internship', label: 'کارآموزی'}], placeholder: 'انتخاب کنید...' },
-          { name: 'skillsRequiredSought', label: 'مهارت‌های کلیدی مورد نیاز (اختیاری)', type: 'textarea', placeholder: 'مهارت‌های خاصی که فرد باید داشته باشد را لیست کنید.' },
-          { name: 'workLocationSought', label: 'محل کار (اختیاری)', type: 'text', placeholder: 'مثلاً: دفتر شرکت در مرکز شهر، دورکاری' },
-        ],
-      }
+      { value: 'administrative_management', label: 'اداری و مدیریت', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'janitorial_cleaning_employment', label: 'سرایداری و نظافت', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'architecture_civil_construction', label: 'معماری، عمران و ساختمانی', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'retail_restaurant_services', label: 'خدمات فروشگاه و رستوران', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'it_computer_technology', label: 'رایانه و فناوری اطلاعات', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'finance_accounting_legal', label: 'مالی، حسابداری، حقوقی', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'marketing_sales', label: 'بازاریابی و فروش', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'industrial_technical_engineering_employment', label: 'صنعتی، فنی، مهندسی', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'educational_employment', label: 'آموزشی (مدرس، مربی و ...)', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'transportation_logistics_employment', label: 'حمل و نقل (راننده، پیک و ...)', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'healthcare_beauty_hygiene_employment', label: 'درمانی، زیبایی، بهداشتی (نیروی کار)', specificFields: SHARED_EMPLOYMENT_FIELDS },
+      { value: 'arts_media_employment', label: 'هنری و رسانه (عکاس، گرافیست و ...)', specificFields: SHARED_EMPLOYMENT_FIELDS },
     ]
   }
 ];
-
+ 
     
