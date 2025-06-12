@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -11,7 +12,7 @@ body {
     --background: 208 100% 97%; /* Light Gray #F0F8FF */
     --foreground: 210 40% 10%; /* Dark Slate Blue for text #101626 */
 
-    --card: 208 100% 97%; /* Default card background, same as page background */
+    --card: 208 100% 100%; /* Pure White for cards */
     --card-foreground: 210 40% 10%; /* Default card text */
 
     --popover: 208 100% 97%;
@@ -54,11 +55,10 @@ body {
   }
 
   .dark {
-    /* For consistency, a dark theme could be defined, but current request is light-themed */
-    --background: 210 20% 10%;
+    --background: 210 20% 10%; /* Darker background for chat window */
     --foreground: 208 100% 97%;
 
-    --card: 210 20% 12%;
+    --card: 210 20% 14%; /* Slightly lighter card for dark mode chat bubbles */
     --card-foreground: 208 100% 97%;
 
     --popover: 210 20% 10%;
@@ -70,7 +70,7 @@ body {
     --secondary: 210 20% 20%;
     --secondary-foreground: 208 100% 97%;
 
-    --muted: 210 20% 18%;
+    --muted: 210 20% 18%; /* Muted elements in dark mode */
     --muted-foreground: 208 60% 70%;
 
     --accent: 271 76% 64%;
@@ -79,8 +79,8 @@ body {
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 210 20% 25%;
-    --input: 210 20% 22%;
+    --border: 210 20% 25%; /* Borders in dark mode */
+    --input: 210 20% 22%; /* Inputs in dark mode */
     --ring: 220 79% 70%;
 
     --chart-1: 220 70% 50%;

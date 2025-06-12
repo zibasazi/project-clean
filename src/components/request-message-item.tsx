@@ -1,0 +1,44 @@
+
+import type { MockRequest } from '@/lib/mock-requests';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Clock } from 'lucide-react';
+
+interface RequestMessageItemProps {
+  request: MockRequest;
+}
+
+export function RequestMessageItem({ request }: RequestMessageItemProps) {
+  return (
+    <Card className="w-full shadow-md hover:shadow-lg transition-shadow duration-300 rounded-xl border-border/50 overflow-hidden">
+      <CardHeader className="flex flex-row items-start space-x-4 rtl:space-x-reverse p-4 bg-muted/30 dark:bg-muted/10 border-b border-border/30">
+        <Avatar className="h-12 w-12 border-2 border-primary/50">
+          {request.avatarImage ? (
+            <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint={request.dataAiHint || 'person placeholder'} />
+          ) : null}
+          <AvatarFallback className="text-lg bg-primary/20 text-primary font-semibold">
+            {request.avatarFallback}
+          </AvatarFallback>
+        </Avatar>
+        <div className="flex-1">
+          <CardTitle className="text-base sm:text-lg font-semibold text-foreground">{request.userName}</CardTitle>
+          <Badge variant="outline" className="mt-1 text-xs px-2 py-0.5 text-muted-foreground border-primary/30 bg-primary/5">
+            {request.category}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="p-4">
+        <p className="text-sm sm:text-base text-foreground/90 leading-relaxed whitespace-pre-line">
+          {request.description}
+        </p>
+      </CardContent>
+      <CardFooter className="p-3 bg-muted/20 dark:bg-muted/5 border-t border-border/30">
+        <div className="flex items-center text-xs text-muted-foreground w-full">
+          <Clock className="h-3.5 w-3.5 mr-1.5 rtl:ml-1.5 rtl:mr-0" />
+          <span>ارسال شده در: {request.timestamp}</span>
+        </div>
+      </CardFooter>
+    </Card>
+  );
+}
