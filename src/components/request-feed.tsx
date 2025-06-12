@@ -10,10 +10,25 @@ import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogTrigger, 
+  DialogClose,
+  DialogFooter
+} from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Sparkles, SendHorizontal } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuSeparator, 
+  DropdownMenuTrigger 
+} from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 
 export function RequestFeed() {
@@ -294,7 +309,7 @@ export function RequestFeed() {
           </div>
         </div>
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-20">
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-24"> {/* Increased pb for FAB */}
           <div className="space-y-4">
             {filteredRequests.length > 0 ? (
               filteredRequests.map((req) => (
@@ -318,14 +333,14 @@ export function RequestFeed() {
           <Button 
             variant="default"
             size="icon"
-            className="fixed bottom-24 right-6 rtl:bottom-24 rtl:left-6 rtl:right-auto h-14 w-14 rounded-full bg-accent hover:bg-accent/90 text-accent-foreground shadow-lg z-40 flex items-center justify-center"
+            className="fixed bottom-20 right-6 rtl:bottom-20 rtl:left-6 rtl:right-auto h-14 w-14 rounded-full bg-accent hover:bg-accent/90 text-accent-foreground shadow-lg z-40 flex items-center justify-center"
             aria-label="ثبت درخواست جدید"
           >
             <Plus className="h-7 w-7" />
           </Button>
         </DialogTrigger>
 
-        <footer className="sticky bottom-0 left-0 right-0 z-30 p-1 border-t border-border/60 bg-card/90 dark:bg-muted/70 backdrop-blur-lg shadow-t-lg">
+        <footer className="sticky bottom-0 left-0 right-0 z-30 p-1 border-t border-border/60 bg-card/30 dark:bg-card/30 backdrop-blur-lg shadow-t-lg">
           <nav className="flex items-center justify-around max-w-md mx-auto h-16">
             <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-primary">
               <Home className="h-5 w-5 mb-0.5" />
@@ -335,7 +350,7 @@ export function RequestFeed() {
               <Bookmark className="h-5 w-5 mb-0.5" />
               نشان‌ها
             </Button>
-            {/* Placeholder for the central FAB trigger, actual trigger is outside footer now */}
+            {/* Placeholder for the central FAB, now FAB is separate and floating */}
              <div className="w-16 h-16"></div> 
             <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
               <Sparkles className="h-5 w-5 mb-0.5" />
@@ -362,6 +377,8 @@ export function RequestFeed() {
     </Dialog>
   );
 }
+    
+
     
 
     
