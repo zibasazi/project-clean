@@ -20,7 +20,7 @@ import {
   DialogFooter
 } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Sparkles, SendHorizontal } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Sparkles } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -308,7 +308,7 @@ export function RequestFeed() {
           </div>
         </div>
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-24">
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-24"> {/* Adjusted pb-24 for footer height */}
           <div className="space-y-4">
             {filteredRequests.length > 0 ? (
               filteredRequests.map((req) => (
@@ -328,17 +328,6 @@ export function RequestFeed() {
           </div>
         </main>
         
-        <DialogTrigger asChild>
-          <Button 
-            variant="default"
-            size="icon"
-            className="fixed bottom-20 right-6 rtl:bottom-20 rtl:left-6 rtl:right-auto h-14 w-14 rounded-full bg-accent hover:bg-accent/90 text-accent-foreground shadow-lg z-40 flex items-center justify-center"
-            aria-label="ثبت درخواست جدید"
-          >
-            <Plus className="h-7 w-7" />
-          </Button>
-        </DialogTrigger>
-
         <footer className="fixed bottom-4 inset-x-0 z-30 mx-auto max-w-xs sm:max-w-sm">
           <nav className="flex items-center justify-around h-16 p-2 bg-card/30 dark:bg-card/30 backdrop-blur-lg shadow-2xl rounded-full border border-border/30">
             <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-primary">
@@ -349,7 +338,15 @@ export function RequestFeed() {
               <Bookmark className="h-5 w-5 mb-0.5" />
               نشان‌ها
             </Button>
-             <div className="w-12 h-12"></div> {/* Placeholder for central FAB */}
+            <DialogTrigger asChild>
+                <Button 
+                    variant="ghost"
+                    className="rounded-full border-2 border-primary-foreground hover:bg-accent/10 flex items-center justify-center h-14 w-14 text-primary shadow-md"
+                    aria-label="ثبت درخواست جدید"
+                >
+                    <Plus className="h-7 w-7" />
+                </Button>
+            </DialogTrigger>
             <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
               <Sparkles className="h-5 w-5 mb-0.5" />
               هوش مصنوعی
@@ -386,3 +383,4 @@ export function RequestFeed() {
     
 
     
+
