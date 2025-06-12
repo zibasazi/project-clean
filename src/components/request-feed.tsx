@@ -12,9 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal, ChevronDown, UserCircle2, Home, Bookmark, Sparkles } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Sparkles, SendHorizontal } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 
 export function RequestFeed() {
@@ -86,7 +85,7 @@ export function RequestFeed() {
       isOwnRequest: true,
     };
 
-    setRequests(prevRequests => [newRequest, ...prevRequests]); 
+    setRequests(prevRequests => [newRequest, ...prevRequests].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())); 
     setIsFormModalOpen(false); 
   };
   
@@ -138,7 +137,7 @@ export function RequestFeed() {
 
   return (
     <Dialog open={isFormModalOpen} onOpenChange={setIsFormModalOpen}>
-      <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden sm:my-4">
+      <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden sm:my-4 relative">
         <header className="p-3 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-20">
           <div className="flex items-center space-x-2 rtl:space-x-reverse">
             <Button variant="ghost" size="icon" className="relative" onClick={handleRefresh}>
@@ -295,7 +294,7 @@ export function RequestFeed() {
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-24">
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-20">
           <div className="space-y-4">
             {filteredRequests.length > 0 ? (
               filteredRequests.map((req) => (
@@ -313,8 +312,19 @@ export function RequestFeed() {
                 </Card>
             )}
           </div>
-        </div>
+        </main>
         
+        <DialogTrigger asChild>
+          <Button 
+            variant="default"
+            size="icon"
+            className="fixed bottom-24 right-6 rtl:bottom-24 rtl:left-6 rtl:right-auto h-14 w-14 rounded-full bg-accent hover:bg-accent/90 text-accent-foreground shadow-lg z-40 flex items-center justify-center"
+            aria-label="ثبت درخواست جدید"
+          >
+            <Plus className="h-7 w-7" />
+          </Button>
+        </DialogTrigger>
+
         <footer className="sticky bottom-0 left-0 right-0 z-30 p-1 border-t border-border/60 bg-card/90 dark:bg-muted/70 backdrop-blur-lg shadow-t-lg">
           <nav className="flex items-center justify-around max-w-md mx-auto h-16">
             <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-primary">
@@ -325,16 +335,8 @@ export function RequestFeed() {
               <Bookmark className="h-5 w-5 mb-0.5" />
               نشان‌ها
             </Button>
-            
-            <DialogTrigger asChild>
-              <Button 
-                variant="default" 
-                className="flex flex-col items-center justify-center h-14 w-14 rounded-full p-0 text-xs bg-accent hover:bg-accent/90 text-accent-foreground shadow-lg -translate-y-3 ring-4 ring-background dark:ring-card"
-              >
-                <SendHorizontal className="h-6 w-6" />
-              </Button>
-            </DialogTrigger>
-
+            {/* Placeholder for the central FAB trigger, actual trigger is outside footer now */}
+             <div className="w-16 h-16"></div> 
             <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
               <Sparkles className="h-5 w-5 mb-0.5" />
               هوش مصنوعی
@@ -360,5 +362,8 @@ export function RequestFeed() {
     </Dialog>
   );
 }
+    
+
+    
 
     
