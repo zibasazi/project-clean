@@ -7,16 +7,22 @@ import { RequestMessageItem } from '@/components/request-message-item';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { SendHorizonal, Search } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from './ui/card';
+import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, SendHorizontal } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { Badge } from '@/components/ui/badge';
 
 export function RequestFeed() {
   const [requests, setRequests] = React.useState<MockRequest[]>(MOCK_REQUESTS);
   const [searchTerm, setSearchTerm] = React.useState('');
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
+  const [selectedCity, setSelectedCity] = React.useState("مشهد");
+  const [currentSort, setCurrentSort] = React.useState("جدیدترین");
+  const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>("خودرو سواری و وانت");
+  const [activeFiltersCount, setActiveFiltersCount] = React.useState(2);
+
 
   React.useEffect(() => {
-    // Auto-scroll to bottom when new messages are added (simulated)
     if (scrollAreaRef.current) {
       const viewport = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
       if (viewport) {
@@ -30,31 +36,102 @@ export function RequestFeed() {
   };
 
   const filteredRequests = requests.filter(req => 
-    req.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (req.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
     req.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    req.userName.toLowerCase().includes(searchTerm.toLowerCase())
+    req.userName.toLowerCase().includes(searchTerm.toLowerCase())) &&
+    // Placeholder for actual category filtering logic
+    (activeCategoryFilter ? req.category.includes(activeCategoryFilter.split(' ')[0]) : true)
   );
 
   return (
     <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden my-0 sm:my-4">
-      <header className="p-4 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-10">
-        <div className="flex items-center justify-between">
-          <div className="text-center flex-1">
-            <h1 className="text-xl font-bold text-primary">NiazFinder</h1>
-            <p className="text-xs text-muted-foreground">نیازهای دیگران را مشاهده کنید</p>
+      {/* New Header */}
+      <header className="p-3 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-20">
+        <div className="flex items-center space-x-2 rtl:space-x-reverse">
+          <Button variant="ghost" size="icon" className="relative">
+            <RefreshCw className="h-5 w-5" />
+            <Badge variant="destructive" className="absolute -top-1 -right-2 text-xs px-1 py-0 leading-none">آزمایشی</Badge>
+          </Button>
+          
+          <div className="flex-1 flex items-center border border-input rounded-md px-2 bg-background dark:bg-muted/30 focus-within:ring-1 focus-within:ring-ring">
+            <MapPin className="h-5 w-5 text-muted-foreground rtl:ml-2 ltr:mr-2" />
+            <span className="text-sm text-muted-foreground whitespace-nowrap">{selectedCity}</span>
+            <div className="h-4 w-px bg-border mx-2"></div>
+            <Search className="h-5 w-5 text-muted-foreground rtl:ml-2 ltr:mr-2" />
+            <Input
+              type="text"
+              placeholder="جستجو در سواری و وانت..."
+              value={searchTerm}
+              onChange={handleSearchChange}
+              className="w-full h-9 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm p-0"
+            />
           </div>
-        </div>
-        <div className="mt-3 relative">
-          <Search className="absolute top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground ltr:left-3 rtl:right-3" />
-          <Input
-            type="text"
-            placeholder="جستجو در نیازها..."
-            value={searchTerm}
-            onChange={handleSearchChange}
-            className="w-full h-10 rounded-lg border-border focus-visible:ring-primary/50 text-sm ltr:pl-10 ltr:pr-3 rtl:pr-10 rtl:pl-3"
-          />
+
+          <Button variant="ghost" size="icon">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
         </div>
       </header>
+
+      {/* Filter Bar */}
+      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10"> {/* Adjust top value based on actual header height */}
+        <div className="flex items-center space-x-2 rtl:space-x-reverse overflow-x-auto pb-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
+                <ListFilter className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                {currentSort}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem onSelect={() => setCurrentSort("جدیدترین")}>جدیدترین</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setCurrentSort("قدیمی‌ترین")}>قدیمی‌ترین</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setCurrentSort("ارزان‌ترین")}>ارزان‌ترین</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setCurrentSort("گران‌ترین")}>گران‌ترین</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {activeCategoryFilter && (
+            <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
+              <ListChecks className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+              {activeCategoryFilter}
+              <X onClick={() => setActiveCategoryFilter(null)} className="rtl:mr-1.5 ltr:ml-1.5 h-4 w-4 cursor-pointer hover:text-destructive" />
+            </Button>
+          )}
+          
+          {/* Placeholder for category selection if no active filter */}
+          {!activeCategoryFilter && (
+             <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
+                        <ListChecks className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                        انتخاب دسته
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                    <DropdownMenuItem onSelect={() => setActiveCategoryFilter("خودرو سواری و وانت")}>خودرو سواری و وانت</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setActiveCategoryFilter("املاک")}>املاک</DropdownMenuItem>
+                    {/* Add more categories */}
+                </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
+                <SlidersHorizontal className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                {activeFiltersCount > 0 ? `${activeFiltersCount} فیلتر` : "فیلترها"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem>فیلتر نمونه ۱</DropdownMenuItem>
+              <DropdownMenuItem>فیلتر نمونه ۲</DropdownMenuItem>
+              {/* Add more actual filters here */}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
 
       <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
         <div className="space-y-4">
@@ -66,9 +143,9 @@ export function RequestFeed() {
              <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
                 <CardHeader>
                   <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                  <CardTitle className="text-xl font-semibold text-foreground">نیازی مطابق با جستجوی شما یافت نشد</CardTitle>
+                  <CardTitle className="text-xl font-semibold text-foreground">نیازی مطابق با جستجو و فیلترهای شما یافت نشد</CardTitle>
                   <CardDescription className="text-muted-foreground mt-1">
-                    عبارت جستجوی خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند.
+                    عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند.
                   </CardDescription>
                 </CardHeader>
               </Card>
@@ -85,10 +162,11 @@ export function RequestFeed() {
             disabled 
           />
           <Button type="submit" size="icon" className="bg-accent hover:bg-accent/90 rounded-lg" disabled>
-            <SendHorizonal className="h-5 w-5 text-accent-foreground" />
+            <SendHorizontal className="h-5 w-5 text-accent-foreground" />
           </Button>
         </div>
       </footer>
     </div>
   );
 }
+
