@@ -45,13 +45,13 @@ export function RequestFeed() {
           </div>
         </div>
         <div className="mt-3 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+          <Search className="absolute top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground ltr:left-3 rtl:right-3" />
           <Input
             type="text"
             placeholder="جستجو در نیازها..."
             value={searchTerm}
             onChange={handleSearchChange}
-            className="w-full pl-10 pr-3 py-2 h-10 rounded-lg border-border focus-visible:ring-primary/50 text-sm"
+            className="w-full h-10 rounded-lg border-border focus-visible:ring-primary/50 text-sm ltr:pl-10 ltr:pr-3 rtl:pr-10 rtl:pl-3"
           />
         </div>
       </header>
