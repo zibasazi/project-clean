@@ -20,14 +20,13 @@ import {
   DialogFooter
 } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Sparkles, SendHorizontal } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
   DropdownMenuItem, 
-  DropdownMenuSeparator, 
-  DropdownMenuTrigger 
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 
@@ -181,7 +180,7 @@ export function RequestFeed() {
                       onChange={(e) => setLocationSearchTerm(e.target.value)}
                     />
                   </div>
-                  <div className="flex-1 min-h-0 overflow-y-auto">
+                  <div className="flex-1 min-h-0 overflow-y-auto"> {/* This div now handles scrolling directly */}
                     <div className="px-4 pb-4 pt-2">
                       {filteredLocations.length === 0 && (
                         <p className="text-center text-muted-foreground py-4">موردی یافت نشد.</p>
@@ -309,7 +308,7 @@ export function RequestFeed() {
           </div>
         </div>
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-24"> {/* Increased pb for FAB */}
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-24">
           <div className="space-y-4">
             {filteredRequests.length > 0 ? (
               filteredRequests.map((req) => (
@@ -340,8 +339,8 @@ export function RequestFeed() {
           </Button>
         </DialogTrigger>
 
-        <footer className="sticky bottom-0 left-0 right-0 z-30 p-1 border-t border-border/60 bg-card/30 dark:bg-card/30 backdrop-blur-lg shadow-t-lg">
-          <nav className="flex items-center justify-around max-w-md mx-auto h-16">
+        <footer className="sticky bottom-4 inset-x-0 z-30 mx-auto max-w-xs sm:max-w-sm">
+          <nav className="flex items-center justify-around h-16 p-2 bg-card/60 dark:bg-card/50 backdrop-blur-xl shadow-2xl rounded-full border border-border/30">
             <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-primary">
               <Home className="h-5 w-5 mb-0.5" />
               آگهی‌ها
@@ -351,7 +350,7 @@ export function RequestFeed() {
               نشان‌ها
             </Button>
             {/* Placeholder for the central FAB, now FAB is separate and floating */}
-             <div className="w-16 h-16"></div> 
+             <div className="w-12 h-12"></div> 
             <Button variant="ghost" className="flex flex-col items-center justify-center h-auto p-1 text-xs text-muted-foreground hover:text-foreground">
               <Sparkles className="h-5 w-5 mb-0.5" />
               هوش مصنوعی
@@ -377,6 +376,8 @@ export function RequestFeed() {
     </Dialog>
   );
 }
+    
+
     
 
     
