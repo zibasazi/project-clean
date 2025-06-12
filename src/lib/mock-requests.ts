@@ -4,6 +4,7 @@ export type MockRequest = {
   userName: string;
   avatarFallback: string;
   avatarImage?: string;
+  dataAiHint?: string;
   category: string;
   description: string;
   timestamp: string;
@@ -25,6 +26,8 @@ export const MOCK_REQUESTS: MockRequest[] = [
     id: '2',
     userName: 'علی رضایی',
     avatarFallback: 'عر',
+    avatarImage: 'https://placehold.co/100x100.png',
+    dataAiHint: 'man portrait',
     category: 'وسایل نقلیه > خرید خودرو',
     description: 'خریدار پژو ۲۰۷ مدل ۹۹ یا ۱۴۰۰ سفید رنگ، کارکرد زیر ۵۰ هزار کیلومتر، بدون رنگ و خط و خش. لطفا فقط مصرف کننده تماس بگیرد.',
     timestamp: '۱۱:۱۵ صبح',
@@ -38,12 +41,14 @@ export const MOCK_REQUESTS: MockRequest[] = [
     category: 'خدمات > فنی و مهندسی',
     description: 'به یک نفر متخصص لوله‌کشی آب و فاضلاب جهت همکاری در پروژه ساختمانی نیازمندیم. دارای حداقل ۵ سال سابقه کار مرتبط.',
     timestamp: '۱۲:۰۰ ظهر',
-    isOwnRequest: false, 
+    isOwnRequest: false,
   },
    {
     id: '4',
     userName: 'فروشگاه موبایل مرکزی',
     avatarFallback: 'فم',
+    avatarImage: 'https://placehold.co/100x100.png',
+    dataAiHint: 'storefront electronics',
     category: 'لوازم الکترونیکی > موبایل و تبلت',
     description: 'درخواست خرید عمده گوشی موبایل سامسونگ A54 و A34 به تعداد بالا. لطفا همکاران واردکننده قیمت و شرایط خود را اعلام نمایند.',
     timestamp: '۱:۴۵ بعد از ظهر',
@@ -62,8 +67,66 @@ export const MOCK_REQUESTS: MockRequest[] = [
     id: '6',
     userName: 'مینا کاظمی',
     avatarFallback: 'مک',
+    avatarImage: 'https://placehold.co/100x100.png',
+    dataAiHint: 'woman smile',
     category: 'مربوط به خانه و آشپزخانه > مبلمان و لوازم چوبی',
     description: 'درخواست خرید مبلمان راحتی ۷ نفره، سبک مدرن، رنگ طوسی یا کرم. حداکثر بودجه ۴۰ میلیون تومان.',
     timestamp: '۳:۰۰ بعد از ظهر',
+  },
+  {
+    id: '7',
+    userName: 'شرکت حمل و نقل سریع',
+    avatarFallback: 'شح',
+    avatarImage: 'https://placehold.co/100x100.png',
+    dataAiHint: 'delivery truck',
+    category: 'خدمات > حمل و نقل و اسباب‌کشی',
+    description: 'نیاز فوری به وانت بار مسقف برای اسباب کشی از محدوده پونک به مرکز شهر. تاریخ: فردا صبح.',
+    timestamp: '۳:۴۵ بعد از ظهر',
+  },
+  {
+    id: '8',
+    userName: 'آقای محمدی',
+    avatarFallback: 'آم',
+    category: 'لوازم شخصی > کتاب، لوازم التحریر و هنری',
+    description: 'درخواست کتاب "صد سال تنهایی" چاپ اصلی یا ترجمه معتبر. لطفا اگر موجود دارید اطلاع دهید.',
+    timestamp: '۴:۱۰ بعد از ظهر',
+  },
+  {
+    id: '9',
+    userName: 'استودیو عکاسی پرتو',
+    avatarFallback: 'اع',
+    avatarImage: 'https://placehold.co/100x100.png',
+    dataAiHint: 'camera lens',
+    category: 'خدمات > مراسم و پذیرایی',
+    description: 'نیازمند عکاس و فیلمبردار حرفه‌ای برای پوشش مراسم عقد و عروسی. ارائه نمونه کار الزامی است.',
+    timestamp: '۴:۵۵ بعد از ظهر',
+  },
+  {
+    id: '10',
+    userName: 'فاطمه حسینی',
+    avatarFallback: 'فح',
+    category: 'درخواست نیروی کار و متخصص > درخواست نیروی کار عمومی یا ماهر',
+    description: 'به یک پرستار کودک خانم، با تجربه و صبور، برای نگهداری از کودک ۲ ساله در منزل نیازمندیم. محدوده نیاوران.',
+    timestamp: '۵:۳۰ بعد از ظهر',
+  },
+  {
+    id: '11',
+    userName: 'گیم نت کهکشان',
+    avatarFallback: 'گک',
+    avatarImage: 'https://placehold.co/100x100.png',
+    dataAiHint: 'game controller',
+    category: 'لوازم الکترونیکی > کنسول بازی و لوازم جانبی',
+    description: 'خریدار تعداد ۵ عدد دسته بازی PS5 کارکرده و سالم. قیمت منصفانه.',
+    timestamp: '۶:۱۵ عصر',
+  },
+  {
+    id: '12',
+    userName: 'باغچه سبزیجات ارگانیک',
+    avatarFallback: 'بس',
+    avatarImage: 'https://placehold.co/100x100.png',
+    dataAiHint: 'vegetable garden',
+    category: 'خدمات > نظافت و باغبانی',
+    description: 'نیاز به باغبان ماهر برای رسیدگی هفتگی به باغچه سبزیجات ارگانیک در منطقه لواسان. کوددهی و سمپاشی ارگانیک.',
+    timestamp: '۷:۰۰ شب',
   }
 ];
