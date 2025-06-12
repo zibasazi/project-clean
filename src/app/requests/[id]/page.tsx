@@ -77,9 +77,9 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
   );
 }
 
-// Optional: For static generation, if IDs are known at build time
-// export async function generateStaticParams() {
-//   return MOCK_REQUESTS.map((request) => ({
-//     id: request.id,
-//   }));
-// }
+// For static generation: pre-render all mock request detail pages at build time
+export async function generateStaticParams() {
+  return MOCK_REQUESTS.map((request) => ({
+    id: request.id,
+  }));
+}

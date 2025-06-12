@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from 'react';
-import { MOCK_REQUESTS, type MockRequest } from '@/lib/mock-requests';
+import type { MockRequest } from '@/lib/mock-requests'; // Import only type
 import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm, type RequestFormValues } from '@/components/request-form';
 import { CATEGORIES } from '@/lib/constants';
@@ -20,7 +20,7 @@ import {
   DialogFooter
 } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Sparkles, SendHorizontal } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, RefreshCw, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Sparkles } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -30,8 +30,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 
-export function RequestFeed() {
-  const [requests, setRequests] = React.useState<MockRequest[]>(MOCK_REQUESTS);
+interface RequestFeedProps {
+  initialRequests: MockRequest[];
+}
+
+export function RequestFeed({ initialRequests }: RequestFeedProps) {
+  const [requests, setRequests] = React.useState<MockRequest[]>(initialRequests);
+  const [originalRequests, setOriginalRequests] = React.useState<MockRequest[]>(initialRequests); // For refresh functionality
   const [searchTerm, setSearchTerm] = React.useState('');
   const [selectedLocation, setSelectedLocation] = React.useState("مشهد"); 
   const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
@@ -49,7 +54,9 @@ export function RequestFeed() {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
-    setRequests(MOCK_REQUESTS.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
+    // Use a fresh copy of originalRequests for sorting to avoid mutating the state used for reset
+    const sortedOriginalRequests = [...originalRequests].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    setRequests(sortedOriginalRequests);
   };
   
   const handleClearSearch = () => {
@@ -99,7 +106,10 @@ export function RequestFeed() {
       isOwnRequest: true,
     };
 
-    setRequests(prevRequests => [newRequest, ...prevRequests].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())); 
+    const updatedRequests = [newRequest, ...requests];
+    updatedRequests.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    setRequests(updatedRequests); 
+    setOriginalRequests(prevOriginal => [newRequest, ...prevOriginal].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())); // Also update original requests
     setIsFormModalOpen(false); 
   };
   
@@ -308,7 +318,7 @@ export function RequestFeed() {
           </div>
         </div>
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-24">
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-28"> {/* Increased pb for FAB */}
           <div className="space-y-4">
             {filteredRequests.length > 0 ? (
               filteredRequests.map((req) => (
@@ -328,6 +338,17 @@ export function RequestFeed() {
           </div>
         </main>
         
+        {/* Floating Action Button for New Request */}
+         <DialogTrigger asChild>
+            <Button
+                variant="default"
+                className="fixed bottom-24 rtl:left-6 ltr:right-6 z-30 h-14 w-14 rounded-full shadow-xl bg-primary hover:bg-primary/90 text-primary-foreground"
+                aria-label="ثبت درخواست جدید"
+            >
+                <Plus className="h-7 w-7" />
+            </Button>
+        </DialogTrigger>
+
         <footer className="fixed bottom-4 inset-x-0 z-30 mx-auto max-w-xs sm:max-w-sm">
           <nav className="flex items-center justify-around h-auto p-1.5 bg-background/30 dark:bg-black/20 backdrop-blur-xl shadow-2xl rounded-full border border-white/20 dark:border-white/10">
             <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-primary bg-white/40 dark:bg-white/15 rounded-xl shadow-sm">
@@ -338,15 +359,8 @@ export function RequestFeed() {
               <Bookmark className="h-5 w-5 mb-0.5" />
               نشان‌ها
             </Button>
-            <DialogTrigger asChild>
-                <Button 
-                    variant="ghost"
-                    className="rounded-full border-2 border-primary-foreground bg-transparent hover:bg-white/20 dark:hover:bg-black/20 flex items-center justify-center h-14 w-14 text-primary shadow-md"
-                    aria-label="ثبت درخواست جدید"
-                >
-                    <Plus className="h-7 w-7" />
-                </Button>
-            </DialogTrigger>
+            {/* Placeholder for the central button, FAB is now separate */}
+             <div className="w-12 h-12"></div> 
             <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5 rounded-xl">
               <Sparkles className="h-5 w-5 mb-0.5" />
               هوش مصنوعی
@@ -372,18 +386,3 @@ export function RequestFeed() {
     </Dialog>
   );
 }
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-
-
-
