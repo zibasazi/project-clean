@@ -30,24 +30,10 @@ export function RequestFeed() {
   const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
   
-  // const getDisplayTimestamp = (timestamp: string): string => {
-  //   try {
-  //     const date = new Date(timestamp);
-  //     // To avoid hydration mismatch, this kind of formatting should happen client-side within useEffect or similar
-  //     // For now, let's keep it simple, but be aware of potential hydration issues if server/client timezones differ.
-  //     // A better approach is to pass the ISO string to RequestMessageItem and format it there using useEffect.
-  //     return date.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
-  //   } catch (error) {
-  //     console.error("Error formatting date:", error);
-  //     return "زمان نامشخص"; // Fallback for invalid dates
-  //   }
-  // };
-
   React.useEffect(() => {
     if (scrollAreaRef.current) {
       const viewport = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
       if (viewport) {
-        // Scroll to bottom when a new request is added and it's likely the user's own
         const lastRequestIsOwn = requests.length > 0 && requests[requests.length - 1].isOwnRequest;
         if (lastRequestIsOwn) {
            viewport.scrollTop = viewport.scrollHeight;
@@ -64,7 +50,6 @@ export function RequestFeed() {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
-    // setSelectedLocation("مشهد"); // Optionally reset location
   };
   
   const handleClearSearch = () => {
@@ -102,16 +87,16 @@ export function RequestFeed() {
        specificDetails = specificDetails ? `${specificDetails}\n${budgetLine}` : budgetLine;
     }
 
+    const newRequestDescription = specificDetails ? `${formData.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : formData.description;
 
     const newRequest: MockRequest = {
       id: Date.now().toString(),
       userName: 'شما', 
       avatarFallback: 'ش',
       category: fullCategoryPath,
-      description: specificDetails ? `${formData.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : formData.description,
-      timestamp: new Date().toISOString(), // Use ISO string for consistent sorting
+      description: newRequestDescription,
+      timestamp: new Date().toISOString(),
       isOwnRequest: true,
-      // location: selectedLocation, // Add location if you want to store it with the request
     };
 
     setRequests(prevRequests => [...prevRequests, newRequest]);
@@ -126,7 +111,6 @@ export function RequestFeed() {
     } else if (currentSort === "قدیمی‌ترین") {
       tempRequests.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
     }
-    // Add logic for other sort options if implemented
 
     return tempRequests;
   }, [requests, currentSort]);
@@ -134,24 +118,21 @@ export function RequestFeed() {
   const filteredRequests = React.useMemo(() => {
     return processedRequests.filter(req => 
       (req.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      req.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      req.userName.toLowerCase().includes(searchTerm.toLowerCase())) &&
-      (activeCategoryFilter ? req.category.toLowerCase().includes(activeCategoryFilter.toLowerCase().split(' ')[0]) : true)
-      // Add location filter logic here if requests have a location field and you want to filter by selectedLocation
+      req.category.toLowerCase().includes(searchTerm.toLowerCase())) &&
+      (activeCategoryFilter ? req.category.toLowerCase().startsWith(activeCategoryFilter.toLowerCase()) : true)
     );
   }, [processedRequests, searchTerm, activeCategoryFilter]);
 
   const activeFiltersCount = React.useMemo(() => {
     let count = 0;
     if (activeCategoryFilter) count++;
-    // Add other active filters to count if any
     return count;
   }, [activeCategoryFilter]);
 
   const handleLocationSelect = (cityName: string) => {
     setSelectedLocation(cityName);
     setIsLocationModalOpen(false);
-    setLocationSearchTerm(''); // Reset search term after selection
+    setLocationSearchTerm(''); 
   };
 
   const filteredLocations = React.useMemo(() => {
@@ -187,53 +168,54 @@ export function RequestFeed() {
                 </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-md p-0 max-h-[80vh] flex flex-col">
-                <DialogHeader className="p-4 border-b">
+                <DialogHeader className="p-4 border-b shrink-0">
                   <DialogTitle className="text-center text-xl">انتخاب شهر</DialogTitle>
                 </DialogHeader>
-                <div className="p-4">
+                <div className="p-4 shrink-0">
                   <Input 
                     type="text"
                     placeholder="جستجوی استان یا شهر..."
                     value={locationSearchTerm}
                     onChange={(e) => setLocationSearchTerm(e.target.value)}
-                    className="mb-4"
                   />
                 </div>
-                <ScrollArea className="flex-1 min-h-0 px-4 pb-4"> {/* Added min-h-0 here */}
-                  {filteredLocations.length === 0 && (
-                    <p className="text-center text-muted-foreground py-4">موردی یافت نشد.</p>
-                  )}
-                  <Accordion type="multiple" className="w-full">
-                    {filteredLocations.map((province) => (
-                      <AccordionItem value={province.name} key={province.name}>
-                        <AccordionTrigger className="py-3 hover:no-underline">
-                          {province.name}
-                        </AccordionTrigger>
-                        <AccordionContent>
-                          <ul className="space-y-1 pt-2">
-                            {province.cities.map((city) => (
-                              <li key={city.name}>
-                                <Button
-                                  variant="ghost"
-                                  className="w-full justify-start h-auto py-2 px-2 text-sm font-normal"
-                                  onClick={() => handleLocationSelect(city.name)}
-                                >
-                                  {city.name}
-                                </Button>
-                              </li>
-                            ))}
-                             {province.cities.length === 0 && locationSearchTerm && (
-                                <li className="text-sm text-muted-foreground px-2 py-2">
-                                  شهری مطابق با جستجوی شما در این استان یافت نشد.
+                <div className="flex-1 min-h-0 overflow-y-hidden">
+                  <ScrollArea className="h-full w-full px-4 pb-4">
+                    {filteredLocations.length === 0 && (
+                      <p className="text-center text-muted-foreground py-4">موردی یافت نشد.</p>
+                    )}
+                    <Accordion type="multiple" className="w-full">
+                      {filteredLocations.map((province) => (
+                        <AccordionItem value={province.name} key={province.name}>
+                          <AccordionTrigger className="py-3 hover:no-underline">
+                            {province.name}
+                          </AccordionTrigger>
+                          <AccordionContent>
+                            <ul className="space-y-1 pt-2">
+                              {province.cities.map((city) => (
+                                <li key={city.name}>
+                                  <Button
+                                    variant="ghost"
+                                    className="w-full justify-start h-auto py-2 px-2 text-sm font-normal"
+                                    onClick={() => handleLocationSelect(city.name)}
+                                  >
+                                    {city.name}
+                                  </Button>
                                 </li>
-                            )}
-                          </ul>
-                        </AccordionContent>
-                      </AccordionItem>
-                    ))}
-                  </Accordion>
-                </ScrollArea>
-                 <div className="p-4 border-t flex justify-end">
+                              ))}
+                               {province.cities.length === 0 && locationSearchTerm && (
+                                  <li className="text-sm text-muted-foreground px-2 py-2">
+                                    شهری مطابق با جستجوی شما در این استان یافت نشد.
+                                  </li>
+                              )}
+                            </ul>
+                          </AccordionContent>
+                        </AccordionItem>
+                      ))}
+                    </Accordion>
+                  </ScrollArea>
+                </div>
+                 <div className="p-4 border-t shrink-0 flex justify-end">
                     <DialogClose asChild>
                         <Button type="button" variant="outline">انصراف</Button>
                     </DialogClose>
@@ -256,13 +238,13 @@ export function RequestFeed() {
             )}
           </div>
 
-          <Button variant="ghost" size="icon" onClick={handleClearSearch}> {/* Changed this to clear search for now */}
+          <Button variant="ghost" size="icon" onClick={handleClearSearch}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </div>
       </header>
 
-      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10"> {/* Adjust top value based on actual header height */}
+      <div className="p-3 border-b border-border bg-card dark:bg-muted/10 sticky top-[69px] z-10">
         <div className="flex items-center space-x-2 rtl:space-x-reverse overflow-x-auto pb-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -366,3 +348,5 @@ export function RequestFeed() {
     </div>
   );
 }
+
+    
