@@ -11,7 +11,7 @@ interface RequestMessageItemProps {
 
 export function RequestMessageItem({ request }: RequestMessageItemProps) {
   return (
-    <Card className="w-full shadow-md hover:shadow-lg transition-shadow duration-300 rounded-xl border-border/50 overflow-hidden">
+    <Card className="w-full shadow-md hover:shadow-lg transition-shadow duration-300 rounded-xl border-border/50 overflow-hidden bg-card dark:bg-muted/5">
       <CardHeader className="flex flex-row items-start space-x-4 rtl:space-x-reverse p-4 bg-muted/30 dark:bg-muted/10 border-b border-border/30">
         <Avatar className="h-12 w-12 border-2 border-primary/50">
           {request.avatarImage ? (
@@ -23,7 +23,7 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
         </Avatar>
         <div className="flex-1">
           <CardTitle className="text-base sm:text-lg font-semibold text-foreground">{request.userName}</CardTitle>
-          <Badge variant="outline" className="mt-1 text-xs px-2 py-0.5 text-muted-foreground border-primary/30 bg-primary/5">
+          <Badge variant="outline" className="mt-1 text-xs px-2 py-0.5 text-muted-foreground border-primary/30 bg-primary/5 dark:bg-primary/10 dark:border-primary/40">
             {request.category}
           </Badge>
         </div>

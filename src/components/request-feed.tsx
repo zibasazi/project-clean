@@ -36,7 +36,7 @@ export function RequestFeed() {
   );
 
   return (
-    <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-2xl rounded-lg overflow-hidden">
+    <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden my-0 sm:my-4">
       <header className="p-4 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-10">
         <div className="flex items-center justify-between">
           <div className="text-center flex-1">
@@ -57,7 +57,7 @@ export function RequestFeed() {
       </header>
 
       <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
-        <div className="space-y-6">
+        <div className="space-y-4">
           {filteredRequests.length > 0 ? (
             filteredRequests.map((req) => (
               <RequestMessageItem key={req.id} request={req} />
