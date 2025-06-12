@@ -2,14 +2,14 @@
 "use client";
 
 import type { MockRequest } from '@/lib/mock-requests';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Clock, UserCircle2 } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { faIR } from 'date-fns/locale';
+import { Button } from '@/components/ui/button';
 
 interface RequestMessageItemProps {
   request: MockRequest;
@@ -31,70 +31,74 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
       setRelativeTimestamp(formatDistanceToNow(date, { addSuffix: true, locale: faIR }));
     } catch (error) {
       console.error("Error formatting date:", error);
-      // Fallback for invalid date
       const now = new Date();
       setRelativeTimestamp(formatDistanceToNow(now, { addSuffix: true, locale: faIR }));
     }
   }, [request.timestamp]);
 
-  const cardAlignmentClass = request.isOwnRequest ? 'ml-auto rtl:mr-auto' : 'mr-auto rtl:ml-auto';
-  const cardBgClass = request.isOwnRequest ? 'bg-primary/10 dark:bg-primary/20' : 'bg-card dark:bg-muted/5';
+  // Use the full category path as a breadcrumb-like element
+  const categoryPath = request.category;
   
   // Extract title from description (first 60 chars)
-  const title = truncateText(request.description, 60);
-  // Full description, truncated to 160 chars for display
-  const displayDescription = truncateText(request.description, 160);
+  const title = truncateText(request.description.split('\n')[0], 60); // Get first line or 60 chars
+  
+  // Full description, truncated to 160 chars for display (or more if needed for details)
+  // The specific details from the form are part of request.description
+  const displayDescription = request.description; 
+
+  const cardBgClass = request.isOwnRequest 
+    ? 'bg-primary/5 dark:bg-primary/10' 
+    : 'bg-card dark:bg-zinc-800/80'; // Darker background for non-own requests to match image style
 
   return (
     <Card 
       className={cn(
-        "w-full max-w-2xl shadow-md hover:shadow-lg transition-shadow duration-300 rounded-xl border-border/50 overflow-hidden text-right",
-        cardAlignmentClass,
-        cardBgClass
+        "w-full max-w-2xl shadow-lg hover:shadow-xl transition-shadow duration-300 rounded-xl overflow-hidden text-right border-transparent",
+        cardBgClass,
+        request.isOwnRequest ? 'ml-auto rtl:mr-auto' : 'mr-auto rtl:ml-auto' // Keep own request alignment
       )}
       dir="rtl"
     >
       <CardHeader 
         className={cn(
-          "flex flex-col items-start space-y-2 p-4 border-b border-border/30"
+          "p-4 pt-3 pb-2 space-y-1" // Reduced padding for more compact header
         )}
       >
-        <div className="w-full flex items-center space-x-3 rtl:space-x-reverse">
-            <Avatar className="h-10 w-10 border-2 border-primary/50 shrink-0">
-            {request.avatarImage ? (
-                <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint={request.dataAiHint || 'person placeholder'} />
-            ) : null}
-            <AvatarFallback className="text-md bg-primary/20 text-primary font-semibold">
-                {request.avatarFallback}
-            </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 text-right min-w-0">
-                 <Badge variant="secondary" className="mb-1 text-xs py-0.5 px-1.5 font-normal bg-muted hover:bg-muted/80 text-muted-foreground rtl:ml-auto ltr:mr-auto inline-block">
-                    {truncateText(request.category, 50)} {/* Truncate category if too long for badge */}
-                </Badge>
-                <CardTitle className="text-base sm:text-lg font-semibold text-foreground leading-tight">
-                    {title}
-                </CardTitle>
-            </div>
+        <div className="text-xs text-muted-foreground/80 dark:text-gray-400 mb-1">
+          {truncateText(categoryPath, 70)}
+        </div>
+        <CardTitle className="text-lg sm:text-xl font-semibold text-foreground dark:text-gray-50 leading-tight">
+          {title}
+        </CardTitle>
+        <div className="flex items-center text-xs text-muted-foreground/90 dark:text-gray-300 pt-0.5">
+          <Clock className="h-3 w-3 rtl:ml-1.5 ltr:mr-1.5" />
+          <span>{relativeTimestamp || 'بارگذاری...'}</span>
         </div>
       </CardHeader>
+      
       <CardContent className="p-4 pt-2 text-right">
-        <p className="text-sm sm:text-base text-foreground/90 leading-relaxed whitespace-pre-line">
-          {displayDescription}
+        <p className="text-sm text-foreground/80 dark:text-gray-200 leading-relaxed whitespace-pre-line">
+          {/* Display full description which contains specific fields from form */}
+          {truncateText(displayDescription, 250)} 
         </p>
       </CardContent>
-      <CardFooter className="p-3 bg-muted/20 dark:bg-muted/5 border-t border-border/30">
-        <div className="flex items-center justify-between text-xs text-muted-foreground w-full">
-          <div className="flex items-center">
-            <UserCircle2 className="h-3.5 w-3.5 rtl:ml-1 ltr:mr-1" />
-            <span className="rtl:mr-1 ltr:ml-1">{request.userName}</span>
+      
+      {!request.isOwnRequest && ( // Show "View Details" only for other users' requests for now
+        <CardFooter className="p-3 bg-muted/10 dark:bg-zinc-700/50 border-t border-border/20 dark:border-zinc-600/50">
+          <div className="flex items-center justify-end text-xs text-muted-foreground w-full">
+            <Button variant="ghost" size="sm" className="text-xs text-primary dark:text-sky-400 hover:dark:text-sky-300">
+              مشاهده جزئیات و تماس (به زودی)
+            </Button>
           </div>
-          <div className="flex items-center">
-            <Clock className="h-3.5 w-3.5 rtl:ml-1.5 ltr:mr-1.5" />
-            <span>{relativeTimestamp || 'بارگذاری...'}</span>
+        </CardFooter>
+      )}
+       {request.isOwnRequest && ( // Minimal footer for own requests
+        <CardFooter className="p-2 bg-muted/5 dark:bg-zinc-700/20 border-t border-border/10 dark:border-zinc-600/30">
+          <div className="flex items-center justify-center text-xs text-muted-foreground/70 w-full">
+            <span>درخواست شما</span>
           </div>
-        </div>
-      </CardFooter>
+        </CardFooter>
+      )}
     </Card>
   );
 }
