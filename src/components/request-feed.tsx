@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from 'react';
-import type { MockRequest } from '@/lib/mock-requests'; // Import only type
+import type { MockRequest } from '@/lib/mock-requests'; 
 import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm, type RequestFormValues } from '@/components/request-form';
 import { CATEGORIES } from '@/lib/constants';
@@ -36,7 +36,7 @@ interface RequestFeedProps {
 
 export function RequestFeed({ initialRequests }: RequestFeedProps) {
   const [requests, setRequests] = React.useState<MockRequest[]>(initialRequests);
-  const [originalRequests, setOriginalRequests] = React.useState<MockRequest[]>(initialRequests); // For refresh functionality
+  const [originalRequests, setOriginalRequests] = React.useState<MockRequest[]>(initialRequests); 
   const [searchTerm, setSearchTerm] = React.useState('');
   const [selectedLocation, setSelectedLocation] = React.useState("مشهد"); 
   const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
@@ -54,7 +54,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
-    // Use a fresh copy of originalRequests for sorting to avoid mutating the state used for reset
+    // setSelectedLocation("مشهد"); // Optionally reset location or keep current
     const sortedOriginalRequests = [...originalRequests].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setRequests(sortedOriginalRequests);
   };
@@ -104,15 +104,15 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       description: newRequestDescription,
       timestamp: new Date().toISOString(),
       isOwnRequest: true,
+      location: selectedLocation, // Add selected location to new request
     };
-
-    // Update requests state (for immediate display, sorted)
-    const updatedRequestsDisplay = [newRequest, ...requests];
-    updatedRequestsDisplay.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    setRequests(updatedRequestsDisplay); 
     
-    // Update originalRequests state using functional update for robustness
-    // This ensures the 'master' list for refresh functionality is also correctly updated and sorted
+    setRequests(prevRequests => {
+        const updatedDisplay = [newRequest, ...prevRequests];
+        updatedDisplay.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+        return updatedDisplay;
+    });
+    
     setOriginalRequests(prevOriginalRequests => {
       const updatedOriginal = [newRequest, ...prevOriginalRequests];
       updatedOriginal.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
@@ -135,18 +135,31 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
   }, [requests, currentSort]);
 
   const filteredRequests = React.useMemo(() => {
-    return processedRequests.filter(req => 
-      (req.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      req.category.toLowerCase().includes(searchTerm.toLowerCase())) &&
-      (activeCategoryFilter ? req.category.toLowerCase().startsWith(activeCategoryFilter.toLowerCase()) : true)
-    );
-  }, [processedRequests, searchTerm, activeCategoryFilter]);
+    const lowerSearchTerm = searchTerm.toLowerCase();
+    const lowerSelectedLocation = selectedLocation.toLowerCase();
+    const lowerActiveCategoryFilter = activeCategoryFilter?.toLowerCase();
+
+    return processedRequests.filter(req => {
+      const matchesSearchTerm = lowerSearchTerm === '' || 
+                                req.description.toLowerCase().includes(lowerSearchTerm) ||
+                                req.category.toLowerCase().includes(lowerSearchTerm);
+
+      const matchesCategory = !lowerActiveCategoryFilter || 
+                              req.category.toLowerCase().startsWith(lowerActiveCategoryFilter);
+      
+      const matchesLocation = req.location && req.location.toLowerCase() === lowerSelectedLocation;
+
+      return matchesSearchTerm && matchesCategory && matchesLocation;
+    });
+  }, [processedRequests, searchTerm, activeCategoryFilter, selectedLocation]);
 
   const activeFiltersCount = React.useMemo(() => {
     let count = 0;
     if (activeCategoryFilter) count++;
+    // Add count for location if it's not the default "همه شهرها" (once implemented)
+    // For now, location is always a filter if a city is selected
     return count;
-  }, [activeCategoryFilter]);
+  }, [activeCategoryFilter /*, selectedLocation */]);
 
   const handleLocationSelect = (cityName: string) => {
     setSelectedLocation(cityName);
@@ -347,7 +360,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
           </div>
         </main>
         
-        <footer className="fixed bottom-4 inset-x-0 z-30 mx-auto max-w-xs sm:max-w-sm">
+         <footer className="fixed bottom-4 inset-x-0 z-30 mx-auto max-w-xs sm:max-w-sm">
           <nav className="flex items-center justify-around h-auto p-1.5 bg-background/30 dark:bg-black/20 backdrop-blur-xl shadow-2xl rounded-full border border-white/20 dark:border-white/10">
             <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-primary bg-white/40 dark:bg-white/15 rounded-xl shadow-sm">
               <Home className="h-5 w-5 mb-0.5" />
@@ -393,5 +406,4 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     </Dialog>
   );
 }
-
     

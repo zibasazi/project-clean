@@ -9,6 +9,7 @@ export type MockRequest = {
   description: string;
   timestamp: string; // Should be ISO string for consistent sorting
   isOwnRequest?: boolean;
+  location: string; // Added location field
 };
 
 export const MOCK_REQUESTS: MockRequest[] = [
@@ -22,6 +23,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'نیازمند آپارتمان دو خوابه، حداقل ۸۰ متر در محدوده ونک یا جردن هستم. بودجه رهن تا ۵۰۰ میلیون و اجاره تا ۱۵ میلیون تومان.',
     timestamp: new Date(Date.now() - 1000 * 60 * 120).toISOString(), // 2 hours ago
     isOwnRequest: false,
+    location: 'تهران',
   },
   {
     id: '2',
@@ -33,6 +35,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'خریدار پژو ۲۰۷ مدل ۹۹ یا ۱۴۰۰ سفید رنگ، کارکرد زیر ۵۰ هزار کیلومتر، بدون رنگ و خط و خش. لطفا فقط مصرف کننده تماس بگیرد.',
     timestamp: new Date(Date.now() - 1000 * 60 * 90).toISOString(), // 90 minutes ago
     isOwnRequest: false,
+    location: 'مشهد',
   },
   {
     id: '3',
@@ -44,6 +47,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'به یک نفر متخصص لوله‌کشی آب و فاضلاب جهت همکاری در پروژه ساختمانی نیازمندیم. دارای حداقل ۵ سال سابقه کار مرتبط.',
     timestamp: new Date(Date.now() - 1000 * 60 * 60).toISOString(), // 60 minutes ago
     isOwnRequest: false,
+    location: 'اصفهان',
   },
    {
     id: '4',
@@ -55,6 +59,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'درخواست خرید عمده گوشی موبایل سامسونگ A54 و A34 به تعداد بالا. لطفا همکاران واردکننده قیمت و شرایط خود را اعلام نمایند.',
     timestamp: new Date(Date.now() - 1000 * 60 * 45).toISOString(), // 45 minutes ago
     isOwnRequest: false,
+    location: 'تهران',
   },
   {
     id: '5',
@@ -66,6 +71,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'نیازمند مدرس زبان انگلیسی خانم، با سابقه تدریس آیلتس، برای همکاری در شیفت عصر هستیم. رزومه خود را ارسال کنید.',
     timestamp: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // 30 minutes ago
     isOwnRequest: false,
+    location: 'مشهد',
   },
   {
     id: '6',
@@ -77,6 +83,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'درخواست خرید مبلمان راحتی ۷ نفره، سبک مدرن، رنگ طوسی یا کرم. حداکثر بودجه ۴۰ میلیون تومان.',
     timestamp: new Date(Date.now() - 1000 * 60 * 20).toISOString(), // 20 minutes ago
     isOwnRequest: false,
+    location: 'شیراز',
   },
   {
     id: '7',
@@ -88,6 +95,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'نیاز فوری به وانت بار مسقف برای اسباب کشی از محدوده پونک به مرکز شهر. تاریخ: فردا صبح.',
     timestamp: new Date(Date.now() - 1000 * 60 * 15).toISOString(), // 15 minutes ago
     isOwnRequest: false,
+    location: 'تهران',
   },
   {
     id: '8',
@@ -99,6 +107,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'درخواست کتاب "صد سال تنهایی" چاپ اصلی یا ترجمه معتبر. لطفا اگر موجود دارید اطلاع دهید.',
     timestamp: new Date(Date.now() - 1000 * 60 * 10).toISOString(), // 10 minutes ago
     isOwnRequest: false,
+    location: 'مشهد',
   },
   {
     id: '9',
@@ -110,6 +119,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'نیازمند عکاس و فیلمبردار حرفه‌ای برای پوشش مراسم عقد و عروسی. ارائه نمونه کار الزامی است.',
     timestamp: new Date(Date.now() - 1000 * 60 * 5).toISOString(), // 5 minutes ago
     isOwnRequest: false,
+    location: 'اصفهان',
   },
   {
     id: '10',
@@ -121,6 +131,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'به یک پرستار کودک خانم، با تجربه و صبور، برای نگهداری از کودک ۲ ساله در منزل نیازمندیم. محدوده نیاوران.',
     timestamp: new Date(Date.now() - 1000 * 60 * 2).toISOString(), // 2 minutes ago
     isOwnRequest: false,
+    location: 'تهران',
   },
   {
     id: '11',
@@ -132,6 +143,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'خریدار تعداد ۵ عدد دسته بازی PS5 کارکرده و سالم. قیمت منصفانه.',
     timestamp: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(), // 3 hours ago
     isOwnRequest: false,
+    location: 'مشهد',
   },
   {
     id: '12',
@@ -143,7 +155,6 @@ export const MOCK_REQUESTS: MockRequest[] = [
     description: 'نیاز به باغبان ماهر برای رسیدگی هفتگی به باغچه سبزیجات ارگانیک در منطقه لواسان. کوددهی و سمپاشی ارگانیک.',
     timestamp: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(), // 4 hours ago
     isOwnRequest: false,
+    location: 'تهران',
   }
 ];
-
-    
