@@ -264,7 +264,6 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
           
           <Transition
             show={subcategories.length > 0}
-            as={React.Fragment}
             enter="transition-opacity duration-300 ease-out"
             enterFrom="opacity-0"
             enterTo="opacity-100"
@@ -300,7 +299,6 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
           
           <Transition
             show={currentSpecificFields.length > 0}
-            as={React.Fragment}
             enter="transition-opacity duration-300 ease-out"
             enterFrom="opacity-0"
             enterTo="opacity-100"
@@ -364,7 +362,6 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
 
           <Transition
             show={shouldShowGeneralBudget}
-            as={React.Fragment}
             enter="transition-opacity duration-300 ease-out"
             enterFrom="opacity-0"
             enterTo="opacity-100"
@@ -431,3 +428,5 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     </div>
   );
 }
+
+    
