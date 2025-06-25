@@ -54,7 +54,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
-    // setSelectedLocation("مشهد"); // Optionally reset location or keep current
+    // Optionally reset location or keep current
     const sortedOriginalRequests = [...originalRequests].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setRequests(sortedOriginalRequests);
   };
