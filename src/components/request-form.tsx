@@ -359,7 +359,7 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     }
     setCurrentSpecificFields(determinedSpecificFields);
 
-  }, [watchedCategoryValue, watchedSubCategoryValue, form, selectedCategory?.value]);
+  }, [watchedCategoryValue, watchedSubCategoryValue, selectedCategory?.value, form.setValue, form.resetField]);
 
 
   const shouldShowGeneralBudget = React.useMemo(() => {
