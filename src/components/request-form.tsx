@@ -26,10 +26,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { CATEGORIES, type Category, type SubCategory, type FormFieldDefinition } from "@/lib/constants";
-// import { CheckCircle } from "lucide-react"; // Not used anymore
 
 const baseFormSchema = {
   category: z.string({ required_error: "انتخاب دسته بندی الزامی است." }).min(1, "انتخاب دسته بندی الزامی است."),
@@ -160,16 +158,13 @@ const ALL_SPECIFIC_FIELD_NAMES = Object.keys(baseFormSchema).filter(
 ) as Array<keyof Omit<RequestFormValues, 'category' | 'subCategory' | 'budget' | 'description'>>;
 
 interface RequestFormProps {
-  onActualFormSubmit: (data: RequestFormValues) => void; // Changed prop name and signature
-  // isInModal prop is removed as it's always in a modal now in the main use case
+  onActualFormSubmit: (data: RequestFormValues) => void;
 }
 
 export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
   const { toast } = useToast();
-  const [selectedCategory, setSelectedCategory] = React.useState<Category | undefined>(undefined);
   const [subcategories, setSubcategories] = React.useState<SubCategory[]>([]);
   const [currentSpecificFields, setCurrentSpecificFields] = React.useState<FormFieldDefinition[]>([]);
-  // const [isSubmitted, setIsSubmitted] = React.useState(false); // This state might not be needed if modal closes immediately
   
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(formSchema),
@@ -297,70 +292,46 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
   const watchedCategoryValue = form.watch("category");
   const watchedSubCategoryValue = form.watch("subCategory");
 
+  const selectedCategory = React.useMemo(
+    () => CATEGORIES.find((c) => c.value === watchedCategoryValue),
+    [watchedCategoryValue]
+  );
+
+  const prevCategoryValueRef = React.useRef(watchedCategoryValue);
+
   React.useEffect(() => {
-    const newCategory = CATEGORIES.find((c) => c.value === watchedCategoryValue);
-    const categoryChanged = newCategory?.value !== selectedCategory?.value;
-
-    if (categoryChanged) {
-      form.setValue("subCategory", "", { shouldValidate: true, shouldDirty: true });
+    if (watchedCategoryValue !== prevCategoryValueRef.current) {
+      form.setValue("subCategory", "");
       ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
-        form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
+        form.resetField(fieldName, { defaultValue: "" });
       });
-      setSelectedCategory(newCategory);
-      setSubcategories(newCategory?.subCategories || []);
-      setCurrentSpecificFields(newCategory?.specificFields || []); 
-    } else {
-      setSelectedCategory(newCategory);
-      setSubcategories(newCategory?.subCategories || []);
     }
-    
+
+    const newSubcategories = selectedCategory?.subCategories || [];
+    setSubcategories(newSubcategories);
+
     let determinedSpecificFields: FormFieldDefinition[] = [];
-    if (newCategory) {
-      if (watchedSubCategoryValue && newCategory.subCategories?.length) {
-        const subCat = newCategory.subCategories.find(sc => sc.value === watchedSubCategoryValue);
+    if (selectedCategory) {
+      if (watchedSubCategoryValue && newSubcategories.length > 0) {
+        const subCat = newSubcategories.find(sc => sc.value === watchedSubCategoryValue);
         determinedSpecificFields = subCat?.specificFields || [];
-        if (!categoryChanged) {
-            const currentSubCatFields = determinedSpecificFields.map(f => f.name);
-            ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
-                if (!currentSubCatFields.includes(fieldName)) {
-                    form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
-                }
-            });
-        }
-
-      } else if ((!newCategory.subCategories || newCategory.subCategories.length === 0) && newCategory.specificFields) {
-        determinedSpecificFields = newCategory.specificFields;
-         if (!categoryChanged) { 
-            const currentCatFields = determinedSpecificFields.map(f => f.name);
-            ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
-                if (!currentCatFields.includes(fieldName)) {
-                    form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
-                }
-            });
-        }
-      } else if (!watchedSubCategoryValue && !categoryChanged) {
-        // Category selected, but subcategory cleared or not yet selected AND category hasn't changed
-        // This means we should clear specific fields if they belong to a previously selected subcategory
-        // or if the category itself has specific fields but no subcategory is selected.
-        let fieldsToClearBasedOnCategory = newCategory.specificFields || [];
-         const categorySpecificFieldNames = fieldsToClearBasedOnCategory.map(f => f.name);
-
-        ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
-           if (!categorySpecificFieldNames.includes(fieldName)){ // if form field is not part of current category's direct specific fields
-             form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
-           }
-        });
+      } else if ((!newSubcategories || newSubcategories.length === 0) && selectedCategory.specificFields) {
+        determinedSpecificFields = selectedCategory.specificFields;
       }
-    } else {
-        // No category selected, clear all specific fields
-        ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
-            form.resetField(fieldName as keyof RequestFormValues, { defaultValue: "" });
-        });
     }
+
+    const currentSpecificFieldNames = determinedSpecificFields.map(f => f.name);
+    ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
+      if (!currentSpecificFieldNames.includes(fieldName)) {
+        if (form.getValues(fieldName)) {
+          form.resetField(fieldName, { defaultValue: "" });
+        }
+      }
+    });
+
     setCurrentSpecificFields(determinedSpecificFields);
-
-  }, [watchedCategoryValue, watchedSubCategoryValue, selectedCategory?.value, form.setValue, form.resetField]);
-
+    prevCategoryValueRef.current = watchedCategoryValue;
+  }, [watchedCategoryValue, watchedSubCategoryValue, selectedCategory, form]);
 
   const shouldShowGeneralBudget = React.useMemo(() => {
     if (selectedCategory?.value === 'real_estate' && watchedSubCategoryValue === 'mortgage_rent') {
@@ -392,27 +363,22 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
       }
     });
     
-    onActualFormSubmit(relevantData as RequestFormValues); // Pass all relevant data up
+    onActualFormSubmit(relevantData as RequestFormValues);
 
     toast({
       title: "درخواست شما ثبت شد!",
       description: "درخواست شما با موفقیت برای بررسی ارسال گردید.",
       variant: "default",
-      duration: 3000, // Reduced duration as modal will close
+      duration: 3000,
     });
     
     form.reset(); 
-    setSelectedCategory(undefined);
     setSubcategories([]);
     setCurrentSpecificFields([]);
-    // setIsSubmitted(true) can be set if needed for internal logic, but modal closing is parent's job
   }
-
-  // Removed the full-card success message as it's always in a modal now
 
   return (
     <div className="w-full">
-      {/* Header removed as it's now part of the Dialog in RequestFeed */}
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <FormField
@@ -441,7 +407,7 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
           />
           
           <Transition
-            show={!!(selectedCategory && subcategories.length > 0)}
+            show={subcategories.length > 0}
             as={React.Fragment}
             enter="transition-opacity duration-300 ease-out"
             enterFrom="opacity-0"
@@ -451,7 +417,7 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
             leaveTo="opacity-0"
           >
             <div>
-              {selectedCategory && subcategories.length > 0 && (
+              {subcategories.length > 0 && (
                 <FormField
                   control={form.control}
                   name="subCategory"
@@ -461,7 +427,7 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
                       <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl">
                         <FormControl>
                           <SelectTrigger className="text-base h-12">
-                            <SelectValue placeholder={`یک زیردسته برای ${selectedCategory.label} انتخاب کنید...`} />
+                            <SelectValue placeholder={`یک زیردسته برای ${selectedCategory?.label} انتخاب کنید...`} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
