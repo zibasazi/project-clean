@@ -153,187 +153,60 @@ const formSchema = z.object(baseFormSchema);
 
 export type RequestFormValues = z.infer<typeof formSchema>;
 
-const ALL_SPECIFIC_FIELD_NAMES = Object.keys(baseFormSchema).filter(
-  key => !['category', 'subCategory', 'budget', 'description'].includes(key)
-) as Array<keyof Omit<RequestFormValues, 'category' | 'subCategory' | 'budget' | 'description'>>;
-
 interface RequestFormProps {
   onActualFormSubmit: (data: RequestFormValues) => void;
 }
 
 export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
   const { toast } = useToast();
-  const [subcategories, setSubcategories] = React.useState<SubCategory[]>([]);
-  const [currentSpecificFields, setCurrentSpecificFields] = React.useState<FormFieldDefinition[]>([]);
   
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(formSchema),
+    shouldUnregister: true, // Key change: automatically unregister fields when they are unmounted
     defaultValues: {
       category: "",
       subCategory: "",
       budget: "",
       description: "",
-      area: "",
-      mortgageAmount: "",
-      rentAmount: "",
-      minAreaSize: "",
-      numberOfRooms: "",
-      minAreaSizeRent: "",
-      numberOfRoomsRent: "",
-      landUsage: "",
-      commercialType: "",
-      desiredBrand: "",
-      desiredModel: "",
-      minimumStorage: "",
-      condition: "",
-      computerType: "",
-      pcBrand: "",
-      minRam: "",
-      processorFamily: "",
-      conditionElectronics: "",
-      itemTypeAudioVideo: "",
-      brandAudioVideo: "",
-      modelAudioVideo: "",
-      conditionElectronicsAV: "",
-      applianceTypeElec: "",
-      brandApplianceElec: "",
-      conditionElectronicsAppliance: "",
-      consoleItemType: "",
-      consoleBrand: "",
-      consoleModel_GameTitle: "",
-      conditionElectronicsConsole: "",
-      desiredCarBrand: "",
-      desiredCarModel: "",
-      maxMileage: "",
-      minManufactureYear: "",
-      carColor: "",
-      motorcycleBrand: "",
-      motorcycleModel: "",
-      maxMileageMotor: "",
-      minManufactureYearMotor: "",
-      motorcycleType: "",
-      partName: "",
-      vehicleBrandForPart: "",
-      vehicleModelForPart: "",
-      partCondition: "",
-      carTypeNeededRental: "",
-      rentalDuration: "",
-      rentalLocation: "",
-      furnitureType: "",
-      materialFurniture: "",
-      styleFurniture: "",
-      kitchenwareType: "",
-      materialKitchenware: "",
-      floorCoveringType: "",
-      dimensionsTextile: "",
-      design_colorTextile: "",
-      decorItemType: "",
-      styleDecor: "",
-      toolOrMaterialNeeded: "",
-      quantityNeeded: "",
-      conditionToolMaterial: "",
-      clothingItemType: "",
-      clothingSize: "",
-      genderClothing: "",
-      clothingCondition: "",
-      jewelryType: "",
-      materialJewelry: "",
-      brandJewelry: "",
-      cosmeticProductType: "",
-      brandCosmetic: "",
-      specificFeatureCosmetic: "",
-      itemTypePersonalArt: "",
-      bookTitle_Author_Subject: "",
-      conditionBookStationery: "",
-      kidsItemType: "",
-      ageRangeKids: "",
-      conditionKidsItem: "",
-      instrumentType: "",
-      brandInstrument: "",
-      conditionInstrument: "",
-      leisureItemType: "",
-      specificDetailsLeisure: "",
-      petRelatedItem: "",
-      petTypeNeeded: "",
-      petBreed: "",
-      petAccessoryNeeded: "",
-      subjectNeeded: "",
-      educationLevel: "",
-      preferredTime: "",
-      teachingMethod: "",
-      serviceTypeTech: "",
-      urgencyTech: "",
-      projectLocationTech: "",
-      serviceTypeCleanGarden: "",
-      propertySizeClean: "",
-      frequencyClean: "",
-      transportServiceType: "",
-      originTransport: "",
-      destinationTransport: "",
-      dateNeededTransport: "",
-      itemToRepairService: "",
-      brandModelRepair: "",
-      problemDescriptionService: "",
-      beautyServiceNeeded: "",
-      preferredLocationBeauty: "",
-      genderPreferenceBeauty: "",
-      eventTypeCatering: "",
-      numberOfGuests: "",
-      dateOfEvent: "",
-      eventLocation: "",
-      jobTitleSought: "",
-      experienceLevelSought: "",
-      employmentTypeSought: "",
-      skillsRequiredSought: "",
-      workLocationSought: "",
+      // Initialize other fields to prevent uncontrolled component warnings
+      ...Object.fromEntries(Object.keys(baseFormSchema).filter(k => !['category', 'subCategory', 'budget', 'description'].includes(k)).map(key => [key, ""])),
     },
   });
 
-  const { watch, setValue, resetField, getValues } = form;
+  const { watch, setValue } = form;
 
   const watchedCategoryValue = watch("category");
   const watchedSubCategoryValue = watch("subCategory");
 
+  // Derive state directly in render using useMemo for optimization
   const selectedCategory = React.useMemo(
     () => CATEGORIES.find((c) => c.value === watchedCategoryValue),
     [watchedCategoryValue]
   );
   
-  const prevCategoryValueRef = React.useRef(watchedCategoryValue);
-
-  React.useEffect(() => {
-    if (watchedCategoryValue !== prevCategoryValueRef.current) {
-      setValue("subCategory", "");
-      ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
-        resetField(fieldName, { defaultValue: "" });
-      });
-    }
-
-    const newSubcategories = selectedCategory?.subCategories || [];
-    setSubcategories(newSubcategories);
+  const subcategories = React.useMemo(
+      () => selectedCategory?.subCategories || [],
+      [selectedCategory]
+  );
+  
+  const currentSpecificFields = React.useMemo(() => {
+    if (!selectedCategory) return [];
 
     let determinedSpecificFields: FormFieldDefinition[] = [];
-    if (selectedCategory) {
-      if (watchedSubCategoryValue && newSubcategories.length > 0) {
-        const subCat = newSubcategories.find(sc => sc.value === watchedSubCategoryValue);
-        determinedSpecificFields = subCat?.specificFields || [];
-      } else if ((!newSubcategories || newSubcategories.length === 0) && selectedCategory.specificFields) {
-        determinedSpecificFields = selectedCategory.specificFields;
-      }
+    if (watchedSubCategoryValue && subcategories.length > 0) {
+      const subCat = subcategories.find(sc => sc.value === watchedSubCategoryValue);
+      determinedSpecificFields = subCat?.specificFields || [];
+    } else if (subcategories.length === 0 && selectedCategory.specificFields) {
+      determinedSpecificFields = selectedCategory.specificFields;
     }
+    return determinedSpecificFields;
+  }, [selectedCategory, watchedSubCategoryValue, subcategories]);
 
-    const currentSpecificFieldNames = determinedSpecificFields.map(f => f.name);
-    ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
-      if (!currentSpecificFieldNames.includes(fieldName)) {
-        if (getValues(fieldName)) {
-          resetField(fieldName, { defaultValue: "" });
-        }
-      }
-    });
-    
-    setCurrentSpecificFields(determinedSpecificFields);
-    prevCategoryValueRef.current = watchedCategoryValue;
-  }, [watchedCategoryValue, watchedSubCategoryValue, selectedCategory, setValue, resetField, getValues]);
+  // A simple effect to reset the subCategory value when the main category changes.
+  // Other fields are handled automatically by `shouldUnregister: true`.
+  React.useEffect(() => {
+    setValue("subCategory", "");
+  }, [watchedCategoryValue, setValue]);
 
   const shouldShowGeneralBudget = React.useMemo(() => {
     if (selectedCategory?.value === 'real_estate' && watchedSubCategoryValue === 'mortgage_rent') {
@@ -348,24 +221,7 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
   }, [selectedCategory, watchedSubCategoryValue, currentSpecificFields]);
 
   function onSubmit(data: RequestFormValues) {
-    const relevantData: Partial<RequestFormValues> = {
-      category: data.category,
-      description: data.description,
-    };
-    if (data.subCategory) {
-      relevantData.subCategory = data.subCategory;
-    }
-    if (shouldShowGeneralBudget && data.budget) {
-      relevantData.budget = data.budget;
-    }
-    currentSpecificFields.forEach(field => {
-      const fieldValue = data[field.name as keyof RequestFormValues];
-      if (fieldValue !== undefined && fieldValue !== null && fieldValue !== '') {
-        relevantData[field.name as keyof RequestFormValues] = fieldValue;
-      }
-    });
-    
-    onActualFormSubmit(relevantData as RequestFormValues);
+    onActualFormSubmit(data);
 
     toast({
       title: "درخواست شما ثبت شد!",
@@ -375,8 +231,6 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     });
     
     form.reset(); 
-    setSubcategories([]);
-    setCurrentSpecificFields([]);
   }
 
   return (
@@ -418,34 +272,30 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
             leaveFrom="opacity-100"
             leaveTo="opacity-0"
           >
-            <div>
-              {subcategories.length > 0 && (
-                <FormField
-                  control={form.control}
-                  name="subCategory"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-base font-medium">زیردسته</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl">
-                        <FormControl>
-                          <SelectTrigger className="text-base h-12">
-                            <SelectValue placeholder={`یک زیردسته برای ${selectedCategory?.label} انتخاب کنید...`} />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {subcategories.map((subCat) => (
-                            <SelectItem key={subCat.value} value={subCat.value} className="text-base text-right">
-                              {subCat.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+            <FormField
+              control={form.control}
+              name="subCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-medium">زیردسته</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl">
+                    <FormControl>
+                      <SelectTrigger className="text-base h-12">
+                        <SelectValue placeholder={`یک زیردسته برای ${selectedCategory?.label} انتخاب کنید...`} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {subcategories.map((subCat) => (
+                        <SelectItem key={subCat.value} value={subCat.value} className="text-base text-right">
+                          {subCat.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
               )}
-            </div>
+            />
           </Transition>
           
           <Transition
@@ -458,7 +308,7 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
             leaveFrom="opacity-100"
             leaveTo="opacity-0"
           >
-            <div className={`space-y-6 ${currentSpecificFields.length === 0 ? 'hidden' : 'mt-6'}`}>
+            <div className="space-y-6 mt-6">
               {currentSpecificFields.map((sField) => (
                 <FormField
                   key={sField.name}
@@ -581,5 +431,3 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     </div>
   );
 }
-
-    
