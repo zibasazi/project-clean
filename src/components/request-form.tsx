@@ -289,21 +289,23 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     },
   });
 
-  const watchedCategoryValue = form.watch("category");
-  const watchedSubCategoryValue = form.watch("subCategory");
+  const { watch, setValue, resetField, getValues } = form;
+
+  const watchedCategoryValue = watch("category");
+  const watchedSubCategoryValue = watch("subCategory");
 
   const selectedCategory = React.useMemo(
     () => CATEGORIES.find((c) => c.value === watchedCategoryValue),
     [watchedCategoryValue]
   );
-
+  
   const prevCategoryValueRef = React.useRef(watchedCategoryValue);
 
   React.useEffect(() => {
     if (watchedCategoryValue !== prevCategoryValueRef.current) {
-      form.setValue("subCategory", "");
+      setValue("subCategory", "");
       ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
-        form.resetField(fieldName, { defaultValue: "" });
+        resetField(fieldName, { defaultValue: "" });
       });
     }
 
@@ -323,15 +325,15 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     const currentSpecificFieldNames = determinedSpecificFields.map(f => f.name);
     ALL_SPECIFIC_FIELD_NAMES.forEach(fieldName => {
       if (!currentSpecificFieldNames.includes(fieldName)) {
-        if (form.getValues(fieldName)) {
-          form.resetField(fieldName, { defaultValue: "" });
+        if (getValues(fieldName)) {
+          resetField(fieldName, { defaultValue: "" });
         }
       }
     });
-
+    
     setCurrentSpecificFields(determinedSpecificFields);
     prevCategoryValueRef.current = watchedCategoryValue;
-  }, [watchedCategoryValue, watchedSubCategoryValue, selectedCategory, form]);
+  }, [watchedCategoryValue, watchedSubCategoryValue, selectedCategory, setValue, resetField, getValues]);
 
   const shouldShowGeneralBudget = React.useMemo(() => {
     if (selectedCategory?.value === 'real_estate' && watchedSubCategoryValue === 'mortgage_rent') {
@@ -579,3 +581,5 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     </div>
   );
 }
+
+    
