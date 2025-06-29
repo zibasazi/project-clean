@@ -11,6 +11,7 @@ export type MockRequest = {
   isOwnRequest?: boolean;
   location: string; // Added location field
   isBookmarked?: boolean;
+  jumps?: number;
 };
 
 export const MOCK_REQUESTS: MockRequest[] = [
@@ -26,6 +27,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'تهران',
     isBookmarked: false,
+    jumps: 0,
   },
   {
     id: '2',
@@ -39,6 +41,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'مشهد',
     isBookmarked: true,
+    jumps: 8,
   },
   {
     id: '3',
@@ -52,6 +55,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'اصفهان',
     isBookmarked: false,
+    jumps: 0,
   },
    {
     id: '4',
@@ -65,6 +69,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'تهران',
     isBookmarked: false,
+    jumps: 0,
   },
   {
     id: '5',
@@ -78,6 +83,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'مشهد',
     isBookmarked: true,
+    jumps: 0,
   },
   {
     id: '6',
@@ -91,6 +97,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'شیراز',
     isBookmarked: false,
+    jumps: 0,
   },
   {
     id: '7',
@@ -104,6 +111,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'تهران',
     isBookmarked: false,
+    jumps: 0,
   },
   {
     id: '8',
@@ -117,6 +125,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'مشهد',
     isBookmarked: false,
+    jumps: 0,
   },
   {
     id: '9',
@@ -130,6 +139,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'اصفهان',
     isBookmarked: false,
+    jumps: 0,
   },
   {
     id: '10',
@@ -143,6 +153,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'تهران',
     isBookmarked: false,
+    jumps: 0,
   },
   {
     id: '11',
@@ -156,6 +167,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'مشهد',
     isBookmarked: false,
+    jumps: 0,
   },
   {
     id: '12',
@@ -169,5 +181,6 @@ export const MOCK_REQUESTS: MockRequest[] = [
     isOwnRequest: false,
     location: 'تهران',
     isBookmarked: false,
+    jumps: 0,
   }
 ];

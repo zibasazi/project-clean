@@ -89,6 +89,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
+    // Sort from the original, untouched list to reset correctly
     const sortedOriginalRequests = [...originalRequests].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setRequests(sortedOriginalRequests);
   };
@@ -160,19 +161,21 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       isOwnRequest: true,
       location: selectedLocation,
       isBookmarked: false,
+      jumps: formData.addJumps ? 10 : 0,
     };
     
-    setRequests(prevRequests => {
-        const updatedDisplay = [newRequest, ...prevRequests];
-        updatedDisplay.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-        return updatedDisplay;
-    });
+    const updateStateWithNewRequest = (prevRequests: MockRequest[]) => {
+        // Decrement jumps for all existing requests
+        const decrementedOldRequests = prevRequests.map(req => ({
+            ...req,
+            jumps: req.jumps ? Math.max(0, req.jumps - 1) : 0,
+        }));
+        // Add the new request
+        return [newRequest, ...decrementedOldRequests];
+    };
     
-    setOriginalRequests(prevOriginalRequests => {
-      const updatedOriginal = [newRequest, ...prevOriginalRequests];
-      updatedOriginal.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-      return updatedOriginal;
-    });
+    setRequests(updateStateWithNewRequest);
+    setOriginalRequests(updateStateWithNewRequest);
 
     if (subscribedCategories.includes(formData.category)) {
       toast({
@@ -206,11 +209,20 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       return matchesSearchTerm && matchesCategory && matchesLocation;
     });
 
-    if (currentSort === "جدیدترین") {
-      tempRequests.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    } else if (currentSort === "قدیمی‌ترین") {
-      tempRequests.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-    }
+    tempRequests.sort((a, b) => {
+        const aJumps = a.jumps ?? 0;
+        const bJumps = b.jumps ?? 0;
+
+        if (aJumps > 0 && bJumps <= 0) return -1;
+        if (aJumps <= 0 && bJumps > 0) return 1;
+        
+        // If we are here, both have jumps or both don't. Sort by user's choice.
+        if (currentSort === "قدیمی‌ترین") {
+            return new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
+        }
+        // Default to "جدیدترین"
+        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+    });
     
     return tempRequests;
 

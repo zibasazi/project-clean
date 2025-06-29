@@ -5,7 +5,7 @@ import type { MockRequest } from '@/lib/mock-requests';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Bookmark } from 'lucide-react';
+import { Clock, Bookmark, Rocket } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
@@ -90,11 +90,24 @@ export function RequestMessageItem({ request, onToggleBookmark }: RequestMessage
             <CardTitle className="text-lg sm:text-xl font-semibold text-foreground dark:text-gray-50 leading-tight group-hover:text-primary transition-colors">
               {title}
             </CardTitle>
-            <div className="flex items-center text-xs text-muted-foreground/90 dark:text-gray-300 pt-0.5">
-              <Clock className="h-3 w-3 rtl:ml-1.5 ltr:mr-1.5" />
-              <span>{relativeTimestamp || 'بارگذاری...'}</span>
-              <span className="mx-1 text-muted-foreground/50">|</span>
-              <span className="font-medium">{request.userName}</span>
+            <div className="flex items-center text-xs text-muted-foreground/90 dark:text-gray-300 pt-0.5 flex-wrap gap-x-1.5 gap-y-1">
+              <div className="flex items-center">
+                  <Clock className="h-3 w-3 rtl:ml-1.5 ltr:mr-1.5" />
+                  <span>{relativeTimestamp || 'بارگذاری...'}</span>
+              </div>
+              <div className="flex items-center">
+                  <span className="mx-1 text-muted-foreground/50">|</span>
+                  <span className="font-medium">{request.userName}</span>
+              </div>
+              {request.jumps && request.jumps > 0 && (
+                  <div className="flex items-center">
+                      <span className="mx-1 text-muted-foreground/50">|</span>
+                      <Badge variant="outline" className="font-normal text-xs py-0.5 px-1.5 border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/10">
+                          <Rocket className="h-3 w-3 rtl:ml-1 ltr:mr-1" />
+                          پرش
+                      </Badge>
+                  </div>
+              )}
             </div>
           </div>
         </CardHeader>

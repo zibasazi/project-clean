@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Transition } from '@headlessui/react';
+import { Rocket } from 'lucide-react';
 
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { CATEGORIES, type Category, type SubCategory, type FormFieldDefinition } from "@/lib/constants";
 
@@ -34,6 +36,7 @@ const baseFormSchema = {
   subCategory: z.string().optional(),
   budget: z.string().optional(),
   description: z.string({ required_error: "توضیحات الزامی است." }).min(10, "توضیحات باید حداقل ۱۰ کاراکتر باشد."),
+  addJumps: z.boolean().optional(),
   area: z.string().optional(),
   mortgageAmount: z.string().optional(),
   rentAmount: z.string().optional(),
@@ -168,8 +171,9 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
       subCategory: "",
       budget: "",
       description: "",
+      addJumps: false,
       // Initialize other fields to prevent uncontrolled component warnings
-      ...Object.fromEntries(Object.keys(baseFormSchema).filter(k => !['category', 'subCategory', 'budget', 'description'].includes(k)).map(key => [key, ""])),
+      ...Object.fromEntries(Object.keys(baseFormSchema).filter(k => !['category', 'subCategory', 'budget', 'description', 'addJumps'].includes(k)).map(key => [key, ""])),
     },
   });
 
@@ -417,6 +421,31 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
               </FormItem>
             )}
           />
+
+          <FormField
+            control={form.control}
+            name="addJumps"
+            render={({ field }) => (
+              <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm bg-primary/5 dark:bg-primary/10 mt-6">
+                <div className="space-y-0.5">
+                  <FormLabel className="text-base font-medium flex items-center">
+                    <Rocket className="w-5 h-5 me-2 text-primary" />
+                    پرش آگهی
+                  </FormLabel>
+                  <FormDescription>
+                    با فعال کردن پرش، آگهی شما بالاتر از آگهی‌های عادی نمایش داده می‌شود. (هزینه: ۱۰,۰۰۰ تومان برای ۱۰ پرش)
+                  </FormDescription>
+                </div>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+
           <Button 
             type="submit" 
             className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-accent-foreground shadow-md hover:shadow-lg transition-all duration-300 ease-in-out transform hover:scale-105"
@@ -428,5 +457,3 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     </div>
   );
 }
-
-    
