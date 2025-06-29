@@ -7,8 +7,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, CalendarDays, Tag, MessageSquareText, Phone, Send } from 'lucide-react';
-import { format } from 'date-fns';
-import { faIR } from 'date-fns/locale';
+import jalaliday from 'jalaliday';
 import { useState, useEffect } from 'react';
 import {
   Dialog,
@@ -36,7 +35,10 @@ export default function RequestDetailPage() {
     if (request) {
       try {
         const date = new Date(request.timestamp);
-        setFormattedTimestamp(format(date, "d MMMM yyyy '، ساعت' HH:mm", { locale: faIR }));
+        const jDay = jalaliday(date).locale('fa');
+        const formattedDate = jDay.format('D MMMM YYYY');
+        const formattedTime = jDay.format('HH:mm');
+        setFormattedTimestamp(`${formattedDate}، ساعت ${formattedTime}`);
       } catch (error) {
         console.error("Error formatting date:", error);
         setFormattedTimestamp('تاریخ نامعتبر');

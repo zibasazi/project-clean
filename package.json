@@ -43,6 +43,7 @@
     "firebase": "^11.8.1",
     "framer-motion": "^11.3.12",
     "genkit": "^1.8.0",
+    "jalaliday": "^2.3.0",
     "lucide-react": "^0.475.0",
     "motion": "^10.18.0",
     "next": "15.3.3",
@@ -60,7 +61,7 @@
   "devDependencies": {
     "@types/node": "^20",
     "@types/react": "^18",
-    "@types/react-dom": "^18",
+    "@types/react-dom": "18",
     "genkit-cli": "^1.8.0",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
