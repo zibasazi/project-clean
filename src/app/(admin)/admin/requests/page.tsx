@@ -5,8 +5,7 @@ import * as React from 'react';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
-import { useCollection } from 'react-firebase-hooks/firestore';
-import { collection, query, orderBy, doc, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, deleteDoc, getDocs, limit, startAfter, type QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Button } from '@/components/ui/button';
@@ -76,13 +75,60 @@ const RequestTableRow = ({ request, onDelete, onTruncate }: { request: RequestDa
 
 export default function AdminRequestsPage() {
   const { toast } = useToast();
-  const requestsCollection = collection(db, 'requests');
-  const q = query(requestsCollection, orderBy('timestamp', 'desc'));
-  const [requestsSnapshot, loading, error] = useCollection(q);
+  const [requests, setRequests] = React.useState<RequestData[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [lastDoc, setLastDoc] = React.useState<QueryDocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = React.useState(true);
+  
+  const PAGE_SIZE = 20;
+
+  const fetchRequests = async () => {
+    setLoading(true);
+    try {
+      const requestsCollection = collection(db, 'requests');
+      const q = query(requestsCollection, orderBy('timestamp', 'desc'), limit(PAGE_SIZE));
+      const querySnapshot = await getDocs(q);
+
+      const newRequests = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })) as RequestData[];
+      setRequests(newRequests);
+      setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
+      setHasMore(querySnapshot.docs.length === PAGE_SIZE);
+    } catch (error) {
+      console.error("Error fetching requests: ", error);
+      toast({ title: "خطا", description: "مشکلی در دریافت درخواست‌ها پیش آمد.", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchMoreRequests = async () => {
+    if (!lastDoc || !hasMore || loading) return;
+    setLoading(true);
+    try {
+      const requestsCollection = collection(db, 'requests');
+      const q = query(requestsCollection, orderBy('timestamp', 'desc'), startAfter(lastDoc), limit(PAGE_SIZE));
+      const querySnapshot = await getDocs(q);
+
+      const newRequests = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })) as RequestData[];
+      setRequests(prev => [...prev, ...newRequests]);
+      setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
+      setHasMore(querySnapshot.docs.length === PAGE_SIZE);
+    } catch (error) {
+      console.error("Error fetching more requests: ", error);
+      toast({ title: "خطا", description: "مشکلی در دریافت ادامه لیست پیش آمد.", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  React.useEffect(() => {
+    fetchRequests();
+  }, []);
 
   const handleDelete = async (id: string) => {
     try {
       await deleteDoc(doc(db, 'requests', id));
+      setRequests(prev => prev.filter(req => req.id !== id));
       toast({
         title: "درخواست حذف شد",
         description: `درخواست با شناسه ${id} با موفقیت حذف گردید.`,
@@ -98,11 +144,10 @@ export default function AdminRequestsPage() {
   };
 
   const getTruncatedText = (text: string, length = 50) => {
+    if (!text) return '';
     if (text.length <= length) return text;
     return text.substring(0, length) + '...';
   }
-
-  const allRequests = requestsSnapshot?.docs.map(doc => ({ ...doc.data(), id: doc.id })) as RequestData[] || [];
 
   return (
     <div dir="rtl">
@@ -139,7 +184,7 @@ export default function AdminRequestsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading && (
+              {loading && requests.length === 0 && (
                 <>
                   <TableRow>
                     <TableCell colSpan={6}><Skeleton className="h-8 w-full" /></TableCell>
@@ -149,7 +194,7 @@ export default function AdminRequestsPage() {
                   </TableRow>
                 </>
               )}
-              {!loading && allRequests.map((request) => (
+              {requests.map((request) => (
                 <RequestTableRow 
                   key={request.id} 
                   request={request} 
@@ -157,15 +202,22 @@ export default function AdminRequestsPage() {
                   onTruncate={getTruncatedText} 
                 />
               ))}
-              {!loading && allRequests.length === 0 && (
+              {!loading && requests.length === 0 && (
                 <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground">
+                    <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
                         هیچ درخواستی یافت نشد.
                     </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
+           {hasMore && (
+            <div className="flex justify-center mt-6">
+                <Button onClick={fetchMoreRequests} disabled={loading}>
+                    {loading ? 'در حال بارگذاری...' : 'بارگذاری موارد بیشتر'}
+                </Button>
+            </div>
+           )}
         </CardContent>
       </Card>
     </div>

@@ -5,8 +5,7 @@ import * as React from 'react';
 import { MoreHorizontal, ShieldCheck, UserCheck, UserX } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
-import { useCollection } from 'react-firebase-hooks/firestore';
-import { collection, query, orderBy, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, updateDoc, getDocs, limit, startAfter, type QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { UserProfile } from '@/hooks/useUserRole';
 import { useUserRole } from '@/hooks/useUserRole';
@@ -105,9 +104,55 @@ const UserTableRow = ({ user, currentUserProfile, onRoleChange }: { user: UserPr
 export default function AdminUsersPage() {
   const { toast } = useToast();
   const { userProfile: currentUserProfile, loading: roleLoading } = useUserRole();
-  const usersCollection = collection(db, 'users');
-  const q = query(usersCollection, orderBy('createdAt', 'desc'));
-  const [usersSnapshot, collectionLoading, error] = useCollection(q);
+  const [users, setUsers] = React.useState<UserProfile[]>([]);
+  const [collectionLoading, setCollectionLoading] = React.useState(true);
+  const [lastDoc, setLastDoc] = React.useState<QueryDocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = React.useState(true);
+  
+  const PAGE_SIZE = 20;
+
+  const fetchUsers = async () => {
+    setCollectionLoading(true);
+    try {
+      const usersCollection = collection(db, 'users');
+      const q = query(usersCollection, orderBy('createdAt', 'desc'), limit(PAGE_SIZE));
+      const querySnapshot = await getDocs(q);
+
+      const newUsers = querySnapshot.docs.map(doc => ({ ...doc.data(), uid: doc.id })) as UserProfile[];
+      setUsers(newUsers);
+      setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
+      setHasMore(querySnapshot.docs.length === PAGE_SIZE);
+    } catch (error) {
+      console.error("Error fetching users: ", error);
+      toast({ title: "خطا", description: "مشکلی در دریافت لیست کاربران پیش آمد.", variant: "destructive" });
+    } finally {
+      setCollectionLoading(false);
+    }
+  };
+
+  const fetchMoreUsers = async () => {
+    if (!lastDoc || !hasMore || collectionLoading) return;
+    setCollectionLoading(true);
+    try {
+      const usersCollection = collection(db, 'users');
+      const q = query(usersCollection, orderBy('createdAt', 'desc'), startAfter(lastDoc), limit(PAGE_SIZE));
+      const querySnapshot = await getDocs(q);
+
+      const newUsers = querySnapshot.docs.map(doc => ({ ...doc.data(), uid: doc.id })) as UserProfile[];
+      setUsers(prev => [...prev, ...newUsers]);
+      setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
+      setHasMore(querySnapshot.docs.length === PAGE_SIZE);
+    } catch (error) {
+      console.error("Error fetching more users: ", error);
+      toast({ title: "خطا", description: "مشکلی در دریافت ادامه لیست کاربران پیش آمد.", variant: "destructive" });
+    } finally {
+      setCollectionLoading(false);
+    }
+  };
+
+  React.useEffect(() => {
+    fetchUsers();
+  }, []);
 
   const loading = roleLoading || collectionLoading;
 
@@ -119,6 +164,7 @@ export default function AdminUsersPage() {
     try {
       const userDocRef = doc(db, 'users', uid);
       await updateDoc(userDocRef, { role: newRole });
+      setUsers(prevUsers => prevUsers.map(u => u.uid === uid ? { ...u, role: newRole } : u));
       toast({
         title: "نقش کاربر تغییر کرد",
         description: `نقش کاربر با موفقیت به ${newRole === 'admin' ? 'ادمین' : 'کاربر'} تغییر یافت.`,
@@ -128,8 +174,6 @@ export default function AdminUsersPage() {
       toast({ title: "خطا در تغییر نقش", description: "مشکلی در هنگام به‌روزرسانی نقش کاربر پیش آمد.", variant: "destructive" });
     }
   };
-
-  const allUsers = usersSnapshot?.docs.map(doc => ({ ...doc.data() as Omit<UserProfile, 'uid'>, uid: doc.id })) as UserProfile[] || [];
 
   return (
     <div dir="rtl">
@@ -162,7 +206,7 @@ export default function AdminUsersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading && Array.from({ length: 5 }).map((_, i) => (
+              {loading && users.length === 0 && Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
                     <TableCell><Skeleton className="h-9 w-9 rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-[120px]" /></TableCell>
@@ -172,7 +216,7 @@ export default function AdminUsersPage() {
                     <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                 </TableRow>
               ))}
-              {!loading && allUsers.map((user) => (
+              {users.map((user) => (
                 <UserTableRow
                   key={user.uid}
                   user={user}
@@ -180,7 +224,7 @@ export default function AdminUsersPage() {
                   onRoleChange={handleRoleChange}
                 />
               ))}
-               {!loading && allUsers.length === 0 && (
+               {!loading && users.length === 0 && (
                 <TableRow>
                     <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
                         هیچ کاربری یافت نشد.
@@ -189,6 +233,13 @@ export default function AdminUsersPage() {
               )}
             </TableBody>
           </Table>
+          {hasMore && (
+            <div className="flex justify-center mt-6">
+                <Button onClick={fetchMoreUsers} disabled={loading}>
+                    {loading ? 'در حال بارگذاری...' : 'بارگذاری موارد بیشتر'}
+                </Button>
+            </div>
+           )}
         </CardContent>
       </Card>
     </div>
