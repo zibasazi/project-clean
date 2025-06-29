@@ -37,6 +37,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ExpandableTabs } from '@/components/ui/expandable-tabs';
+import { ContainerScroll, CardSticky } from '@/components/ui/cards-stack';
 
 
 interface RequestFeedProps {
@@ -218,7 +219,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
         
         // If we are here, both have jumps or both don't. Sort by user's choice.
         if (currentSort === "قدیمی‌ترین") {
-            return new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
+            return new Date(a.timestamp).getTime() - new Date(a.timestamp).getTime();
         }
         // Default to "جدیدترین"
         return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
@@ -459,32 +460,45 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
           </div>
         </div>
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-28">
-          <div className="space-y-4">
-            {filteredRequests.length > 0 ? (
-              filteredRequests.map((req) => (
-                <RequestMessageItem key={req.id} request={req} onToggleBookmark={handleToggleBookmark} />
-              ))
+        <main className={cn(
+          "flex-1 min-h-0 overflow-y-auto p-4 pb-28",
+          viewMode === 'bookmarked' && filteredRequests.length > 0 && "min-h-[200vh]"
+        )}>
+          {filteredRequests.length > 0 ? (
+            viewMode === 'bookmarked' ? (
+              <ContainerScroll>
+                {filteredRequests.map((req, index) => (
+                  <CardSticky key={req.id} index={index} className="w-full max-w-2xl mx-auto my-4">
+                    <RequestMessageItem request={req} onToggleBookmark={handleToggleBookmark} />
+                  </CardSticky>
+                ))}
+              </ContainerScroll>
             ) : (
-              <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
-                  <CardHeader>
-                    <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                    <CardTitle className="text-xl font-semibold text-foreground">
-                      {viewMode === 'bookmarked'
-                        ? "هیچ درخواستی نشان نشده است"
-                        : "نیازی مطابق با جستجو و فیلترهای شما یافت نشد"
-                      }
-                    </CardTitle>
-                    <CardDescription className="text-muted-foreground mt-1">
-                      {viewMode === 'bookmarked'
-                        ? "می‌توانید با کلیک روی آیکون نشان در کنار هر درخواست، آن را به این لیست اضافه کنید."
-                        : "عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند."
-                      }
-                    </CardDescription>
-                  </CardHeader>
-                </Card>
-            )}
-          </div>
+              <div className="space-y-4">
+                {filteredRequests.map((req) => (
+                  <RequestMessageItem key={req.id} request={req} onToggleBookmark={handleToggleBookmark} />
+                ))}
+              </div>
+            )
+          ) : (
+            <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
+              <CardHeader>
+                <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                <CardTitle className="text-xl font-semibold text-foreground">
+                  {viewMode === 'bookmarked'
+                    ? "هیچ درخواستی نشان نشده است"
+                    : "نیازی مطابق با جستجو و فیلترهای شما یافت نشد"
+                  }
+                </CardTitle>
+                <CardDescription className="text-muted-foreground mt-1">
+                  {viewMode === 'bookmarked'
+                    ? "می‌توانید با کلیک روی آیکون نشان در کنار هر درخواست، آن را به این لیست اضافه کنید."
+                    : "عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند."
+                  }
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          )}
         </main>
         
         <footer className="fixed bottom-4 inset-x-0 z-30 flex justify-center">
