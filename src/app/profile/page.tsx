@@ -4,7 +4,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft, User, Camera, Edit2, Save, X, Package, Rocket } from 'lucide-react';
+import { ArrowLeft, User, Camera, Edit2, Save, X, Package, Rocket, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -268,6 +268,23 @@ export default function ProfilePage() {
                             disabled={!selectedRequestId || myRequests.length === 0}
                         >
                             خرید و فعال‌سازی پرش
+                        </Button>
+                    </CardContent>
+                </Card>
+
+                <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
+                    <CardHeader>
+                        <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
+                            <Shield className="w-5 h-5 me-3 text-primary" />
+                            پنل مدیریت
+                        </CardTitle>
+                        <CardDescription>دسترسی به بخش مدیریت سامانه.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button asChild className="w-full">
+                            <Link href="/admin">
+                                ورود به پنل مدیریت
+                            </Link>
                         </Button>
                     </CardContent>
                 </Card>
