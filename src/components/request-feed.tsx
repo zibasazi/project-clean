@@ -427,7 +427,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
             </Button>
             <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5 rounded-xl">
               <UserCircle2 className="h-5 w-5 mb-0.5" />
-              دیوار من
+              پروفایل
             </Button>
           </nav>
         </footer>
