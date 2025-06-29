@@ -30,7 +30,7 @@ export function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <Sidebar>
+    <Sidebar side="right">
       <SidebarHeader>
         <div className="flex items-center gap-3 p-2">
             <Shield className="w-8 h-8 text-primary" />
@@ -76,7 +76,7 @@ export function AdminSidebar() {
         </div>
          <Button asChild variant="outline" className="w-full">
             <Link href="/">
-                <LogOut className="mr-2 h-4 w-4" />
+                <LogOut className="ml-2 h-4 w-4" />
                 خروج
             </Link>
         </Button>

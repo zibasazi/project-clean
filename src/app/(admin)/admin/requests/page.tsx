@@ -54,7 +54,7 @@ export default function AdminRequestsPage() {
           <p className="text-muted-foreground">مشاهده، ویرایش و حذف درخواست‌های ثبت شده.</p>
         </div>
         <Button>
-          <PlusCircle className="mr-2 h-4 w-4" />
+          <PlusCircle className="ml-2 h-4 w-4" />
           افزودن درخواست جدید
         </Button>
       </div>
