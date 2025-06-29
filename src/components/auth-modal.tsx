@@ -19,11 +19,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
-// Google Icon SVG Component
 const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
     <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.85 3.18-1.73 4.1-1.05 1.05-2.86 2.25-5.02 2.25-4.42 0-8.01-3.6-8.01-8.01s3.59-8.01 8.01-8.01c2.34 0 4.21.88 5.76 2.34l2.64-2.58C18.04 1.86 15.48 1 12.48 1 5.88 1 1 5.99 1 12.5s4.88 11.5 11.48 11.5c6.33 0 11.04-4.46 11.04-11.25 0-.76-.07-1.49-.2-2.25H12.48z" />
@@ -41,8 +41,24 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
-      onOpenChange(false); // Close modal on success
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+
+      const userDocRef = doc(db, 'users', user.uid);
+      const userDocSnap = await getDoc(userDocRef);
+
+      if (!userDocSnap.exists()) {
+        await setDoc(userDocRef, {
+          uid: user.uid,
+          email: user.email,
+          displayName: user.displayName,
+          photoURL: user.photoURL,
+          role: user.email === 'zibasazi.com@gmail.com' ? 'super-admin' : 'user',
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      onOpenChange(false);
       toast({
         title: "ورود موفق",
         description: "شما با موفقیت وارد حساب کاربری خود شدید.",

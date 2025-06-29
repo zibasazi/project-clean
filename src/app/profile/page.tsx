@@ -3,7 +3,6 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useAuthState } from 'react-firebase-hooks/auth';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import { useRouter } from 'next/navigation';
 import { auth, db } from '@/lib/firebase';
@@ -25,6 +24,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useUserRole } from '@/hooks/useUserRole';
 
 function ProfileRequestItem({ request }: { request: RequestData }) {
     const title = request.description.split('\n')[0];
@@ -49,11 +49,10 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
 }
 
 export default function ProfilePage() {
-    const [user, loading] = useAuthState(auth);
+    const { user, userProfile, loading } = useUserRole();
     const router = useRouter();
     const { toast } = useToast();
     
-    // Firestore query for user's requests
     const requestsRef = collection(db, 'requests');
     const userRequestsQuery = user ? query(requestsRef, where('userId', '==', user.uid), orderBy('timestamp', 'desc')) : null;
     const [myRequestsSnapshot, myRequestsLoading] = useCollection(userRequestsQuery);
@@ -99,8 +98,10 @@ export default function ProfilePage() {
       const title = description.split('\n')[0];
       return title.length > 40 ? `${title.substring(0, 40)}...` : title;
     }
+    
+    const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'super-admin';
 
-    if (loading) {
+    if (loading || myRequestsLoading) {
         return (
             <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
                 <div className="w-full max-w-2xl space-y-6">
@@ -245,22 +246,24 @@ export default function ProfilePage() {
                     </CardContent>
                 </Card>
 
-                <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
-                    <CardHeader>
-                        <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
-                            <Shield className="w-5 h-5 me-3 text-primary" />
-                            پنل مدیریت
-                        </CardTitle>
-                        <CardDescription>دسترسی به بخش مدیریت سامانه.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Button asChild className="w-full">
-                            <Link href="/admin">
-                                ورود به پنل مدیریت
-                            </Link>
-                        </Button>
-                    </CardContent>
-                </Card>
+                {isAdmin && (
+                    <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
+                        <CardHeader>
+                            <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
+                                <Shield className="w-5 h-5 me-3 text-primary" />
+                                پنل مدیریت
+                            </CardTitle>
+                            <CardDescription>دسترسی به بخش مدیریت سامانه.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Button asChild className="w-full">
+                                <Link href="/admin">
+                                    ورود به پنل مدیریت
+                                </Link>
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
         </div>
     );

@@ -2,11 +2,15 @@
 'use client'
 
 import * as React from 'react';
-import { MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal, ShieldCheck, UserCheck, UserX } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
+import { useCollection } from 'react-firebase-hooks/firestore';
+import { collection, query, orderBy, doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { UserProfile } from '@/hooks/useUserRole';
+import { useUserRole } from '@/hooks/useUserRole';
 
-import { MOCK_USERS, type MockUser } from '@/lib/mock-users';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -22,59 +26,75 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Skeleton } from '@/components/ui/skeleton';
 
 dayjs.extend(jalaliday);
 
-const UserTableRow = ({ user, onBan, onUnban }: { user: MockUser, onBan: (id: string, name: string) => void, onUnban: (id: string, name: string) => void }) => {
+const UserTableRow = ({ user, currentUserProfile, onRoleChange }: { user: UserProfile, currentUserProfile: UserProfile | null, onRoleChange: (uid: string, newRole: 'admin' | 'user') => void }) => {
   const [formattedDate, setFormattedDate] = React.useState('');
 
   React.useEffect(() => {
-    // Format date on the client-side to prevent hydration mismatch
-    setFormattedDate(dayjs(user.joinDate).calendar('jalali').locale('fa').format('YYYY/MM/DD'));
-  }, [user.joinDate]);
+    if (user.createdAt?.toDate) {
+      setFormattedDate(dayjs(user.createdAt.toDate()).calendar('jalali').locale('fa').format('YYYY/MM/DD'));
+    }
+  }, [user.createdAt]);
+
+  const canManage = currentUserProfile?.role === 'super-admin' && user.role !== 'super-admin';
+
+  const roleBadges = {
+    'user': <Badge variant="secondary">کاربر</Badge>,
+    'admin': <Badge variant="outline">ادمین</Badge>,
+    'super-admin': <Badge variant="default" className="bg-amber-500 hover:bg-amber-600"><ShieldCheck className="w-3 h-3 me-1" />سوپر ادمین</Badge>
+  };
 
   return (
     <TableRow>
       <TableCell>
           <Avatar className="h-9 w-9">
-            <AvatarImage src={user.avatar} alt={user.name} data-ai-hint={user.dataAiHint || 'person avatar'} />
-            <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+            <AvatarImage src={user.photoURL} alt={user.displayName} data-ai-hint={'person avatar'} />
+            <AvatarFallback>{user.displayName?.charAt(0)}</AvatarFallback>
         </Avatar>
       </TableCell>
-      <TableCell className="font-medium">{user.name}</TableCell>
+      <TableCell className="font-medium">{user.displayName}</TableCell>
       <TableCell>{user.email}</TableCell>
       <TableCell>{formattedDate || '...'}</TableCell>
-      <TableCell>{user.requestsCount}</TableCell>
       <TableCell>
-        <Badge variant={user.status === 'active' ? 'default' : 'destructive'}>
-          {user.status === 'active' ? 'فعال' : 'مسدود'}
-        </Badge>
+        {roleBadges[user.role] || <Badge variant="secondary">{user.role}</Badge>}
       </TableCell>
       <TableCell>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button aria-haspopup="true" size="icon" variant="ghost">
+            <Button aria-haspopup="true" size="icon" variant="ghost" disabled={!canManage}>
               <MoreHorizontal className="h-4 w-4" />
               <span className="sr-only">Toggle menu</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>عملیات</DropdownMenuLabel>
-            <DropdownMenuItem>ویرایش پروفایل</DropdownMenuItem>
-            {user.status === 'active' ? (
-                <DropdownMenuItem onClick={() => onBan(user.id, user.name)} className="text-destructive focus:text-destructive">
-                    مسدود کردن کاربر
-                </DropdownMenuItem>
-            ) : (
-                  <DropdownMenuItem onClick={() => onUnban(user.id, user.name)}>
-                    رفع مسدودیت
-                </DropdownMenuItem>
-            )}
+            <DropdownMenuItem disabled>ویرایش پروفایل</DropdownMenuItem>
+             {canManage && (
+                <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>تغییر نقش</DropdownMenuLabel>
+                    {user.role !== 'admin' ? (
+                    <DropdownMenuItem onClick={() => onRoleChange(user.uid, 'admin')}>
+                        <UserCheck className="me-2 h-4 w-4" />
+                        ارتقا به ادمین
+                    </DropdownMenuItem>
+                    ) : (
+                    <DropdownMenuItem onClick={() => onRoleChange(user.uid, 'user')} className="text-destructive focus:text-destructive">
+                        <UserX className="me-2 h-4 w-4" />
+                        تنزل به کاربر
+                    </DropdownMenuItem>
+                    )}
+                </>
+             )}
           </DropdownMenuContent>
         </DropdownMenu>
       </TableCell>
@@ -84,22 +104,32 @@ const UserTableRow = ({ user, onBan, onUnban }: { user: MockUser, onBan: (id: st
 
 export default function AdminUsersPage() {
   const { toast } = useToast();
+  const { userProfile: currentUserProfile, loading: roleLoading } = useUserRole();
+  const usersCollection = collection(db, 'users');
+  const q = query(usersCollection, orderBy('createdAt', 'desc'));
+  const [usersSnapshot, collectionLoading, error] = useCollection(q);
 
-  const handleBan = (id: string, name: string) => {
-    toast({
-      title: "کاربر مسدود شد",
-      description: `کاربر ${name} با موفقیت مسدود گردید.`,
-      variant: "destructive"
-    });
-    // Here you would typically update the state
+  const loading = roleLoading || collectionLoading;
+
+  const handleRoleChange = async (uid: string, newRole: 'admin' | 'user') => {
+    if (currentUserProfile?.role !== 'super-admin') {
+      toast({ title: "دسترسی غیرمجاز", description: "شما اجازه تغییر نقش کاربران را ندارید.", variant: "destructive" });
+      return;
+    }
+    try {
+      const userDocRef = doc(db, 'users', uid);
+      await updateDoc(userDocRef, { role: newRole });
+      toast({
+        title: "نقش کاربر تغییر کرد",
+        description: `نقش کاربر با موفقیت به ${newRole === 'admin' ? 'ادمین' : 'کاربر'} تغییر یافت.`,
+      });
+    } catch (e) {
+      console.error("Error updating user role: ", e);
+      toast({ title: "خطا در تغییر نقش", description: "مشکلی در هنگام به‌روزرسانی نقش کاربر پیش آمد.", variant: "destructive" });
+    }
   };
-  
-   const handleUnban = (id: string, name: string) => {
-    toast({
-      title: "کاربر رفع مسدودیت شد",
-      description: `کاربر ${name} با موفقیت از حالت مسدود خارج شد.`,
-    });
-  };
+
+  const allUsers = usersSnapshot?.docs.map(doc => ({ ...doc.data() as Omit<UserProfile, 'uid'>, uid: doc.id })) as UserProfile[] || [];
 
   return (
     <div dir="rtl">
@@ -114,7 +144,7 @@ export default function AdminUsersPage() {
         <CardHeader>
           <CardTitle>لیست تمام کاربران</CardTitle>
           <CardDescription>
-            در این بخش می‌توانید تمام کاربران ثبت‌نام کرده در سامانه را مدیریت کنید.
+            در این بخش می‌توانید تمام کاربران ثبت‌نام کرده و نقش‌های آن‌ها را مدیریت کنید.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -125,22 +155,38 @@ export default function AdminUsersPage() {
                 <TableHead>نام</TableHead>
                 <TableHead>ایمیل</TableHead>
                 <TableHead>تاریخ عضویت</TableHead>
-                <TableHead>تعداد درخواست</TableHead>
-                <TableHead>وضعیت</TableHead>
+                <TableHead>نقش</TableHead>
                 <TableHead>
                   <span className="sr-only">عملیات</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_USERS.map((user) => (
+              {loading && Array.from({ length: 5 }).map((_, i) => (
+                <TableRow key={i}>
+                    <TableCell><Skeleton className="h-9 w-9 rounded-full" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-[120px]" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-[180px]" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
+                    <TableCell><Skeleton className="h-6 w-[60px] rounded-full" /></TableCell>
+                    <TableCell><Skeleton className="h-8 w-8" /></TableCell>
+                </TableRow>
+              ))}
+              {!loading && allUsers.map((user) => (
                 <UserTableRow
-                  key={user.id}
+                  key={user.uid}
                   user={user}
-                  onBan={handleBan}
-                  onUnban={handleUnban}
+                  currentUserProfile={currentUserProfile}
+                  onRoleChange={handleRoleChange}
                 />
               ))}
+               {!loading && allUsers.length === 0 && (
+                <TableRow>
+                    <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
+                        هیچ کاربری یافت نشد.
+                    </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -148,3 +194,4 @@ export default function AdminUsersPage() {
     </div>
   );
 }
+
