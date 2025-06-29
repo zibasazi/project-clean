@@ -21,6 +21,7 @@ import {
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
 
 export default function AdminSettingsPage() {
     const { toast } = useToast();
@@ -183,4 +184,3 @@ export default function AdminSettingsPage() {
     </div>
   );
 }
-
