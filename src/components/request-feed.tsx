@@ -29,6 +29,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 interface RequestFeedProps {
   initialRequests: MockRequest[];
@@ -44,6 +45,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
   const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<'all' | 'bookmarked'>('all');
   
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -54,13 +56,22 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
-    // Optionally reset location or keep current
     const sortedOriginalRequests = [...originalRequests].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setRequests(sortedOriginalRequests);
   };
   
   const handleClearSearch = () => {
     setSearchTerm('');
+  };
+
+  const handleToggleBookmark = (requestId: string) => {
+    const toggle = (reqs: MockRequest[]) => 
+      reqs.map(r => 
+        r.id === requestId ? { ...r, isBookmarked: !r.isBookmarked } : r
+      );
+    
+    setRequests(prev => toggle(prev));
+    setOriginalRequests(prev => toggle(prev));
   };
 
   const handleFormSubmit = (formData: RequestFormValues) => {
@@ -104,7 +115,8 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       description: newRequestDescription,
       timestamp: new Date().toISOString(),
       isOwnRequest: true,
-      location: selectedLocation, // Add selected location to new request
+      location: selectedLocation,
+      isBookmarked: false,
     };
     
     setRequests(prevRequests => {
@@ -139,7 +151,11 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     const lowerSelectedLocation = selectedLocation.toLowerCase();
     const lowerActiveCategoryFilter = activeCategoryFilter?.toLowerCase();
 
-    return processedRequests.filter(req => {
+    const baseRequests = viewMode === 'bookmarked'
+      ? processedRequests.filter(r => r.isBookmarked)
+      : processedRequests;
+
+    return baseRequests.filter(req => {
       const matchesSearchTerm = lowerSearchTerm === '' || 
                                 req.description.toLowerCase().includes(lowerSearchTerm) ||
                                 req.category.toLowerCase().includes(lowerSearchTerm);
@@ -151,15 +167,13 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
 
       return matchesSearchTerm && matchesCategory && matchesLocation;
     });
-  }, [processedRequests, searchTerm, activeCategoryFilter, selectedLocation]);
+  }, [processedRequests, searchTerm, activeCategoryFilter, selectedLocation, viewMode]);
 
   const activeFiltersCount = React.useMemo(() => {
     let count = 0;
     if (activeCategoryFilter) count++;
-    // Add count for location if it's not the default "همه شهرها" (once implemented)
-    // For now, location is always a filter if a city is selected
     return count;
-  }, [activeCategoryFilter /*, selectedLocation */]);
+  }, [activeCategoryFilter]);
 
   const handleLocationSelect = (cityName: string) => {
     setSelectedLocation(cityName);
@@ -344,15 +358,23 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
           <div className="space-y-4">
             {filteredRequests.length > 0 ? (
               filteredRequests.map((req) => (
-                <RequestMessageItem key={req.id} request={req} />
+                <RequestMessageItem key={req.id} request={req} onToggleBookmark={handleToggleBookmark} />
               ))
             ) : (
                <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
                   <CardHeader>
                     <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                    <CardTitle className="text-xl font-semibold text-foreground">نیازی مطابق با جستجو و فیلترهای شما یافت نشد</CardTitle>
+                    <CardTitle className="text-xl font-semibold text-foreground">
+                      {viewMode === 'bookmarked'
+                        ? "هیچ درخواستی نشان نشده است"
+                        : "نیازی مطابق با جستجو و فیلترهای شما یافت نشد"
+                      }
+                    </CardTitle>
                     <CardDescription className="text-muted-foreground mt-1">
-                      عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند.
+                       {viewMode === 'bookmarked'
+                        ? "می‌توانید با کلیک روی آیکون نشان در کنار هر درخواست، آن را به این لیست اضافه کنید."
+                        : "عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند."
+                       }
                     </CardDescription>
                   </CardHeader>
                 </Card>
@@ -362,11 +384,29 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
         
          <footer className="fixed bottom-4 inset-x-0 z-30 mx-auto max-w-xs sm:max-w-sm">
           <nav className="flex items-center justify-around h-auto p-1.5 bg-background/30 dark:bg-black/20 backdrop-blur-xl shadow-2xl rounded-full border border-white/20 dark:border-white/10">
-            <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-primary bg-white/40 dark:bg-white/15 rounded-xl shadow-sm">
+            <Button 
+              variant="ghost" 
+              className={cn(
+                "flex flex-col items-center justify-center h-12 w-16 text-xs rounded-xl",
+                viewMode === 'all'
+                  ? "text-primary bg-white/40 dark:bg-white/15 shadow-sm"
+                  : "text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5"
+              )}
+              onClick={() => setViewMode('all')}
+            >
               <Home className="h-5 w-5 mb-0.5" />
               آگهی‌ها
             </Button>
-            <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5 rounded-xl">
+            <Button 
+              variant="ghost" 
+              className={cn(
+                "flex flex-col items-center justify-center h-12 w-16 text-xs rounded-xl",
+                viewMode === 'bookmarked'
+                  ? "text-primary bg-white/40 dark:bg-white/15 shadow-sm"
+                  : "text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5"
+              )}
+              onClick={() => setViewMode('bookmarked')}
+            >
               <Bookmark className="h-5 w-5 mb-0.5" />
               نشان‌ها
             </Button>
@@ -406,4 +446,3 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     </Dialog>
   );
 }
-    

@@ -10,6 +10,7 @@ export type MockRequest = {
   timestamp: string; // Should be ISO string for consistent sorting
   isOwnRequest?: boolean;
   location: string; // Added location field
+  isBookmarked?: boolean;
 };
 
 export const MOCK_REQUESTS: MockRequest[] = [
@@ -24,6 +25,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 120).toISOString(), // 2 hours ago
     isOwnRequest: false,
     location: 'تهران',
+    isBookmarked: false,
   },
   {
     id: '2',
@@ -36,6 +38,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 90).toISOString(), // 90 minutes ago
     isOwnRequest: false,
     location: 'مشهد',
+    isBookmarked: true,
   },
   {
     id: '3',
@@ -48,6 +51,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 60).toISOString(), // 60 minutes ago
     isOwnRequest: false,
     location: 'اصفهان',
+    isBookmarked: false,
   },
    {
     id: '4',
@@ -60,6 +64,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 45).toISOString(), // 45 minutes ago
     isOwnRequest: false,
     location: 'تهران',
+    isBookmarked: false,
   },
   {
     id: '5',
@@ -72,6 +77,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // 30 minutes ago
     isOwnRequest: false,
     location: 'مشهد',
+    isBookmarked: true,
   },
   {
     id: '6',
@@ -84,6 +90,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 20).toISOString(), // 20 minutes ago
     isOwnRequest: false,
     location: 'شیراز',
+    isBookmarked: false,
   },
   {
     id: '7',
@@ -96,6 +103,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 15).toISOString(), // 15 minutes ago
     isOwnRequest: false,
     location: 'تهران',
+    isBookmarked: false,
   },
   {
     id: '8',
@@ -108,6 +116,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 10).toISOString(), // 10 minutes ago
     isOwnRequest: false,
     location: 'مشهد',
+    isBookmarked: false,
   },
   {
     id: '9',
@@ -120,6 +129,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 5).toISOString(), // 5 minutes ago
     isOwnRequest: false,
     location: 'اصفهان',
+    isBookmarked: false,
   },
   {
     id: '10',
@@ -127,11 +137,12 @@ export const MOCK_REQUESTS: MockRequest[] = [
     avatarFallback: 'فح',
     avatarImage: 'https://placehold.co/100x100.png',
     dataAiHint: 'woman professional',
-    category: 'درخواست نیروی کار و متخصص > درخواست نیروی کار عمومی یا ماهر',
+    category: 'استخدام و کاریابی > اداری و مدیریت',
     description: 'به یک پرستار کودک خانم، با تجربه و صبور، برای نگهداری از کودک ۲ ساله در منزل نیازمندیم. محدوده نیاوران.',
     timestamp: new Date(Date.now() - 1000 * 60 * 2).toISOString(), // 2 minutes ago
     isOwnRequest: false,
     location: 'تهران',
+    isBookmarked: false,
   },
   {
     id: '11',
@@ -144,6 +155,7 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(), // 3 hours ago
     isOwnRequest: false,
     location: 'مشهد',
+    isBookmarked: false,
   },
   {
     id: '12',
@@ -156,5 +168,6 @@ export const MOCK_REQUESTS: MockRequest[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(), // 4 hours ago
     isOwnRequest: false,
     location: 'تهران',
+    isBookmarked: false,
   }
 ];

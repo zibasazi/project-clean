@@ -3,17 +3,19 @@
 
 import type { MockRequest } from '@/lib/mock-requests';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Clock } from 'lucide-react';
+import { Clock, Bookmark } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { faIR } from 'date-fns/locale';
 import Link from 'next/link';
-import Image from 'next/image'; // Import next/image
+import Image from 'next/image';
 
 interface RequestMessageItemProps {
   request: MockRequest;
+  onToggleBookmark: (id: string) => void;
 }
 
 const truncateText = (text: string, maxLength: number) => {
@@ -23,7 +25,7 @@ const truncateText = (text: string, maxLength: number) => {
   return text.substring(0, maxLength) + '...';
 };
 
-export function RequestMessageItem({ request }: RequestMessageItemProps) {
+export function RequestMessageItem({ request, onToggleBookmark }: RequestMessageItemProps) {
   const [relativeTimestamp, setRelativeTimestamp] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,10 +34,17 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
       setRelativeTimestamp(formatDistanceToNow(date, { addSuffix: true, locale: faIR }));
     } catch (error) {
       console.error("Error formatting date:", error);
+      // Fallback to a safe value
       const now = new Date();
       setRelativeTimestamp(formatDistanceToNow(now, { addSuffix: true, locale: faIR }));
     }
   }, [request.timestamp]);
+
+  const handleBookmarkClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onToggleBookmark(request.id);
+  };
 
   const categoryPath = request.category;
   const title = truncateText(request.description.split('\n')[0], 60);
@@ -59,22 +68,22 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
       >
         <CardHeader 
           className={cn(
-            "p-4 pt-3 pb-2 space-y-1 flex flex-row items-center gap-3" // Added flex for avatar layout
+            "p-4 pt-3 pb-2 space-y-1 flex flex-row items-center gap-3"
           )}
         >
           {request.avatarImage && (
             <div className="flex-shrink-0">
               <Image 
                 src={request.avatarImage} 
-                alt={altText} // Added alt text
+                alt={altText}
                 width={40} 
                 height={40} 
                 className="rounded-full"
-                data-ai-hint={request.dataAiHint || 'person avatar'} // Kept data-ai-hint
+                data-ai-hint={request.dataAiHint || 'person avatar'}
               />
             </div>
           )}
-          <div className="flex-grow"> {/* Details container */}
+          <div className="flex-grow">
             <div className="text-xs text-muted-foreground/80 dark:text-gray-400 mb-1">
               <Badge variant="secondary" className="font-normal text-xs py-0.5 px-1.5">{truncateText(categoryPath, 50)}</Badge>
             </div>
@@ -96,20 +105,26 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
           </p>
         </CardContent>
         
-        {request.isOwnRequest && (
-          <CardFooter className="p-2 bg-muted/5 dark:bg-zinc-700/20 border-t border-border/10 dark:border-zinc-600/30">
-            <div className="flex items-center justify-center text-xs text-muted-foreground/70 w-full">
-              <span>درخواست شما (برای مشاهده جزئیات کلیک کنید)</span>
+        <CardFooter className="p-3 bg-muted/10 dark:bg-zinc-700/50 border-t border-border/20 dark:border-zinc-600/50 flex items-center justify-between">
+            <div className="flex-grow">
+                {request.isOwnRequest ? (
+                    <div className="text-xs text-muted-foreground/70">
+                        <span>درخواست شما (برای مشاهده جزئیات کلیک کنید)</span>
+                    </div>
+                ) : (
+                    <span className="text-xs text-primary dark:text-sky-400 group-hover:underline">مشاهده جزئیات بیشتر...</span>
+                )}
             </div>
-          </CardFooter>
-        )}
-         {!request.isOwnRequest && (
-          <CardFooter className="p-3 bg-muted/10 dark:bg-zinc-700/50 border-t border-border/20 dark:border-zinc-600/50">
-            <div className="flex items-center justify-end text-xs text-muted-foreground w-full">
-               <span className="text-xs text-primary dark:text-sky-400 group-hover:underline">مشاهده جزئیات بیشتر...</span>
-            </div>
-          </CardFooter>
-        )}
+            <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-full text-muted-foreground hover:bg-accent/10 flex-shrink-0"
+                onClick={handleBookmarkClick}
+                aria-label={request.isBookmarked ? 'حذف از نشان‌ها' : 'افزودن به نشان‌ها'}
+            >
+                <Bookmark className={cn("h-5 w-5 transition-all", request.isBookmarked && "fill-accent text-accent")} />
+            </Button>
+        </CardFooter>
       </Card>
     </Link>
   );
