@@ -19,6 +19,7 @@ import {
   signInWithPopup,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  fetchSignInMethodsForEmail,
   type User as FirebaseUser
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -80,44 +81,46 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     }
   };
   
-  const handleEmailSignUp = async (e: React.FormEvent) => {
+  const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
         toast({ title: "خطا", description: "لطفا ایمیل و رمز عبور را وارد کنید.", variant: "destructive" });
         return;
     }
     setIsSubmitting(true);
+
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      await createUserDocument(userCredential.user);
-      onOpenChange(false);
-      toast({ title: "ثبت‌نام موفق", description: "حساب کاربری شما با موفقیت ایجاد شد." });
+        const methods = await fetchSignInMethodsForEmail(auth, email);
+
+        if (methods.includes('password')) {
+            // User exists, sign them in
+            await signInWithEmailAndPassword(auth, email, password);
+            onOpenChange(false);
+            toast({ title: "ورود موفق", description: "خوش آمدید!" });
+        } else if (methods.includes('google.com')) {
+            // User exists via Google, prompt them to use Google
+            toast({
+                title: "حساب کاربری موجود است",
+                description: "این ایمیل قبلاً از طریق گوگل ثبت شده. لطفاً با گوگل وارد شوید.",
+                variant: "destructive",
+                duration: 8000
+            });
+        } else {
+            // New user, create an account
+            const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+            await createUserDocument(userCredential.user);
+            onOpenChange(false);
+            toast({ title: "ثبت‌نام موفق", description: "حساب کاربری شما با موفقیت ایجاد شد." });
+        }
     } catch (error: any) {
-        if (error.code === 'auth/email-already-in-use') {
-            toast({ title: "خطا", description: "این ایمیل قبلا ثبت‌نام کرده است. لطفا وارد شوید.", variant: "destructive" });
+        if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+            toast({ title: "خطا در ورود", description: "رمز عبور وارد شده اشتباه است.", variant: "destructive" });
         } else if (error.code === 'auth/weak-password') {
             toast({ title: "خطا", description: "رمز عبور باید حداقل ۶ کاراکتر باشد.", variant: "destructive" });
         } else {
-            toast({ title: "خطا در ثبت‌نام", description: "مشکلی پیش آمد. لطفا دوباره تلاش کنید.", variant: "destructive" });
+            console.error("Email auth error:", error);
+            toast({ title: "خطای ناشناخته", description: "مشکلی در فرآیند ورود یا ثبت‌نام پیش آمد.", variant: "destructive" });
         }
-    } finally {
-        setIsSubmitting(false);
-    }
-  };
-
-  const handleEmailSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) {
-        toast({ title: "خطا", description: "لطفا ایمیل و رمز عبور را وارد کنید.", variant: "destructive" });
-        return;
-    }
-    setIsSubmitting(true);
-    try {
-        await signInWithEmailAndPassword(auth, email, password);
-        onOpenChange(false);
-        toast({ title: "ورود موفق", description: `خوش آمدید!` });
-    } catch (error: any) {
-        toast({ title: "خطا در ورود", description: "ایمیل یا رمز عبور اشتباه است.", variant: "destructive" });
     } finally {
         setIsSubmitting(false);
     }
@@ -134,21 +137,18 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <form className="space-y-4">
+        <form onSubmit={handleEmailAuth} className="space-y-4">
             <div className="space-y-2 text-right">
                 <Label htmlFor="email">ایمیل</Label>
-                <Input id="email" type="email" placeholder="email@example.com" dir="ltr" className="text-center" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Input id="email" type="email" placeholder="email@example.com" dir="ltr" className="text-center" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="space-y-2 text-right">
                 <Label htmlFor="password">رمز عبور</Label>
-                <Input id="password" type="password" placeholder="••••••••" dir="ltr" className="text-center" value={password} onChange={(e) => setPassword(e.target.value)} />
+                <Input id="password" type="password" placeholder="••••••••" dir="ltr" className="text-center" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
             <div className="flex gap-2 pt-2">
-              <Button type="button" className="w-full h-11" onClick={handleEmailSignIn} disabled={isSubmitting}>
-                {isSubmitting ? 'در حال ورود...' : 'ورود'}
-              </Button>
-              <Button type="submit" variant="secondary" className="w-full h-11" onClick={handleEmailSignUp} disabled={isSubmitting}>
-                {isSubmitting ? '...' : 'ثبت‌نام'}
+              <Button type="submit" className="w-full h-11" disabled={isSubmitting}>
+                {isSubmitting ? 'در حال بررسی...' : 'ورود / ثبت‌نام با ایمیل'}
               </Button>
             </div>
         </form>
