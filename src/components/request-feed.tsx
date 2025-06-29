@@ -233,9 +233,11 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     if (!mainEl || viewMode !== 'all') return;
 
     const handleScroll = () => {
-        if (mainEl.scrollTop + mainEl.clientHeight >= mainEl.scrollHeight - 1000) {
+        if (mainEl.scrollTop + mainEl.clientHeight >= mainEl.scrollHeight - 500) {
             setVisibleCount(prevCount => {
-                if (prevCount >= filteredRequests.length) return prevCount;
+                if (prevCount >= filteredRequests.length) {
+                  return prevCount;
+                }
                 return prevCount + 10;
             });
         }
