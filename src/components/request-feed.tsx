@@ -147,6 +147,7 @@ export function RequestFeed() {
     setLastDoc(null);
     setHasMore(true);
     fetchRequests(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeCategoryFilter, selectedLocation, currentSort]); // fetchRequests is memoized
   
   // Effect for infinite scroll
@@ -214,7 +215,7 @@ export function RequestFeed() {
       .filter(province => province.name.toLowerCase().includes(lowerSearchTerm) || province.cities.length > 0);
   }, [locationSearchTerm]);
 
-  const isSuperAdmin = userProfile?.role === 'super-admin';
+  const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'super-admin';
   const { auth } = require('@/lib/firebase');
 
   return (
@@ -283,8 +284,8 @@ export function RequestFeed() {
                             <UserCircle2 className="me-2 h-4 w-4" />
                             <span>پروفایل من</span>
                         </DropdownMenuItem>
-                        {isSuperAdmin && (
-                            <DropdownMenuItem onSelect={() => router.push('/admin')}>
+                        {isAdmin && (
+                            <DropdownMenuItem onSelect={() => router.push('/admin/dashboard')}>
                                 <Shield className="me-2 h-4 w-4" />
                                 <span>پنل مدیریت</span>
                             </DropdownMenuItem>
