@@ -475,12 +475,12 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
                         : "نیازی مطابق با جستجو و فیلترهای شما یافت نشد"
                       }
                     </CardTitle>
-                    <DialogDescriptionComponent className="text-muted-foreground mt-1">
+                    <CardDescription className="text-muted-foreground mt-1">
                       {viewMode === 'bookmarked'
                         ? "می‌توانید با کلیک روی آیکون نشان در کنار هر درخواست، آن را به این لیست اضافه کنید."
                         : "عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند."
                       }
-                    </DialogDescriptionComponent>
+                    </CardDescription>
                   </CardHeader>
                 </Card>
             )}
