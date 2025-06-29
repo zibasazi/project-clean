@@ -21,7 +21,7 @@ import {
   DialogContent, 
   DialogHeader, 
   DialogTitle, 
-  DialogDescription as DialogDescriptionComponent,
+  DialogDescription,
   DialogTrigger, 
   DialogClose,
   DialogFooter
@@ -229,9 +229,9 @@ export function RequestFeed() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-xl">مدیریت اعلان‌ها</DialogTitle>
-            <DialogDescriptionComponent>
+            <DialogDescription>
               این قابلیت به زودی اضافه خواهد شد.
-            </DialogDescriptionComponent>
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
               <DialogClose asChild>

@@ -6,16 +6,14 @@ import { FileText, Users, BarChart2 } from 'lucide-react';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import { collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { MOCK_USERS } from '@/lib/mock-users';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminDashboardPage() {
   const [requestsSnapshot, requestsLoading] = useCollection(collection(db, 'requests'));
-  const [usersSnapshot, usersLoading] = useCollection(collection(db, 'users')); // Assuming a 'users' collection
+  const [usersSnapshot, usersLoading] = useCollection(collection(db, 'users')); 
 
   const totalRequests = requestsSnapshot?.size ?? 0;
-  // Using mock users length until a proper user collection is established in Firestore
-  const totalUsers = MOCK_USERS.length; 
+  const totalUsers = usersSnapshot?.size ?? 0;
   const activeRequests = requestsSnapshot?.docs.filter(doc => {
     const timestamp = doc.data().timestamp?.toDate();
     if (!timestamp) return false;
@@ -46,8 +44,7 @@ export default function AdminDashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-             {/* Using mock data for now */}
-            <div className="text-2xl font-bold">{totalUsers}</div>
+            {usersLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{totalUsers}</div>}
             <p className="text-xs text-muted-foreground">تعداد کل کاربران ثبت‌نام کرده</p>
           </CardContent>
         </Card>

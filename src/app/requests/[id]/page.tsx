@@ -18,7 +18,7 @@ import type { Request as RequestData } from '@/lib/mock-requests';
 import {
   Dialog,
   DialogContent,
-  DialogDescription as DialogDescriptionComponent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -165,9 +165,9 @@ export default function RequestDetailPage() {
               <DialogContent className="sm:max-w-md" dir="rtl">
                 <DialogHeader>
                   <DialogTitle className="text-xl">ارسال پیشنهاد به "{request.userName}"</DialogTitle>
-                  <DialogDescriptionComponent>
+                  <DialogDescription>
                     می‌توانید پیشنهاد خود را در کادر زیر بنویسید و ارسال کنید.
-                  </DialogDescriptionComponent>
+                  </DialogDescription>
                 </DialogHeader>
                 <div className="py-4 space-y-4">
                   <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">

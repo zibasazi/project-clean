@@ -29,15 +29,11 @@ export default function RootLayout({
   return (
     <html lang="fa" dir="rtl" className={`${vazirmatn.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
       <head>
-        {/* Google Font <link> tags removed, handled by next/font */}
-      </head>
-      <body className="font-body antialiased">
         <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
                 const mql = window.matchMedia('(prefers-color-scheme: dark)');
-
                 function applyTheme(e) {
                   if (e.matches) {
                     document.documentElement.classList.add('dark');
@@ -45,16 +41,14 @@ export default function RootLayout({
                     document.documentElement.classList.remove('dark');
                   }
                 }
-
-                // Apply theme on initial load
                 applyTheme(mql);
-
-                // Listen for changes in the media query
                 mql.addEventListener('change', applyTheme);
               })();
             `,
           }}
         />
+      </head>
+      <body className="font-body antialiased">
         {children}
         <Toaster />
       </body>
