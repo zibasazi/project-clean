@@ -51,7 +51,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
         email: user.email,
         displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'کاربر'),
         photoURL: user.photoURL || null,
-        role: user.email === 'zibasazi.com@gmail.com' ? 'super-admin' : 'user',
+        role: 'user', // All users from this modal are regular users
         createdAt: serverTimestamp(),
       });
     }

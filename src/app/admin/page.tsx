@@ -4,8 +4,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { useUserRole } from '@/hooks/useUserRole';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { LogIn, Shield } from 'lucide-react';
+
+const SUPER_ADMIN_EMAIL = 'zibasazi.com@gmail.com';
 
 export default function AdminLoginPage() {
     const [email, setEmail] = useState('');
@@ -49,17 +51,49 @@ export default function AdminLoginPage() {
                 const userProfileData = userDocSnap.data();
                 if (userProfileData.role === 'admin' || userProfileData.role === 'super-admin') {
                     toast({ title: "ورود موفق", description: "خوش آمدید! در حال انتقال به داشبورد..." });
-                    // The useEffect hook will handle redirection on state change
                 } else {
                     await auth.signOut();
                     toast({ title: "دسترسی غیرمجاز", description: "شما اجازه ورود به این بخش را ندارید.", variant: "destructive" });
                 }
             } else {
-                await auth.signOut();
-                toast({ title: "خطا", description: "پروفایل کاربری شما یافت نشد.", variant: "destructive" });
+                 // If auth is successful but no profile exists (edge case for super-admin)
+                if (user.email === SUPER_ADMIN_EMAIL) {
+                    await setDoc(doc(db, "users", user.uid), {
+                        uid: user.uid,
+                        email: user.email,
+                        displayName: 'Super Admin',
+                        photoURL: null,
+                        role: 'super-admin',
+                        createdAt: serverTimestamp(),
+                    });
+                     toast({ title: "ورود موفق", description: "پروفایل ادمین شما ایجاد شد." });
+                } else {
+                    await auth.signOut();
+                    toast({ title: "خطا", description: "پروفایل کاربری شما یافت نشد.", variant: "destructive" });
+                }
             }
-        } catch (error) {
-            toast({ title: "خطا در ورود", description: "ایمیل یا رمز عبور اشتباه است.", variant: "destructive" });
+        } catch (error: any) {
+            // This is where we handle the "sign-in or sign-up" logic for the super-admin
+            if (error.code === 'auth/user-not-found' && email === SUPER_ADMIN_EMAIL) {
+                // Try to create the super-admin account for the first time
+                try {
+                    const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
+                    const newUser = newUserCredential.user;
+                    await setDoc(doc(db, "users", newUser.uid), {
+                        uid: newUser.uid,
+                        email: newUser.email,
+                        displayName: 'Super Admin',
+                        photoURL: null,
+                        role: 'super-admin',
+                        createdAt: serverTimestamp(),
+                    });
+                    toast({ title: "حساب مدیر اصلی ایجاد شد", description: "خوش آمدید! در حال انتقال به داشبورد..." });
+                } catch (creationError: any) {
+                    toast({ title: "خطا در ایجاد حساب", description: "مشکلی پیش آمد. اگر قبلا با گوگل وارد شده‌اید، آن حساب را از کنسول فایربیس حذف کنید.", variant: "destructive", duration: 10000 });
+                }
+            } else {
+                toast({ title: "خطا در ورود", description: "ایمیل یا رمز عبور اشتباه است یا دسترسی ندارید.", variant: "destructive" });
+            }
         } finally {
             setIsSubmitting(false);
         }
