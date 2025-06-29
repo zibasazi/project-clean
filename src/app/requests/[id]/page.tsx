@@ -2,7 +2,7 @@
 'use client';
 
 import { MOCK_REQUESTS } from '@/lib/mock-requests';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,7 +25,8 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 
 
-export default function RequestDetailPage({ params }: { params: { id: string } }) {
+export default function RequestDetailPage() {
+  const params = useParams<{ id: string }>();
   const request = MOCK_REQUESTS.find(req => req.id === params.id);
   const { toast } = useToast();
   const [offerText, setOfferText] = useState('');
