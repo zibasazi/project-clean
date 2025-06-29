@@ -56,7 +56,7 @@ const UserTableRow = ({ user, currentUserProfile, onRoleChange }: { user: UserPr
     <TableRow>
       <TableCell>
           <Avatar className="h-9 w-9">
-            <AvatarImage src={user.photoURL} alt={user.displayName} data-ai-hint={'person avatar'} />
+            <AvatarImage src={user.photoURL || undefined} alt={user.displayName || ''} data-ai-hint={'person avatar'} />
             <AvatarFallback>{user.displayName?.charAt(0)}</AvatarFallback>
         </Avatar>
       </TableCell>

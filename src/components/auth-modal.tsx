@@ -49,8 +49,8 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
       await setDoc(userDocRef, {
         uid: user.uid,
         email: user.email,
-        displayName: user.displayName || email.split('@')[0],
-        photoURL: user.photoURL,
+        displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'کاربر'),
+        photoURL: user.photoURL || null,
         role: user.email === 'zibasazi.com@gmail.com' ? 'super-admin' : 'user',
         createdAt: serverTimestamp(),
       });
