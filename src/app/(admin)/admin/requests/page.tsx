@@ -5,8 +5,10 @@ import * as React from 'react';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
-
-import { MOCK_REQUESTS, type MockRequest } from '@/lib/mock-requests';
+import { useCollection } from 'react-firebase-hooks/firestore';
+import { collection, query, orderBy, doc, deleteDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Request as RequestData } from '@/lib/mock-requests';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -26,17 +28,17 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
 
 dayjs.extend(jalaliday);
 
-
-// Component to render a single row, handling client-side date formatting
-const RequestTableRow = ({ request, onDelete, onTruncate }: { request: MockRequest, onDelete: (id: string) => void, onTruncate: (text: string, length?: number) => string }) => {
+const RequestTableRow = ({ request, onDelete, onTruncate }: { request: RequestData, onDelete: (id: string) => void, onTruncate: (text: string, length?: number) => string }) => {
   const [formattedDate, setFormattedDate] = React.useState('');
 
   React.useEffect(() => {
-    // Format date on the client-side to prevent hydration mismatch
-    setFormattedDate(dayjs(request.timestamp).calendar('jalali').locale('fa').format('YYYY/MM/DD'));
+    if (request.timestamp) {
+      setFormattedDate(dayjs(request.timestamp.toDate()).calendar('jalali').locale('fa').format('YYYY/MM/DD'));
+    }
   }, [request.timestamp]);
 
   return (
@@ -62,8 +64,8 @@ const RequestTableRow = ({ request, onDelete, onTruncate }: { request: MockReque
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>عملیات</DropdownMenuLabel>
-            <DropdownMenuItem>ویرایش</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onDelete(request.id)}>حذف</DropdownMenuItem>
+            <DropdownMenuItem disabled>ویرایش</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onDelete(request.id)} className="text-destructive focus:text-destructive">حذف</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </TableCell>
@@ -74,20 +76,33 @@ const RequestTableRow = ({ request, onDelete, onTruncate }: { request: MockReque
 
 export default function AdminRequestsPage() {
   const { toast } = useToast();
+  const requestsCollection = collection(db, 'requests');
+  const q = query(requestsCollection, orderBy('timestamp', 'desc'));
+  const [requestsSnapshot, loading, error] = useCollection(q);
 
-  const handleDelete = (id: string) => {
-    toast({
-      title: "درخواست حذف شد",
-      description: `درخواست با شناسه ${id} با موفقیت حذف گردید.`,
-      variant: "destructive"
-    });
-    // Here you would typically filter the state
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'requests', id));
+      toast({
+        title: "درخواست حذف شد",
+        description: `درخواست با شناسه ${id} با موفقیت حذف گردید.`,
+      });
+    } catch (e) {
+      console.error("Error deleting document: ", e);
+      toast({
+        title: "خطا در حذف",
+        description: "متاسفانه مشکلی در هنگام حذف درخواست پیش آمد.",
+        variant: "destructive"
+      });
+    }
   };
 
   const getTruncatedText = (text: string, length = 50) => {
     if (text.length <= length) return text;
     return text.substring(0, length) + '...';
   }
+
+  const allRequests = requestsSnapshot?.docs.map(doc => ({ ...doc.data(), id: doc.id })) as RequestData[] || [];
 
   return (
     <div dir="rtl">
@@ -96,7 +111,7 @@ export default function AdminRequestsPage() {
           <h1 className="text-3xl font-bold tracking-tight">مدیریت درخواست‌ها</h1>
           <p className="text-muted-foreground">مشاهده، ویرایش و حذف درخواست‌های ثبت شده.</p>
         </div>
-        <Button>
+        <Button disabled>
           <PlusCircle className="ml-2 h-4 w-4" />
           افزودن درخواست جدید
         </Button>
@@ -124,7 +139,17 @@ export default function AdminRequestsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_REQUESTS.map((request) => (
+              {loading && (
+                <>
+                  <TableRow>
+                    <TableCell colSpan={6}><Skeleton className="h-8 w-full" /></TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell colSpan={6}><Skeleton className="h-8 w-full" /></TableCell>
+                  </TableRow>
+                </>
+              )}
+              {!loading && allRequests.map((request) => (
                 <RequestTableRow 
                   key={request.id} 
                   request={request} 
@@ -132,6 +157,13 @@ export default function AdminRequestsPage() {
                   onTruncate={getTruncatedText} 
                 />
               ))}
+              {!loading && allRequests.length === 0 && (
+                <TableRow>
+                    <TableCell colSpan={6} className="text-center text-muted-foreground">
+                        هیچ درخواستی یافت نشد.
+                    </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>

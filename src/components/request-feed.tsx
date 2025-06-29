@@ -4,14 +4,16 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { MockRequest } from '@/lib/mock-requests'; 
+import type { Request as RequestData } from '@/lib/mock-requests'; 
 import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm, type RequestFormValues } from '@/components/request-form';
 import { AuthModal } from '@/components/auth-modal';
 import { CATEGORIES } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import { useAuthState } from 'react-firebase-hooks/auth';
-import { auth } from '@/lib/firebase';
+import { useCollection } from 'react-firebase-hooks/firestore';
+import { auth, db } from '@/lib/firebase';
+import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -27,7 +29,7 @@ import {
 } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, LogIn, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Bell, Shield, LogOut } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, LogIn, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bell, Shield, LogOut, User } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -41,17 +43,36 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ExpandableTabs } from '@/components/ui/expandable-tabs';
-import { ContainerScroll, CardSticky } from '@/components/ui/cards-stack';
 import { Skeleton } from '@/components/ui/skeleton';
 
+const RequestItemSkeleton = () => (
+    <div className="w-full max-w-2xl shadow-lg rounded-xl overflow-hidden text-right border-border/30 bg-card p-4">
+        <div className="flex flex-row items-center gap-3">
+            <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
+            <div className="flex-grow space-y-2">
+                <Skeleton className="h-4 w-1/4" />
+                <Skeleton className="h-6 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+            </div>
+        </div>
+        <div className="p-4 pt-4 space-y-3">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+        </div>
+    </div>
+);
 
-interface RequestFeedProps {
-  initialRequests: MockRequest[];
-}
 
-export function RequestFeed({ initialRequests }: RequestFeedProps) {
-  const [user, loading, error] = useAuthState(auth);
-  const [originalRequests, setOriginalRequests] = React.useState<MockRequest[]>(initialRequests); 
+export function RequestFeed() {
+  const [user, authLoading, authError] = useAuthState(auth);
+  const router = useRouter();
+  
+  // Firestore query setup
+  const requestsCollection = collection(db, 'requests');
+  const baseQuery = query(requestsCollection, orderBy('timestamp', 'desc'));
+  
+  const [requestsSnapshot, requestsLoading, requestsError] = useCollection(baseQuery);
+  
   const [searchTerm, setSearchTerm] = React.useState('');
   const [selectedLocation, setSelectedLocation] = React.useState("همه ایران"); 
   const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
@@ -60,18 +81,15 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
   const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = React.useState(false);
-  const [viewMode, setViewMode] = React.useState<'all' | 'bookmarked'>('all');
   const [isNotificationModalOpen, setIsNotificationModalOpen] = React.useState(false);
   const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
   const { toast } = useToast();
-  const router = useRouter();
 
   const mainRef = React.useRef<HTMLElement>(null);
   const [visibleCount, setVisibleCount] = React.useState(15);
   
   const navTabs = [
     { title: "آگهی‌ها", icon: Home },
-    { title: "نشان‌ها", icon: Bookmark },
     { type: "separator" as const },
     { title: "ثبت", icon: Plus },
     { type: "separator" as const },
@@ -79,58 +97,31 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
   ];
 
   React.useEffect(() => {
-    if (error) {
+    if (authError || requestsError) {
       toast({
-        title: "خطای احراز هویت",
-        description: "مشکلی در ارتباط با سرور پیش آمده است.",
+        title: "خطا در ارتباط با سرور",
+        description: "مشکلی در دریافت اطلاعات پیش آمده است. لطفاً اتصال اینترنت خود را بررسی کنید.",
         variant: "destructive"
       })
+      console.error("Firebase Error:", authError || requestsError);
     }
-  }, [error, toast])
+  }, [authError, requestsError, toast])
 
   const handleTabChange = (index: number | null) => {
     switch (index) {
-      case 0: setViewMode('all'); break;
-      case 1: 
-        if (!user) {
-          setIsAuthModalOpen(true);
-        } else {
-          setViewMode('bookmarked'); 
-        }
+      case 0: break;
+      case 2: 
+        if (!user) setIsAuthModalOpen(true);
+        else setIsFormModalOpen(true); 
         break;
-      case 3: 
-        if (!user) {
-          setIsAuthModalOpen(true);
-        } else {
-          setIsFormModalOpen(true); 
-        }
-        break;
-      case 5: 
-        if (!user) {
-          setIsAuthModalOpen(true);
-        } else {
-          setIsNotificationModalOpen(true);
-        }
+      case 4: 
+        if (!user) setIsAuthModalOpen(true);
+        else setIsNotificationModalOpen(true);
         break;
       default: break;
     }
   };
-
-  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(event.target.value);
-  };
-
-  const handleRefresh = () => {
-    setSearchTerm('');
-    setActiveCategoryFilter(null);
-    setCurrentSort("جدیدترین");
-    setSelectedLocation("همه ایران");
-  };
   
-  const handleClearSearch = () => {
-    setSearchTerm('');
-  };
-
   const handleSignOut = () => {
     auth.signOut();
     toast({
@@ -138,106 +129,17 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     })
   };
 
-  const handleToggleBookmark = (requestId: string) => {
-    if (!user) {
-      setIsAuthModalOpen(true);
-      return;
-    }
-    const toggle = (reqs: MockRequest[]) => 
-      reqs.map(r => 
-        r.id === requestId ? { ...r, isBookmarked: !r.isBookmarked } : r
-      );
-    
-    setOriginalRequests(prev => toggle(prev));
-  };
-
-  const handleSubscriptionChange = (categoryValue: string, isChecked: boolean) => {
-    setSubscribedCategories(prev => {
-        if (isChecked) {
-            return [...prev, categoryValue];
-        } else {
-            return prev.filter(val => val !== categoryValue);
-        }
-    });
-  };
-
-  const handleFormSubmit = (formData: RequestFormValues) => {
-    const categoryObj = CATEGORIES.find(c => c.value === formData.category);
-    const categoryLabel = categoryObj?.label || formData.category;
-    
-    let subCategoryLabel = "";
-    if (formData.subCategory && categoryObj?.subCategories) {
-      subCategoryLabel = categoryObj.subCategories.find(sc => sc.value === formData.subCategory)?.label || "";
-    }
-    const fullCategoryPath = subCategoryLabel ? `${categoryLabel} > ${subCategoryLabel}` : categoryLabel;
-
-    let specificDetails = "";
-    if (categoryObj) {
-        const fieldsToShow = formData.subCategory 
-            ? categoryObj.subCategories?.find(sc => sc.value === formData.subCategory)?.specificFields
-            : categoryObj.specificFields;
-        
-        if (fieldsToShow) {
-            specificDetails = fieldsToShow
-                .map(field => {
-                    const value = formData[field.name as keyof RequestFormValues];
-                    return value ? `${field.label}: ${value}` : null;
-                })
-                .filter(Boolean)
-                .join('\n');
-        }
-    }
-     if (formData.budget && !(formData.mortgageAmount || formData.rentAmount)) {
-       const budgetLine = `بودجه مدنظر: ${formData.budget}`;
-       specificDetails = specificDetails ? `${specificDetails}\n${budgetLine}` : budgetLine;
-    }
-
-    const newRequestDescription = specificDetails ? `${formData.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : formData.description;
-
-    const newRequest: MockRequest = {
-      id: Date.now().toString(),
-      userName: user?.displayName || 'کاربر مهمان',
-      avatarFallback: user?.displayName?.charAt(0) || 'ش',
-      avatarImage: user?.photoURL || undefined,
-      category: fullCategoryPath,
-      description: newRequestDescription,
-      timestamp: new Date().toISOString(),
-      isOwnRequest: true,
-      location: selectedLocation === 'همه ایران' ? 'تهران' : selectedLocation, 
-      isBookmarked: false,
-      jumps: formData.addJumps ? 10 : 0,
-    };
-    
-    const updateStateWithNewRequest = (prevRequests: MockRequest[]) => {
-        const decrementedOldRequests = prevRequests.map(req => ({
-            ...req,
-            jumps: req.jumps ? Math.max(0, req.jumps - 1) : 0,
-        }));
-        return [newRequest, ...decrementedOldRequests];
-    };
-    
-    setOriginalRequests(updateStateWithNewRequest);
-
-    if (subscribedCategories.includes(formData.category)) {
-      toast({
-        title: "📢 آگهی جدید در دسته مورد علاقه شما!",
-        description: `یک نیاز جدید در دسته «${categoryLabel}» ثبت شد.`,
-      });
-    }
-
-    setIsFormModalOpen(false); 
-  };
+  const allRequests = React.useMemo(() => {
+    if (!requestsSnapshot) return [];
+    return requestsSnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })) as RequestData[];
+  }, [requestsSnapshot]);
   
   const filteredRequests = React.useMemo(() => {
     const lowerSearchTerm = searchTerm.toLowerCase();
     const lowerSelectedLocation = selectedLocation.toLowerCase();
     const lowerActiveCategoryFilter = activeCategoryFilter?.toLowerCase();
 
-    const baseRequests = viewMode === 'bookmarked'
-      ? originalRequests.filter(r => r.isBookmarked)
-      : originalRequests;
-
-    let tempRequests = baseRequests.filter(req => {
+    let tempRequests = allRequests.filter(req => {
       const matchesSearchTerm = lowerSearchTerm === '' || 
                                 req.description.toLowerCase().includes(lowerSearchTerm) ||
                                 req.category.toLowerCase().includes(lowerSearchTerm);
@@ -250,31 +152,23 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       return matchesSearchTerm && matchesCategory && matchesLocation;
     });
 
-    tempRequests.sort((a, b) => {
-        const aJumps = a.jumps ?? 0;
-        const bJumps = b.jumps ?? 0;
-
-        if (aJumps > 0 && bJumps <= 0) return -1;
-        if (aJumps <= 0 && bJumps > 0) return 1;
-        
-        if (currentSort === "قدیمی‌ترین") {
-            return new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
-        }
-        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
-    });
+    if (currentSort === "قدیمی‌ترین") {
+        tempRequests.sort((a, b) => (a.timestamp as Timestamp)?.toMillis() - (b.timestamp as Timestamp)?.toMillis());
+    }
+    // Default sort is already 'newest' from Firestore query
     
     return tempRequests;
 
-  }, [originalRequests, searchTerm, activeCategoryFilter, selectedLocation, viewMode, currentSort]);
+  }, [allRequests, searchTerm, activeCategoryFilter, selectedLocation, currentSort]);
   
   React.useEffect(() => {
     setVisibleCount(15);
     mainRef.current?.scrollTo(0, 0);
-  }, [searchTerm, activeCategoryFilter, selectedLocation, viewMode, currentSort]);
+  }, [searchTerm, activeCategoryFilter, selectedLocation, currentSort]);
 
   React.useEffect(() => {
     const mainEl = mainRef.current;
-    if (!mainEl || viewMode !== 'all') return;
+    if (!mainEl) return;
 
     const handleScroll = () => {
         if (mainEl.scrollTop + mainEl.clientHeight >= mainEl.scrollHeight - 500) {
@@ -289,13 +183,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
 
     mainEl.addEventListener('scroll', handleScroll);
     return () => mainEl.removeEventListener('scroll', handleScroll);
-  }, [filteredRequests, viewMode]);
-
-  const activeFiltersCount = React.useMemo(() => {
-    let count = 0;
-    if (activeCategoryFilter) count++;
-    return count;
-  }, [activeCategoryFilter]);
+  }, [filteredRequests]);
 
   const handleLocationSelect = (cityName: string) => {
     setSelectedLocation(cityName);
@@ -328,7 +216,9 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
           </DialogHeader>
           <div className="flex-1 min-h-0 overflow-y-auto">
             <div className="p-6 pt-2">
-                <RequestForm onActualFormSubmit={handleFormSubmit} />
+                <RequestForm 
+                  onFormSubmitSuccess={() => setIsFormModalOpen(false)}
+                />
             </div>
           </div>
         </DialogContent>
@@ -339,26 +229,12 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
           <DialogHeader>
             <DialogTitle className="text-xl">مدیریت اعلان‌ها</DialogTitle>
             <DialogDescriptionComponent>
-              دسته‌هایی را که می‌خواهید از ثبت آگهی جدید در آن‌ها مطلع شوید، انتخاب کنید.
+              این قابلیت به زودی اضافه خواهد شد.
             </DialogDescriptionComponent>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            {CATEGORIES.map(category => (
-                <div key={category.value} className="flex items-center space-x-2 rtl:space-x-reverse">
-                    <Checkbox
-                        id={`sub-${category.value}`}
-                        checked={subscribedCategories.includes(category.value)}
-                        onCheckedChange={(checked) => handleSubscriptionChange(category.value, !!checked)}
-                    />
-                    <Label htmlFor={`sub-${category.value}`} className="font-normal text-sm cursor-pointer">
-                        {category.label}
-                    </Label>
-                </div>
-            ))}
-          </div>
           <DialogFooter>
               <DialogClose asChild>
-                  <Button type="button" variant="secondary">بستن</Button>
+                  <Button type="button">متوجه شدم</Button>
               </DialogClose>
           </DialogFooter>
         </DialogContent>
@@ -368,15 +244,15 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
         <header className="p-3 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-20">
           <div className="flex items-center space-x-2 rtl:space-x-reverse">
             
-            {loading ? (
+            {authLoading ? (
                 <Skeleton className="h-10 w-10 rounded-full" />
             ) : user ? (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="relative h-10 w-10 rounded-full">
                             <Avatar className="h-9 w-9 border">
-                                <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
-                                <AvatarFallback>{user.displayName?.charAt(0)}</AvatarFallback>
+                                <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} data-ai-hint="person avatar" />
+                                <AvatarFallback>{user.displayName?.charAt(0) || <User className="h-5 w-5" />}</AvatarFallback>
                             </Avatar>
                         </Button>
                     </DropdownMenuTrigger>
@@ -487,17 +363,17 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
                 type="text"
                 placeholder={`جستجو در ${activeCategoryFilter || 'همه‌ی نیازها'} در ${selectedLocation}...`}
                 value={searchTerm}
-                onChange={handleSearchChange}
+                onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full h-9 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm p-0"
               />
               {searchTerm && (
-                <Button variant="ghost" size="icon" onClick={handleClearSearch} className="h-7 w-7">
+                <Button variant="ghost" size="icon" onClick={() => setSearchTerm('')} className="h-7 w-7">
                   <X className="h-4 w-4" />
                 </Button>
               )}
             </div>
 
-            <Button variant="ghost" size="icon" onClick={handleRefresh}>
+            <Button variant="ghost" size="icon" onClick={() => { setSearchTerm(''); setActiveCategoryFilter(null); setCurrentSort("جدیدترین"); setSelectedLocation("همه ایران"); }}>
               <ArrowLeft className="h-5 w-5" />
               <span className="sr-only">بازنشانی جستجو</span>
             </Button>
@@ -516,9 +392,6 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
               <DropdownMenuContent align="start">
                 <DropdownMenuItem onSelect={() => setCurrentSort("جدیدترین")}>جدیدترین</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setCurrentSort("قدیمی‌ترین")}>قدیمی‌ترین</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem disabled>ارزان‌ترین (به زودی)</DropdownMenuItem>
-                <DropdownMenuItem disabled>گران‌ترین (به زودی)</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
@@ -556,35 +429,28 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
                   <SlidersHorizontal className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
-                  {activeFiltersCount > 0 ? `${activeFiltersCount} فیلتر` : "فیلترها"}
+                  {activeCategoryFilter ? `1 فیلتر` : "فیلترها"}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                <DropdownMenuItem disabled>فیلتر نمونه ۱ (غیرفعال)</DropdownMenuItem>
-                <DropdownMenuItem disabled>فیلتر نمونه ۲ (غیرفعال)</DropdownMenuItem>
+                <DropdownMenuItem disabled>فیلترهای بیشتر به زودی...</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
 
-        <main ref={mainRef} className={cn(
-          "flex-1 min-h-0 overflow-y-auto p-4 pb-28",
-          viewMode === 'bookmarked' && filteredRequests.length > 0 && "min-h-[200vh]"
-        )}>
-          {filteredRequests.length > 0 ? (
-            viewMode === 'bookmarked' ? (
-              <ContainerScroll>
-                {filteredRequests.map((req, index) => (
-                  <CardSticky key={req.id} index={index} className="w-full max-w-2xl mx-auto my-4">
-                    <RequestMessageItem request={req} onToggleBookmark={handleToggleBookmark} />
-                  </CardSticky>
-                ))}
-              </ContainerScroll>
-            ) : (
+        <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 pb-28">
+            {requestsLoading ? (
+                <div className="space-y-4">
+                    <RequestItemSkeleton />
+                    <RequestItemSkeleton />
+                    <RequestItemSkeleton />
+                </div>
+            ) : filteredRequests.length > 0 ? (
              <>
                 <div className="space-y-4">
                   {filteredRequests.slice(0, visibleCount).map((req) => (
-                    <RequestMessageItem key={req.id} request={req} onToggleBookmark={handleToggleBookmark} />
+                    <RequestMessageItem key={req.id} request={req} />
                   ))}
                 </div>
                 {visibleCount < filteredRequests.length && (
@@ -593,22 +459,15 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
                   </div>
                 )}
               </>
-            )
           ) : (
             <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
               <CardHeader>
                 <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
                 <CardTitle className="text-xl font-semibold text-foreground">
-                  {viewMode === 'bookmarked'
-                    ? "هیچ درخواستی نشان نشده است"
-                    : "نیازی مطابق با جستجو و فیلترهای شما یافت نشد"
-                  }
+                  نیازی یافت نشد
                 </CardTitle>
                 <CardDescription className="text-muted-foreground mt-1">
-                  {viewMode === 'bookmarked'
-                    ? "می‌توانید با کلیک روی آیکون نشان در کنار هر درخواست، آن را به این لیست اضافه کنید."
-                    : "عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند."
-                  }
+                  عبارت جستجو یا فیلترهای خود را تغییر دهید یا یک آگهی جدید ثبت کنید.
                 </CardDescription>
               </CardHeader>
             </Card>

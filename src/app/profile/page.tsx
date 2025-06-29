@@ -1,18 +1,19 @@
 
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useAuthState } from 'react-firebase-hooks/auth';
+import { useCollection } from 'react-firebase-hooks/firestore';
 import { useRouter } from 'next/navigation';
-import { auth } from '@/lib/firebase';
-import { ArrowLeft, User, Camera, Edit2, Save, X, Package, Rocket, Shield, LogOut } from 'lucide-react';
+import { auth, db } from '@/lib/firebase';
+import { collection, query, where, orderBy } from 'firebase/firestore';
+import { ArrowLeft, User, Package, Rocket, Shield, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
-import { MOCK_REQUESTS, type MockRequest } from '@/lib/mock-requests';
+import type { Request as RequestData } from '@/lib/mock-requests';
 import { 
   Select, 
   SelectContent, 
@@ -25,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
-function ProfileRequestItem({ request }: { request: MockRequest }) {
+function ProfileRequestItem({ request }: { request: RequestData }) {
     const title = request.description.split('\n')[0];
     const truncatedTitle = title.length > 50 ? `${title.substring(0, 50)}...` : title;
 
@@ -52,7 +53,16 @@ export default function ProfilePage() {
     const router = useRouter();
     const { toast } = useToast();
     
-    const [myRequests, setMyRequests] = useState<MockRequest[]>([]);
+    // Firestore query for user's requests
+    const requestsRef = collection(db, 'requests');
+    const userRequestsQuery = user ? query(requestsRef, where('userId', '==', user.uid), orderBy('timestamp', 'desc')) : null;
+    const [myRequestsSnapshot, myRequestsLoading] = useCollection(userRequestsQuery);
+    
+    const myRequests = React.useMemo(() => {
+        if (!myRequestsSnapshot) return [];
+        return myRequestsSnapshot.docs.map(doc => ({...doc.data(), id: doc.id})) as RequestData[];
+    }, [myRequestsSnapshot]);
+
     const [selectedRequestId, setSelectedRequestId] = useState<string>('');
     const [selectedJumpPackage, setSelectedJumpPackage] = useState<'10' | '100'>('10');
 
@@ -61,47 +71,19 @@ export default function ProfilePage() {
             router.push('/');
         }
     }, [user, loading, router]);
-
+    
     useEffect(() => {
-        // This part remains mock until we connect requests to the database
-        const userRequests = MOCK_REQUESTS.filter(req => req.isOwnRequest).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-        setMyRequests(userRequests);
-        if (userRequests.length > 0) {
-            setSelectedRequestId(userRequests[0].id);
+        if (myRequests.length > 0 && !selectedRequestId) {
+            setSelectedRequestId(myRequests[0].id);
         }
-    }, []);
+    }, [myRequests, selectedRequestId]);
+
 
     const handlePurchaseJumps = () => {
-        if (!selectedRequestId) {
-            toast({
-                title: "خطا",
-                description: "لطفاً ابتدا یک آگهی را برای خرید پرش انتخاب کنید.",
-                variant: "destructive",
-            });
-            return;
-        }
-
-        const jumpsToAdd = parseInt(selectedJumpPackage, 10);
-        
-        // This part remains mock
-        setMyRequests(prevRequests => {
-            return prevRequests.map(req => {
-                if (req.id === selectedRequestId) {
-                    return { ...req, jumps: (req.jumps || 0) + jumpsToAdd };
-                }
-                return req;
-            });
-        });
-
-        const requestToUpdate = MOCK_REQUESTS.find(req => req.id === selectedRequestId);
-        if (requestToUpdate) {
-            requestToUpdate.jumps = (requestToUpdate.jumps || 0) + jumpsToAdd;
-        }
-        
-        toast({
-            title: "خرید موفق!",
-            description: `${jumpsToAdd} پرش به آگهی شما اضافه شد.`,
-        });
+       toast({
+           title: "در حال توسعه",
+           description: "قابلیت خرید پرش به زودی فعال خواهد شد."
+       })
     };
 
     const handleSignOut = async () => {
@@ -164,7 +146,6 @@ export default function ProfilePage() {
                                     {user.displayName?.charAt(0) || <User className="h-1/2 w-1/2" />}
                                 </AvatarFallback>
                             </Avatar>
-                            {/* Avatar change functionality can be added later with Firebase Storage */}
                         </div>
 
                         <div className="mt-4">
@@ -180,7 +161,12 @@ export default function ProfilePage() {
                            درخواست‌های من
                         </h3>
                         <Separator className="mb-4 bg-border/50" />
-                        {myRequests.length > 0 ? (
+                        {myRequestsLoading ? (
+                             <div className="space-y-3">
+                                <Skeleton className="h-16 w-full" />
+                                <Skeleton className="h-16 w-full" />
+                             </div>
+                        ) : myRequests.length > 0 ? (
                             <div className="space-y-3 max-h-[40vh] overflow-y-auto px-1">
                                 {myRequests.map(req => (
                                     <ProfileRequestItem key={req.id} request={req} />

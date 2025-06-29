@@ -30,6 +30,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { CATEGORIES, type FormFieldDefinition } from "@/lib/constants";
+import { useAuthState } from "react-firebase-hooks/auth";
+import { auth, db } from "@/lib/firebase";
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const baseFormSchema = {
   category: z.string({ required_error: "انتخاب دسته بندی الزامی است." }).min(1, "انتخاب دسته بندی الزامی است."),
@@ -37,6 +40,7 @@ const baseFormSchema = {
   budget: z.string().optional(),
   description: z.string({ required_error: "توضیحات الزامی است." }).min(10, "توضیحات باید حداقل ۱۰ کاراکتر باشد."),
   addJumps: z.boolean().optional(),
+  location: z.string().optional(),
   area: z.string().optional(),
   mortgageAmount: z.string().optional(),
   rentAmount: z.string().optional(),
@@ -157,22 +161,23 @@ const formSchema = z.object(baseFormSchema);
 export type RequestFormValues = z.infer<typeof formSchema>;
 
 interface RequestFormProps {
-  onActualFormSubmit: (data: RequestFormValues) => void;
+  onFormSubmitSuccess: () => void;
 }
 
-export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
+export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
   const { toast } = useToast();
+  const [user, loading] = useAuthState(auth);
   
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(formSchema),
-    shouldUnregister: true, // Key change: automatically unregister fields when they are unmounted
+    shouldUnregister: true,
     defaultValues: {
       category: "",
       subCategory: "",
       budget: "",
       description: "",
       addJumps: false,
-      ...Object.fromEntries(Object.keys(baseFormSchema).filter(k => !['category', 'subCategory', 'budget', 'description', 'addJumps'].includes(k)).map(key => [key, ""])),
+      ...Object.fromEntries(Object.keys(baseFormSchema).filter(k => !['category', 'subCategory', 'budget', 'description', 'addJumps', 'location'].includes(k)).map(key => [key, ""])),
     },
   });
 
@@ -220,17 +225,76 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     return true;
   }, [selectedCategory, watchedSubCategoryValue, currentSpecificFields]);
 
-  function onSubmit(data: RequestFormValues) {
-    onActualFormSubmit(data);
+  async function onSubmit(data: RequestFormValues) {
+    if (!user) {
+        toast({ title: "خطا", description: "برای ثبت آگهی باید وارد شوید.", variant: "destructive" });
+        return;
+    }
 
-    toast({
-      title: "درخواست شما ثبت شد!",
-      description: "درخواست شما با موفقیت برای بررسی ارسال گردید.",
-      variant: "default",
-      duration: 3000,
-    });
+    const categoryObj = CATEGORIES.find(c => c.value === data.category);
+    const categoryLabel = categoryObj?.label || data.category;
     
-    form.reset(); 
+    let subCategoryLabel = "";
+    if (data.subCategory && categoryObj?.subCategories) {
+      subCategoryLabel = categoryObj.subCategories.find(sc => sc.value === data.subCategory)?.label || "";
+    }
+    const fullCategoryPath = subCategoryLabel ? `${categoryLabel} > ${subCategoryLabel}` : categoryLabel;
+
+    let specificDetails = "";
+    if (categoryObj) {
+        const fieldsToShow = data.subCategory 
+            ? categoryObj.subCategories?.find(sc => sc.value === data.subCategory)?.specificFields
+            : categoryObj.specificFields;
+        
+        if (fieldsToShow) {
+            specificDetails = fieldsToShow
+                .map(field => {
+                    const value = data[field.name as keyof RequestFormValues];
+                    if (value && typeof value === 'string' && value.trim() !== '') {
+                        const optionLabel = field.options?.find(opt => opt.value === value)?.label;
+                        return `${field.label}: ${optionLabel || value}`;
+                    }
+                    return null;
+                })
+                .filter(Boolean)
+                .join('\n');
+        }
+    }
+     if (data.budget && !(data.mortgageAmount || data.rentAmount)) {
+       const budgetLine = `بودجه مدنظر: ${data.budget}`;
+       specificDetails = specificDetails ? `${specificDetails}\n${budgetLine}` : budgetLine;
+    }
+
+    const newRequestDescription = specificDetails ? `${data.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : data.description;
+
+    try {
+        await addDoc(collection(db, 'requests'), {
+            userId: user.uid,
+            userName: user.displayName || 'کاربر ناشناس',
+            avatarImage: user.photoURL || '',
+            avatarFallback: user.displayName?.charAt(0) || 'ک',
+            category: fullCategoryPath,
+            description: newRequestDescription,
+            location: data.location || 'نامشخص',
+            jumps: data.addJumps ? 10 : 0,
+            timestamp: serverTimestamp(),
+        });
+
+        toast({
+            title: "درخواست شما ثبت شد!",
+            description: "درخواست شما با موفقیت در سامانه ثبت گردید.",
+        });
+        
+        form.reset();
+        onFormSubmitSuccess();
+    } catch (error) {
+        console.error("Error adding document: ", error);
+        toast({
+            title: "خطا در ثبت درخواست",
+            description: "مشکلی در هنگام ثبت درخواست شما پیش آمد. لطفاً دوباره تلاش کنید.",
+            variant: "destructive",
+        });
+    }
   }
 
   return (
@@ -299,6 +363,28 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
             </div>
           </Transition>
           
+          <FormField
+              control={form.control}
+              name="location"
+              render={({ field }) => (
+                  <FormItem>
+                      <FormLabel className="text-base font-medium">شهر</FormLabel>
+                      <FormControl>
+                          <Input 
+                              placeholder="مثلاً: تهران" {...field} 
+                              className="text-base h-12 text-right" 
+                              dir="rtl"
+                              value={field.value || ''}
+                          />
+                      </FormControl>
+                      <FormDescription>
+                          شهری که در آن به دنبال نیاز خود هستید را وارد کنید.
+                      </FormDescription>
+                      <FormMessage />
+                  </FormItem>
+              )}
+          />
+
           <Transition
             show={currentSpecificFields.length > 0}
             enter="transition-opacity duration-300 ease-out"
@@ -431,13 +517,14 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
                     پرش آگهی
                   </FormLabel>
                   <FormDescription>
-                    با فعال کردن پرش، آگهی شما بالاتر از آگهی‌های عادی نمایش داده می‌شود. (هزینه: ۱۰,۰۰۰ تومان برای ۱۰ پرش)
+                    با فعال کردن پرش، آگهی شما بالاتر از آگهی‌های عادی نمایش داده می‌شود. (این قابلیت به زودی فعال خواهد شد)
                   </FormDescription>
                 </div>
                 <FormControl>
                   <Switch
                     checked={field.value}
                     onCheckedChange={field.onChange}
+                    disabled 
                   />
                 </FormControl>
               </FormItem>
@@ -447,8 +534,9 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
           <Button 
             type="submit" 
             className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-accent-foreground shadow-md hover:shadow-lg transition-all duration-300 ease-in-out transform hover:scale-105"
+            disabled={loading}
           >
-            ثبت و ارسال درخواست
+            {loading ? "در حال ارسال..." : "ثبت و ارسال درخواست"}
           </Button>
         </form>
       </Form>

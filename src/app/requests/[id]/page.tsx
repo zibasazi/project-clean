@@ -1,17 +1,20 @@
+
 'use client';
 
-import { MOCK_REQUESTS } from '@/lib/mock-requests';
 import { notFound, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, CalendarDays, Tag, MessageSquareText, Phone, Send, User } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Tag, MessageSquareText, Phone, Send } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import 'dayjs/locale/fa';
 import { useAuthState } from 'react-firebase-hooks/auth';
-import { auth } from '@/lib/firebase';
+import { useDocumentData } from 'react-firebase-hooks/firestore';
+import { auth, db } from '@/lib/firebase';
+import { doc } from 'firebase/firestore';
+import type { Request as RequestData } from '@/lib/mock-requests';
 import {
   Dialog,
   DialogContent,
@@ -26,40 +29,68 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { AuthModal } from '@/components/auth-modal';
+import { Skeleton } from '@/components/ui/skeleton';
+
 
 dayjs.extend(jalaliday);
 
 export default function RequestDetailPage() {
   const params = useParams<{ id: string }>();
-  const [user, loading] = useAuthState(auth);
-  const request = MOCK_REQUESTS.find(req => req.id === params.id);
+  const [user, authLoading] = useAuthState(auth);
+  
+  const requestRef = doc(db, 'requests', params.id);
+  const [request, requestLoading, error] = useDocumentData(requestRef);
   
   const { toast } = useToast();
   const [offerText, setOfferText] = useState('');
   const [formattedTimestamp, setFormattedTimestamp] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  // Note: This isOwnRequest logic will be updated once requests are in the database.
-  // For now, it uses mock data and compares against a logged-in user's potential ID (which won't match).
-  const isOwnRequest = request?.isOwnRequest || (user && request?.userName === user.displayName);
+  const isOwnRequest = user && request?.userId === user.uid;
 
   useEffect(() => {
-    if (request) {
+    if (request?.timestamp) {
       try {
-        const date = new Date(request.timestamp);
+        const date = request.timestamp.toDate();
         const jDay = dayjs(date).calendar('jalali').locale('fa');
         const formattedDate = jDay.format('D MMMM YYYY');
         const formattedTime = jDay.format('HH:mm');
         setFormattedTimestamp(`${formattedDate}، ساعت ${formattedTime}`);
-      } catch (error) {
-        console.error("Error formatting date:", error);
+      } catch (e) {
+        console.error("Error formatting date:", e);
         setFormattedTimestamp('تاریخ نامعتبر');
       }
     }
   }, [request]);
 
+  if (requestLoading || authLoading) {
+    return (
+        <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
+            <Card className="w-full max-w-3xl shadow-xl rounded-xl overflow-hidden border-border/50">
+                <CardHeader className="p-5 sm:p-6 border-b">
+                    <Skeleton className="h-6 w-48 mb-4" />
+                    <Skeleton className="h-5 w-32 mb-2" />
+                    <Skeleton className="h-8 w-3/4 mb-3" />
+                    <Skeleton className="h-5 w-40" />
+                </CardHeader>
+                <CardContent className="p-5 sm:p-6 space-y-4">
+                    <Skeleton className="h-6 w-1/3 mb-3" />
+                    <Skeleton className="h-5 w-full" />
+                    <Skeleton className="h-5 w-full" />
+                    <Skeleton className="h-5 w-2/3" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+  }
+
   if (!request) {
     notFound(); 
+  }
+  
+  if (error) {
+      toast({ title: "خطا", description: "خطا در بارگذاری اطلاعات آگهی.", variant: "destructive" });
+      return <p>خطا در بارگذاری...</p>;
   }
 
   const handleSendOffer = () => {
@@ -146,8 +177,8 @@ export default function RequestDetailPage() {
                     </h4>
                     {user ? (
                       <>
-                        <p className="text-sm text-foreground">شماره تماس (نمونه): <span className="font-mono" dir="ltr">0912 345 6789</span></p>
-                        <p className="text-xs text-muted-foreground mt-1">این اطلاعات تماس واقعی نیست و در آینده به دیتابیس متصل خواهد شد.</p>
+                        <p className="text-sm text-foreground">شماره تماس شما: <span className="font-mono" dir="ltr">{user.phoneNumber || "ثبت نشده"}</span></p>
+                        <p className="text-xs text-muted-foreground mt-1">این اطلاعات پس از ارسال پیشنهاد برای درخواست‌دهنده نمایش داده می‌شود.</p>
                       </>
                     ) : (
                       <p className="text-sm text-muted-foreground">برای مشاهده اطلاعات تماس، ابتدا وارد حساب کاربری خود شوید.</p>
@@ -168,7 +199,6 @@ export default function RequestDetailPage() {
                   <DialogClose asChild>
                     <Button type="button" variant="secondary">انصراف</Button>
                   </DialogClose>
-                  {/* The DialogClose will be handled inside the onClick now */}
                   <Button onClick={handleSendOffer}>
                     <Send className="w-4 h-4 me-2" />
                     ارسال پیشنهاد
