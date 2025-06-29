@@ -23,23 +23,26 @@ export default function AdminLayout({
     }
   }, [userProfile, loading, router]);
 
-  if (loading || !userProfile || (userProfile.role !== 'admin' && userProfile.role !== 'super-admin')) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background" dir="rtl">
-        <div className="flex flex-col items-center gap-4">
-            <ShieldCheck className="h-16 w-16 text-primary/50 animate-pulse" />
-            <p className="text-muted-foreground">در حال بررسی دسترسی...</p>
-        </div>
-      </div>
-    );
-  }
-  
+  const isAuthorized = !loading && userProfile && (userProfile.role === 'admin' || userProfile.role === 'super-admin');
+
   return (
     <SidebarProvider>
-        <AdminSidebar />
-        <SidebarInset>
-            {children}
-        </SidebarInset>
+      <AdminSidebar />
+      <SidebarInset>
+        {isAuthorized ? (
+          children
+        ) : (
+          <div className="flex h-full w-full items-center justify-center p-8" dir="rtl">
+            <div className="flex flex-col items-center gap-4 text-center">
+              <ShieldCheck className="h-16 w-16 animate-pulse text-primary/50" />
+              <h2 className="text-xl font-semibold">در حال بررسی دسترسی...</h2>
+              <p className="max-w-xs text-muted-foreground">
+                لطفاً چند لحظه صبر کنید. اگر دسترسی لازم را ندارید، به صفحه اصلی منتقل خواهید شد.
+              </p>
+            </div>
+          </div>
+        )}
+      </SidebarInset>
     </SidebarProvider>
   );
 }
