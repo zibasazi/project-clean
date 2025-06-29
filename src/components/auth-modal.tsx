@@ -10,17 +10,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { auth, db } from '@/lib/firebase';
-import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { 
+  GoogleAuthProvider, 
+  signInWithPopup,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  type User as FirebaseUser
+} from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -37,27 +37,32 @@ interface AuthModalProps {
 
 export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const { toast } = useToast();
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const createUserDocument = async (user: FirebaseUser) => {
+    const userDocRef = doc(db, 'users', user.uid);
+    const userDocSnap = await getDoc(userDocRef);
+
+    if (!userDocSnap.exists()) {
+      await setDoc(userDocRef, {
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName || email.split('@')[0],
+        photoURL: user.photoURL,
+        role: user.email === 'zibasazi.com@gmail.com' ? 'super-admin' : 'user',
+        createdAt: serverTimestamp(),
+      });
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
+    setIsSubmitting(true);
     try {
       const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-
-      const userDocRef = doc(db, 'users', user.uid);
-      const userDocSnap = await getDoc(userDocRef);
-
-      if (!userDocSnap.exists()) {
-        await setDoc(userDocRef, {
-          uid: user.uid,
-          email: user.email,
-          displayName: user.displayName,
-          photoURL: user.photoURL,
-          role: user.email === 'zibasazi.com@gmail.com' ? 'super-admin' : 'user',
-          createdAt: serverTimestamp(),
-        });
-      }
-
+      await createUserDocument(result.user);
       onOpenChange(false);
       toast({
         title: "ورود موفق",
@@ -70,15 +75,54 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
         description: "متاسفانه مشکلی در هنگام ورود با گوگل پیش آمد.",
         variant: "destructive",
       });
+    } finally {
+        setIsSubmitting(false);
+    }
+  };
+  
+  const handleEmailSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) {
+        toast({ title: "خطا", description: "لطفا ایمیل و رمز عبور را وارد کنید.", variant: "destructive" });
+        return;
+    }
+    setIsSubmitting(true);
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      await createUserDocument(userCredential.user);
+      onOpenChange(false);
+      toast({ title: "ثبت‌نام موفق", description: "حساب کاربری شما با موفقیت ایجاد شد." });
+    } catch (error: any) {
+        if (error.code === 'auth/email-already-in-use') {
+            toast({ title: "خطا", description: "این ایمیل قبلا ثبت‌نام کرده است. لطفا وارد شوید.", variant: "destructive" });
+        } else if (error.code === 'auth/weak-password') {
+            toast({ title: "خطا", description: "رمز عبور باید حداقل ۶ کاراکتر باشد.", variant: "destructive" });
+        } else {
+            toast({ title: "خطا در ثبت‌نام", description: "مشکلی پیش آمد. لطفا دوباره تلاش کنید.", variant: "destructive" });
+        }
+    } finally {
+        setIsSubmitting(false);
     }
   };
 
-  const handleComingSoon = () => {
-    toast({
-      title: "در حال توسعه",
-      description: "ورود با ایمیل و شماره موبایل به زودی اضافه خواهد شد.",
-    });
+  const handleEmailSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) {
+        toast({ title: "خطا", description: "لطفا ایمیل و رمز عبور را وارد کنید.", variant: "destructive" });
+        return;
+    }
+    setIsSubmitting(true);
+    try {
+        await signInWithEmailAndPassword(auth, email, password);
+        onOpenChange(false);
+        toast({ title: "ورود موفق", description: `خوش آمدید!` });
+    } catch (error: any) {
+        toast({ title: "خطا در ورود", description: "ایمیل یا رمز عبور اشتباه است.", variant: "destructive" });
+    } finally {
+        setIsSubmitting(false);
+    }
   };
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -90,32 +134,26 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue="phone" className="w-full mt-4">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="phone">با شماره موبایل</TabsTrigger>
-            <TabsTrigger value="email">با ایمیل</TabsTrigger>
-          </TabsList>
-          <TabsContent value="phone">
-            <div className="space-y-4 py-4">
-              <div className="space-y-2 text-right">
-                <Label htmlFor="phone">شماره موبایل</Label>
-                <Input id="phone" type="tel" placeholder="۰۹۱۲۳۴۵۶۷۸۹" dir="ltr" className="text-center" />
-              </div>
-              <Button type="submit" className="w-full h-11" onClick={handleComingSoon}>ارسال کد تایید</Button>
-            </div>
-          </TabsContent>
-          <TabsContent value="email">
-            <div className="space-y-4 py-4">
-              <div className="space-y-2 text-right">
+        <form className="space-y-4">
+            <div className="space-y-2 text-right">
                 <Label htmlFor="email">ایمیل</Label>
-                <Input id="email" type="email" placeholder="email@example.com" dir="ltr" className="text-center" />
-              </div>
-              <Button type="submit" className="w-full h-11" onClick={handleComingSoon}>ادامه با ایمیل</Button>
+                <Input id="email" type="email" placeholder="email@example.com" dir="ltr" className="text-center" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
-          </TabsContent>
-        </Tabs>
+            <div className="space-y-2 text-right">
+                <Label htmlFor="password">رمز عبور</Label>
+                <Input id="password" type="password" placeholder="••••••••" dir="ltr" className="text-center" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+            <div className="flex gap-2 pt-2">
+              <Button type="button" className="w-full h-11" onClick={handleEmailSignIn} disabled={isSubmitting}>
+                {isSubmitting ? 'در حال ورود...' : 'ورود'}
+              </Button>
+              <Button type="submit" variant="secondary" className="w-full h-11" onClick={handleEmailSignUp} disabled={isSubmitting}>
+                {isSubmitting ? '...' : 'ثبت‌نام'}
+              </Button>
+            </div>
+        </form>
 
-        <div className="relative my-4">
+        <div className="relative my-2">
           <Separator />
           <div className="absolute inset-0 flex items-center">
             <span className="w-full border-t" />
@@ -127,19 +165,15 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
           </div>
         </div>
 
-        <Button variant="outline" className="w-full h-11" onClick={handleGoogleSignIn}>
+        <Button variant="outline" className="w-full h-11" onClick={handleGoogleSignIn} disabled={isSubmitting}>
           <GoogleIcon className="ms-2 h-5 w-5" />
           ورود با حساب گوگل
         </Button>
         
-        <p className="px-8 text-center text-xs text-muted-foreground mt-6">
+        <p className="px-8 text-center text-xs text-muted-foreground mt-4">
           با ورود و یا ثبت نام در نیازفایندر، شما{" "}
           <a href="#" className="underline underline-offset-4 hover:text-primary">
             شرایط و قوانین
-          </a>{" "}
-          و همچنین{" "}
-          <a href="#" className="underline underline-offset-4 hover:text-primary">
-            سیاست‌های حریم خصوصی
           </a>{" "}
           را می‌پذیرید.
         </p>
