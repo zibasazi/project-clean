@@ -233,7 +233,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     if (!mainEl || viewMode !== 'all') return;
 
     const handleScroll = () => {
-        if (mainEl.scrollTop + mainEl.clientHeight >= mainEl.scrollHeight - 500) {
+        if (mainEl.scrollTop + mainEl.clientHeight >= mainEl.scrollHeight - 1000) {
             setVisibleCount(prevCount => {
                 if (prevCount >= filteredRequests.length) return prevCount;
                 return prevCount + 10;
@@ -504,8 +504,8 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
                   ))}
                 </div>
                 {visibleCount < filteredRequests.length && (
-                  <div className="text-center p-4 text-muted-foreground">
-                    در حال بارگذاری موارد بیشتر...
+                  <div className="flex justify-center items-center p-6">
+                    <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
                   </div>
                 )}
               </>
