@@ -2,6 +2,7 @@
 "use client";
 
 import * as React from 'react';
+import Link from 'next/link';
 import type { MockRequest } from '@/lib/mock-requests'; 
 import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm, type RequestFormValues } from '@/components/request-form';
@@ -178,10 +179,10 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     const lowerActiveCategoryFilter = activeCategoryFilter?.toLowerCase();
 
     const baseRequests = viewMode === 'bookmarked'
-      ? processedRequests.filter(r => r.isBookmarked)
-      : processedRequests;
+      ? originalRequests.filter(r => r.isBookmarked)
+      : originalRequests;
 
-    return baseRequests.filter(req => {
+    let tempRequests = baseRequests.filter(req => {
       const matchesSearchTerm = lowerSearchTerm === '' || 
                                 req.description.toLowerCase().includes(lowerSearchTerm) ||
                                 req.category.toLowerCase().includes(lowerSearchTerm);
@@ -193,7 +194,16 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
 
       return matchesSearchTerm && matchesCategory && matchesLocation;
     });
-  }, [processedRequests, searchTerm, activeCategoryFilter, selectedLocation, viewMode]);
+
+    if (currentSort === "جدیدترین") {
+      tempRequests.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    } else if (currentSort === "قدیمی‌ترین") {
+      tempRequests.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+    }
+    
+    return tempRequests;
+
+  }, [originalRequests, searchTerm, activeCategoryFilter, selectedLocation, viewMode, currentSort]);
 
   const activeFiltersCount = React.useMemo(() => {
     let count = 0;
@@ -397,12 +407,12 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
                           : "نیازی مطابق با جستجو و فیلترهای شما یافت نشد"
                         }
                       </CardTitle>
-                      <CardDescriptionComponent className="text-muted-foreground mt-1">
+                      <DialogDescriptionComponent className="text-muted-foreground mt-1">
                         {viewMode === 'bookmarked'
                           ? "می‌توانید با کلیک روی آیکون نشان در کنار هر درخواست، آن را به این لیست اضافه کنید."
                           : "عبارت جستجو یا فیلترهای خود را تغییر دهید یا جستجو را پاک کنید تا همه‌ی نیازها نمایش داده شوند."
                         }
-                      </CardDescriptionComponent>
+                      </DialogDescriptionComponent>
                     </CardHeader>
                   </Card>
               )}
@@ -454,9 +464,11 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
                   نوتیف
                 </Button>
               </DialogTrigger>
-              <Button variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5 rounded-xl">
-                <UserCircle2 className="h-5 w-5 mb-0.5" />
-                پروفایل
+              <Button asChild variant="ghost" className="flex flex-col items-center justify-center h-12 w-16 text-xs text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5 rounded-xl">
+                <Link href="/profile">
+                  <UserCircle2 className="h-5 w-5 mb-0.5" />
+                  پروفایل
+                </Link>
               </Button>
             </nav>
           </footer>
