@@ -9,7 +9,6 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { ArrowLeft, CalendarDays, Tag, MessageSquareText, Phone, Send } from 'lucide-react';
 import { format } from 'date-fns';
 import { faIR } from 'date-fns/locale';
-import type { Metadata } from 'next';
 import { useState } from 'react';
 import {
   Dialog,
@@ -25,19 +24,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const request = MOCK_REQUESTS.find(req => req.id === params.id);
-  if (!request) {
-    return {
-      title: 'درخواست یافت نشد - NiazFinder',
-    }
-  }
-  const title = request.description.split('\n')[0];
-  return {
-    title: `جزئیات: ${title.substring(0, 40)}... - NiazFinder`,
-    description: request.description.substring(0, 150) + "..."
-  }
-}
 
 export default function RequestDetailPage({ params }: { params: { id: string } }) {
   const request = MOCK_REQUESTS.find(req => req.id === params.id);
@@ -155,11 +141,4 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
       </Card>
     </div>
   );
-}
-
-// For static generation: pre-render all mock request detail pages at build time
-export async function generateStaticParams() {
-  return MOCK_REQUESTS.map((request) => ({
-    id: request.id,
-  }));
 }
