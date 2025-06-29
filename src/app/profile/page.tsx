@@ -4,11 +4,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft, User, Camera, Edit2, Save, X, Package, Rocket, Shield } from 'lucide-react';
+import { useAuthState } from 'react-firebase-hooks/auth';
+import { useRouter } from 'next/navigation';
+import { auth } from '@/lib/firebase';
+import { ArrowLeft, User, Camera, Edit2, Save, X, Package, Rocket, Shield, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { MOCK_REQUESTS, type MockRequest } from '@/lib/mock-requests';
 import { 
@@ -21,6 +23,7 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function ProfileRequestItem({ request }: { request: MockRequest }) {
     const title = request.description.split('\n')[0];
@@ -45,43 +48,28 @@ function ProfileRequestItem({ request }: { request: MockRequest }) {
 }
 
 export default function ProfilePage() {
-    const [userName, setUserName] = useState('کاربر نمونه');
-    const [isEditingName, setIsEditingName] = useState(false);
-    const [tempName, setTempName] = useState(userName);
-    const [avatarSrc, setAvatarSrc] = useState('https://placehold.co/128x128.png');
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [user, loading] = useAuthState(auth);
+    const router = useRouter();
+    const { toast } = useToast();
+    
     const [myRequests, setMyRequests] = useState<MockRequest[]>([]);
     const [selectedRequestId, setSelectedRequestId] = useState<string>('');
     const [selectedJumpPackage, setSelectedJumpPackage] = useState<'10' | '100'>('10');
-    const { toast } = useToast();
 
     useEffect(() => {
+        if (!loading && !user) {
+            router.push('/');
+        }
+    }, [user, loading, router]);
+
+    useEffect(() => {
+        // This part remains mock until we connect requests to the database
         const userRequests = MOCK_REQUESTS.filter(req => req.isOwnRequest).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
         setMyRequests(userRequests);
         if (userRequests.length > 0) {
             setSelectedRequestId(userRequests[0].id);
         }
     }, []);
-
-    const handleAvatarClick = () => {
-        fileInputRef.current?.click();
-    };
-
-    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (file && file.type.startsWith("image/")) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                setAvatarSrc(e.target?.result as string);
-            };
-            reader.readAsDataURL(file);
-        }
-    };
-    
-    const handleSaveName = () => {
-        setUserName(tempName);
-        setIsEditingName(false);
-    };
 
     const handlePurchaseJumps = () => {
         if (!selectedRequestId) {
@@ -95,6 +83,7 @@ export default function ProfilePage() {
 
         const jumpsToAdd = parseInt(selectedJumpPackage, 10);
         
+        // This part remains mock
         setMyRequests(prevRequests => {
             return prevRequests.map(req => {
                 if (req.id === selectedRequestId) {
@@ -115,76 +104,74 @@ export default function ProfilePage() {
         });
     };
 
+    const handleSignOut = async () => {
+        await auth.signOut();
+        toast({
+            title: "با موفقیت خارج شدید",
+            description: "شما از حساب کاربری خود خارج شدید.",
+        });
+        router.push('/');
+    };
+
     const getTruncatedTitle = (description: string) => {
       const title = description.split('\n')[0];
       return title.length > 40 ? `${title.substring(0, 40)}...` : title;
     }
 
+    if (loading) {
+        return (
+            <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
+                <div className="w-full max-w-2xl space-y-6">
+                    <Skeleton className="h-8 w-48" />
+                    <Card className="w-full">
+                        <CardHeader className="text-center p-6">
+                            <Skeleton className="w-32 h-32 rounded-full mx-auto" />
+                            <Skeleton className="h-8 w-40 mt-4 mx-auto" />
+                            <Skeleton className="h-4 w-56 mt-2 mx-auto" />
+                        </CardHeader>
+                        <CardContent className="p-6">
+                            <Skeleton className="h-10 w-full mb-4" />
+                            <Skeleton className="h-24 w-full" />
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        );
+    }
+    
+    if (!user) return null;
+
     return (
         <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
             <div className="w-full max-w-2xl space-y-6">
-                 <div className="mb-2">
+                 <div className="flex justify-between items-center mb-2">
                     <Link href="/" className="inline-flex items-center text-sm text-primary hover:text-primary/80 transition-colors">
                         <ArrowLeft className="h-4 w-4 me-2" />
                         بازگشت به صفحه اصلی
                     </Link>
+                    <Button variant="outline" size="sm" onClick={handleSignOut}>
+                        <LogOut className="h-4 w-4 me-2" />
+                        خروج
+                    </Button>
                 </div>
 
                 <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
                     <CardHeader className="bg-card dark:bg-muted/20 p-5 sm:p-6 border-b text-center">
                         <div className="relative w-24 h-24 sm:w-32 sm:h-32 mx-auto">
                             <Avatar className="w-full h-full border-4 border-background shadow-lg">
-                                <AvatarImage src={avatarSrc} alt={userName} data-ai-hint="person portrait" />
+                                <AvatarImage src={user.photoURL || undefined} alt={user.displayName || 'User'} data-ai-hint="person portrait" />
                                 <AvatarFallback>
-                                    <User className="h-1/2 w-1/2" />
+                                    {user.displayName?.charAt(0) || <User className="h-1/2 w-1/2" />}
                                 </AvatarFallback>
                             </Avatar>
-                            <Button
-                                size="icon"
-                                className="absolute bottom-0 right-0 rtl:right-auto rtl:left-0 rounded-full h-8 w-8 sm:h-9 sm:w-9"
-                                onClick={handleAvatarClick}
-                            >
-                                <Camera className="h-4 w-4" />
-                                <span className="sr-only">تغییر تصویر پروفایل</span>
-                            </Button>
-                            <input
-                                type="file"
-                                ref={fileInputRef}
-                                onChange={handleFileChange}
-                                className="hidden"
-                                accept="image/*"
-                            />
+                            {/* Avatar change functionality can be added later with Firebase Storage */}
                         </div>
 
                         <div className="mt-4">
-                            {!isEditingName ? (
-                                <div className="flex items-center justify-center gap-2">
-                                    <CardTitle className="text-xl sm:text-2xl font-bold text-foreground">
-                                        {userName}
-                                    </CardTitle>
-                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setTempName(userName); setIsEditingName(true); }}>
-                                        <Edit2 className="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            ) : (
-                                <div className="flex items-center justify-center gap-2 max-w-xs mx-auto">
-                                    <Input
-                                        type="text"
-                                        value={tempName}
-                                        onChange={(e) => setTempName(e.target.value)}
-                                        className="text-center text-xl font-bold h-10"
-                                        autoFocus
-                                        onKeyDown={(e) => e.key === 'Enter' && handleSaveName()}
-                                    />
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-green-500 hover:text-green-500" onClick={handleSaveName}>
-                                        <Save className="h-5 w-5" />
-                                    </Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-500" onClick={() => setIsEditingName(false)}>
-                                        <X className="h-5 w-5" />
-                                    </Button>
-                                </div>
-                            )}
-                            <CardDescription className="mt-1 text-sm">email.demo@example.com</CardDescription>
+                            <CardTitle className="text-xl sm:text-2xl font-bold text-foreground">
+                                {user.displayName}
+                            </CardTitle>
+                            <CardDescription className="mt-1 text-sm">{user.email}</CardDescription>
                         </div>
                     </CardHeader>
                     <CardContent className="p-5 sm:p-6">

@@ -10,6 +10,8 @@ import { RequestForm, type RequestFormValues } from '@/components/request-form';
 import { AuthModal } from '@/components/auth-modal';
 import { CATEGORIES } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
+import { useAuthState } from 'react-firebase-hooks/auth';
+import { auth } from '@/lib/firebase';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -23,14 +25,16 @@ import {
   DialogClose,
   DialogFooter
 } from '@/components/ui/dialog';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, LogIn, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Bell, Shield } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, LogIn, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Bell, Shield, LogOut } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
   DropdownMenuItem, 
   DropdownMenuSeparator,
-  DropdownMenuTrigger
+  DropdownMenuTrigger,
+  DropdownMenuLabel
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -38,6 +42,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ExpandableTabs } from '@/components/ui/expandable-tabs';
 import { ContainerScroll, CardSticky } from '@/components/ui/cards-stack';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 interface RequestFeedProps {
@@ -45,6 +50,7 @@ interface RequestFeedProps {
 }
 
 export function RequestFeed({ initialRequests }: RequestFeedProps) {
+  const [user, loading, error] = useAuthState(auth);
   const [originalRequests, setOriginalRequests] = React.useState<MockRequest[]>(initialRequests); 
   const [searchTerm, setSearchTerm] = React.useState('');
   const [selectedLocation, setSelectedLocation] = React.useState("همه ایران"); 
@@ -72,12 +78,40 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     { title: "نوتیف", icon: Bell },
   ];
 
+  React.useEffect(() => {
+    if (error) {
+      toast({
+        title: "خطای احراز هویت",
+        description: "مشکلی در ارتباط با سرور پیش آمده است.",
+        variant: "destructive"
+      })
+    }
+  }, [error, toast])
+
   const handleTabChange = (index: number | null) => {
     switch (index) {
       case 0: setViewMode('all'); break;
-      case 1: setViewMode('bookmarked'); break;
-      case 3: setIsFormModalOpen(true); break;
-      case 5: setIsNotificationModalOpen(true); break;
+      case 1: 
+        if (!user) {
+          setIsAuthModalOpen(true);
+        } else {
+          setViewMode('bookmarked'); 
+        }
+        break;
+      case 3: 
+        if (!user) {
+          setIsAuthModalOpen(true);
+        } else {
+          setIsFormModalOpen(true); 
+        }
+        break;
+      case 5: 
+        if (!user) {
+          setIsAuthModalOpen(true);
+        } else {
+          setIsNotificationModalOpen(true);
+        }
+        break;
       default: break;
     }
   };
@@ -97,7 +131,18 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     setSearchTerm('');
   };
 
+  const handleSignOut = () => {
+    auth.signOut();
+    toast({
+      title: "با موفقیت خارج شدید."
+    })
+  };
+
   const handleToggleBookmark = (requestId: string) => {
+    if (!user) {
+      setIsAuthModalOpen(true);
+      return;
+    }
     const toggle = (reqs: MockRequest[]) => 
       reqs.map(r => 
         r.id === requestId ? { ...r, isBookmarked: !r.isBookmarked } : r
@@ -151,13 +196,14 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
 
     const newRequest: MockRequest = {
       id: Date.now().toString(),
-      userName: 'شما', 
-      avatarFallback: 'ش',
+      userName: user?.displayName || 'کاربر مهمان',
+      avatarFallback: user?.displayName?.charAt(0) || 'ش',
+      avatarImage: user?.photoURL || undefined,
       category: fullCategoryPath,
       description: newRequestDescription,
       timestamp: new Date().toISOString(),
       isOwnRequest: true,
-      location: selectedLocation === 'همه ایران' ? 'تهران' : selectedLocation, // Default location for new post
+      location: selectedLocation === 'همه ایران' ? 'تهران' : selectedLocation, 
       isBookmarked: false,
       jumps: formData.addJumps ? 10 : 0,
     };
@@ -321,11 +367,49 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-background dark:bg-card shadow-xl rounded-lg overflow-hidden sm:my-4 relative">
         <header className="p-3 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-20">
           <div className="flex items-center space-x-2 rtl:space-x-reverse">
-            <Button variant="outline" size="icon" onClick={() => setIsAuthModalOpen(true)}>
-              <LogIn className="h-5 w-5" />
-              <span className="sr-only">ورود یا ثبت‌نام</span>
-            </Button>
             
+            {loading ? (
+                <Skeleton className="h-10 w-10 rounded-full" />
+            ) : user ? (
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                            <Avatar className="h-9 w-9 border">
+                                <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
+                                <AvatarFallback>{user.displayName?.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-56 mt-2">
+                        <DropdownMenuLabel className="font-normal">
+                            <div className="flex flex-col space-y-1">
+                                <p className="text-sm font-medium leading-none">{user.displayName}</p>
+                                <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
+                            </div>
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => router.push('/profile')}>
+                            <UserCircle2 className="me-2 h-4 w-4" />
+                            <span>پروفایل من</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => router.push('/admin')}>
+                            <Shield className="me-2 h-4 w-4" />
+                            <span>پنل مدیریت</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={handleSignOut}>
+                            <LogOut className="me-2 h-4 w-4" />
+                            <span>خروج</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            ) : (
+                <Button variant="outline" size="icon" onClick={() => setIsAuthModalOpen(true)}>
+                    <LogIn className="h-5 w-5" />
+                    <span className="sr-only">ورود یا ثبت‌نام</span>
+                </Button>
+            )}
+
             <div className="flex-1 flex items-center border border-input rounded-md px-2 bg-background dark:bg-muted/30 focus-within:ring-1 focus-within:ring-ring">
               <Dialog open={isLocationModalOpen} onOpenChange={setIsLocationModalOpen}>
                 <DialogTrigger asChild>
@@ -533,29 +617,6 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
         
         <footer className="fixed bottom-4 inset-x-0 z-30 flex justify-center items-end gap-2">
             <ExpandableTabs tabs={navTabs} onChange={handleTabChange} />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                  <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-12 w-12 rounded-full border bg-background/80 shadow-lg backdrop-blur-md hover:bg-muted"
-                  >
-                      <UserCircle2 className="h-6 w-6 text-muted-foreground" />
-                      <span className="sr-only">باز کردن منوی کاربر</span>
-                  </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="center" className="mb-2 w-48">
-                  <DropdownMenuItem onSelect={() => router.push('/profile')} className="py-2 text-base cursor-pointer">
-                      <UserCircle2 />
-                      <span>پروفایل من</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => router.push('/admin')} className="py-2 text-base cursor-pointer">
-                      <Shield />
-                      <span>پنل مدیریت</span>
-                  </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
         </footer>
       </div>
     </>

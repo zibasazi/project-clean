@@ -19,6 +19,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { auth } from '@/lib/firebase';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { useToast } from '@/hooks/use-toast';
 
 // Google Icon SVG Component
 const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -33,6 +36,34 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ open, onOpenChange }: AuthModalProps) {
+  const { toast } = useToast();
+
+  const handleGoogleSignIn = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+      onOpenChange(false); // Close modal on success
+      toast({
+        title: "ورود موفق",
+        description: "شما با موفقیت وارد حساب کاربری خود شدید.",
+      });
+    } catch (error) {
+      console.error("Error during Google sign-in:", error);
+      toast({
+        title: "خطا در ورود",
+        description: "متاسفانه مشکلی در هنگام ورود با گوگل پیش آمد.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleComingSoon = () => {
+    toast({
+      title: "در حال توسعه",
+      description: "ورود با ایمیل و شماره موبایل به زودی اضافه خواهد شد.",
+    });
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md p-8" dir="rtl">
@@ -54,7 +85,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
                 <Label htmlFor="phone">شماره موبایل</Label>
                 <Input id="phone" type="tel" placeholder="۰۹۱۲۳۴۵۶۷۸۹" dir="ltr" className="text-center" />
               </div>
-              <Button type="submit" className="w-full h-11">ارسال کد تایید</Button>
+              <Button type="submit" className="w-full h-11" onClick={handleComingSoon}>ارسال کد تایید</Button>
             </div>
           </TabsContent>
           <TabsContent value="email">
@@ -63,7 +94,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
                 <Label htmlFor="email">ایمیل</Label>
                 <Input id="email" type="email" placeholder="email@example.com" dir="ltr" className="text-center" />
               </div>
-              <Button type="submit" className="w-full h-11">ادامه با ایمیل</Button>
+              <Button type="submit" className="w-full h-11" onClick={handleComingSoon}>ادامه با ایمیل</Button>
             </div>
           </TabsContent>
         </Tabs>
@@ -80,7 +111,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
           </div>
         </div>
 
-        <Button variant="outline" className="w-full h-11">
+        <Button variant="outline" className="w-full h-11" onClick={handleGoogleSignIn}>
           <GoogleIcon className="ml-2 h-5 w-5" />
           ورود با حساب گوگل
         </Button>
