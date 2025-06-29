@@ -4,7 +4,7 @@ import type * as z from 'zod';
 export type FormFieldDefinition = {
   name: string;
   label: string;
-  type: 'text' | 'number' | 'select' | 'textarea'; // Added textarea
+  type: 'text' | 'number' | 'select' | 'textarea';
   placeholder?: string;
   options?: Array<{ value: string; label: string }>;
   validation?: z.ZodTypeAny;
@@ -402,5 +402,3 @@ export const CATEGORIES: Category[] = [
     ]
   }
 ];
- 
-    

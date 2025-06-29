@@ -29,7 +29,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { CATEGORIES, type Category, type SubCategory, type FormFieldDefinition } from "@/lib/constants";
+import { CATEGORIES, type FormFieldDefinition } from "@/lib/constants";
 
 const baseFormSchema = {
   category: z.string({ required_error: "انتخاب دسته بندی الزامی است." }).min(1, "انتخاب دسته بندی الزامی است."),
@@ -172,7 +172,6 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
       budget: "",
       description: "",
       addJumps: false,
-      // Initialize other fields to prevent uncontrolled component warnings
       ...Object.fromEntries(Object.keys(baseFormSchema).filter(k => !['category', 'subCategory', 'budget', 'description', 'addJumps'].includes(k)).map(key => [key, ""])),
     },
   });
@@ -182,7 +181,6 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
   const watchedCategoryValue = watch("category");
   const watchedSubCategoryValue = watch("subCategory");
 
-  // Derive state directly in render using useMemo for optimization
   const selectedCategory = React.useMemo(
     () => CATEGORIES.find((c) => c.value === watchedCategoryValue),
     [watchedCategoryValue]
@@ -206,8 +204,6 @@ export function RequestForm({ onActualFormSubmit }: RequestFormProps) {
     return determinedSpecificFields;
   }, [selectedCategory, watchedSubCategoryValue, subcategories]);
 
-  // A simple effect to reset the subCategory value when the main category changes.
-  // Other fields are handled automatically by `shouldUnregister: true`.
   React.useEffect(() => {
     setValue("subCategory", "");
   }, [watchedCategoryValue, setValue]);

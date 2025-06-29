@@ -90,7 +90,6 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
-    // Sort from the original, untouched list to reset correctly
     const sortedOriginalRequests = [...originalRequests].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setRequests(sortedOriginalRequests);
   };
@@ -166,12 +165,10 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     };
     
     const updateStateWithNewRequest = (prevRequests: MockRequest[]) => {
-        // Decrement jumps for all existing requests
         const decrementedOldRequests = prevRequests.map(req => ({
             ...req,
             jumps: req.jumps ? Math.max(0, req.jumps - 1) : 0,
         }));
-        // Add the new request
         return [newRequest, ...decrementedOldRequests];
     };
     
@@ -217,11 +214,9 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
         if (aJumps > 0 && bJumps <= 0) return -1;
         if (aJumps <= 0 && bJumps > 0) return 1;
         
-        // If we are here, both have jumps or both don't. Sort by user's choice.
         if (currentSort === "قدیمی‌ترین") {
-            return new Date(a.timestamp).getTime() - new Date(a.timestamp).getTime();
+            return new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
         }
-        // Default to "جدیدترین"
         return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
     });
     
