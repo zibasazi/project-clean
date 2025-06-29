@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { ArrowLeft, CalendarDays, Tag, MessageSquareText, Phone, Send } from 'lucide-react';
 import { format } from 'date-fns';
 import { faIR } from 'date-fns/locale';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -29,6 +29,19 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
   const request = MOCK_REQUESTS.find(req => req.id === params.id);
   const { toast } = useToast();
   const [offerText, setOfferText] = useState('');
+  const [formattedTimestamp, setFormattedTimestamp] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (request) {
+      try {
+        const date = new Date(request.timestamp);
+        setFormattedTimestamp(format(date, "d MMMM yyyy '، ساعت' HH:mm", { locale: faIR }));
+      } catch (error) {
+        console.error("Error formatting date:", error);
+        setFormattedTimestamp('تاریخ نامعتبر');
+      }
+    }
+  }, [request]);
 
   if (!request) {
     notFound(); 
@@ -53,7 +66,6 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
   };
 
   const title = request.description.split('\n')[0];
-  const formattedTimestamp = format(new Date(request.timestamp), "d MMMM yyyy '، ساعت' HH:mm", { locale: faIR });
 
   return (
     <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
@@ -72,7 +84,7 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
           <CardTitle className="text-xl sm:text-2xl font-bold text-foreground leading-tight">{title}</CardTitle>
           <div className="flex items-center text-xs text-muted-foreground mt-2">
             <CalendarDays className="h-3.5 w-3.5 me-2" />
-            <span>ارسال شده در: {formattedTimestamp}</span>
+            <span>ارسال شده در: {formattedTimestamp || '...'}</span>
           </div>
           {request.isOwnRequest && (
             <div className="mt-3 text-xs text-accent-foreground bg-accent/80 px-2 py-1 rounded-md inline-block">این درخواست توسط شما ثبت شده است.</div>
