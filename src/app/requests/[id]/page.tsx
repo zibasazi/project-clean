@@ -1,4 +1,3 @@
-
 'use client';
 
 import { MOCK_REQUESTS } from '@/lib/mock-requests';
@@ -7,8 +6,10 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, CalendarDays, Tag, MessageSquareText, Phone, Send } from 'lucide-react';
-import jalaliday from 'jalaliday';
 import { useState, useEffect } from 'react';
+import dayjs from 'dayjs';
+import jalaliday from 'jalaliday';
+import 'dayjs/locale/fa';
 import {
   Dialog,
   DialogContent,
@@ -23,6 +24,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 
+dayjs.extend(jalaliday);
 
 export default function RequestDetailPage() {
   const params = useParams<{ id: string }>();
@@ -35,7 +37,8 @@ export default function RequestDetailPage() {
     if (request) {
       try {
         const date = new Date(request.timestamp);
-        const jDay = jalaliday(date).locale('fa');
+        // Use dayjs with jalaliday plugin
+        const jDay = dayjs(date).calendar('jalali').locale('fa');
         const formattedDate = jDay.format('D MMMM YYYY');
         const formattedTime = jDay.format('HH:mm');
         setFormattedTimestamp(`${formattedDate}، ساعت ${formattedTime}`);
