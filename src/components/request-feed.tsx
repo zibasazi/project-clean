@@ -10,7 +10,6 @@ import { RequestForm, type RequestFormValues } from '@/components/request-form';
 import { AuthModal } from '@/components/auth-modal';
 import { CATEGORIES } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
-import { useAuthState } from 'react-firebase-hooks/auth';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import { auth, db } from '@/lib/firebase';
 import { collection, query, orderBy, where, Timestamp } from 'firebase/firestore';
@@ -44,6 +43,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ExpandableTabs } from '@/components/ui/expandable-tabs';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useUserRole } from '@/hooks/useUserRole';
 
 const RequestItemSkeleton = () => (
     <div className="w-full max-w-2xl shadow-lg rounded-xl overflow-hidden text-right border-border/30 bg-card p-4">
@@ -64,7 +64,7 @@ const RequestItemSkeleton = () => (
 
 
 export function RequestFeed() {
-  const [user, authLoading, authError] = useAuthState(auth);
+  const { user, userProfile, loading: authLoading } = useUserRole();
   const router = useRouter();
   
   // Firestore query setup
@@ -97,15 +97,15 @@ export function RequestFeed() {
   ];
 
   React.useEffect(() => {
-    if (authError || requestsError) {
+    if (requestsError) {
       toast({
         title: "خطا در ارتباط با سرور",
         description: "مشکلی در دریافت اطلاعات پیش آمده است. لطفاً اتصال اینترنت خود را بررسی کنید.",
         variant: "destructive"
       })
-      console.error("Firebase Error:", authError || requestsError);
+      console.error("Firebase Error:", requestsError);
     }
-  }, [authError, requestsError, toast])
+  }, [requestsError, toast])
 
   const handleTabChange = (index: number | null) => {
     switch (index) {
@@ -204,6 +204,7 @@ export function RequestFeed() {
       .filter(province => province.name.toLowerCase().includes(lowerSearchTerm) || province.cities.length > 0);
   }, [locationSearchTerm]);
 
+  const isSuperAdmin = userProfile?.role === 'super-admin';
 
   return (
     <>
@@ -268,10 +269,12 @@ export function RequestFeed() {
                             <UserCircle2 className="me-2 h-4 w-4" />
                             <span>پروفایل من</span>
                         </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => router.push('/admin')}>
-                            <Shield className="me-2 h-4 w-4" />
-                            <span>پنل مدیریت</span>
-                        </DropdownMenuItem>
+                        {isSuperAdmin && (
+                            <DropdownMenuItem onSelect={() => router.push('/admin')}>
+                                <Shield className="me-2 h-4 w-4" />
+                                <span>پنل مدیریت</span>
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={handleSignOut}>
                             <LogOut className="me-2 h-4 w-4" />

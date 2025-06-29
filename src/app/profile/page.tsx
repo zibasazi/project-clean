@@ -99,7 +99,7 @@ export default function ProfilePage() {
       return title.length > 40 ? `${title.substring(0, 40)}...` : title;
     }
     
-    const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'super-admin';
+    const isSuperAdmin = userProfile?.role === 'super-admin';
 
     if (loading || myRequestsLoading) {
         return (
@@ -246,7 +246,7 @@ export default function ProfilePage() {
                     </CardContent>
                 </Card>
 
-                {isAdmin && (
+                {isSuperAdmin && (
                     <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
                         <CardHeader>
                             <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
