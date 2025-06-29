@@ -46,15 +46,16 @@ export function AdminSidebar() {
         <SidebarMenu>
           {NAV_ITEMS.map((item) => (
             <SidebarMenuItem key={item.href}>
-              <Link href={item.href} passHref legacyBehavior>
-                <SidebarMenuButton
-                  isActive={pathname === item.href}
-                  tooltip={{ children: item.label }}
-                >
+              <SidebarMenuButton
+                asChild
+                isActive={pathname === item.href}
+                tooltip={{ children: item.label }}
+              >
+                <Link href={item.href}>
                   <item.icon />
                   <span>{item.label}</span>
-                </SidebarMenuButton>
-              </Link>
+                </Link>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
@@ -73,12 +74,12 @@ export function AdminSidebar() {
                 <p className="text-xs text-sidebar-foreground/70">ادمین</p>
             </div>
         </div>
-         <Link href="/" passHref legacyBehavior>
-            <Button variant="outline" className="w-full">
+         <Button asChild variant="outline" className="w-full">
+            <Link href="/">
                 <LogOut className="mr-2 h-4 w-4" />
                 خروج
-            </Button>
-        </Link>
+            </Link>
+        </Button>
       </SidebarFooter>
     </Sidebar>
   );
