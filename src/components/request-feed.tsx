@@ -24,7 +24,7 @@ import {
   DialogFooter
 } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, LogIn, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Bell } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, LogIn, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bookmark, Bell, Shield } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -70,7 +70,6 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     { title: "ثبت", icon: Plus },
     { type: "separator" as const },
     { title: "نوتیف", icon: Bell },
-    { title: "پروفایل", icon: UserCircle2 },
   ];
 
   const handleTabChange = (index: number | null) => {
@@ -79,7 +78,6 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       case 1: setViewMode('bookmarked'); break;
       case 3: setIsFormModalOpen(true); break;
       case 5: setIsNotificationModalOpen(true); break;
-      case 6: router.push('/profile'); break;
       default: break;
     }
   };
@@ -533,8 +531,31 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
           )}
         </main>
         
-        <footer className="fixed bottom-4 inset-x-0 z-30 flex justify-center">
+        <footer className="fixed bottom-4 inset-x-0 z-30 flex justify-center items-end gap-2">
             <ExpandableTabs tabs={navTabs} onChange={handleTabChange} />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                  <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-12 w-12 rounded-full border bg-background/80 shadow-lg backdrop-blur-md hover:bg-muted"
+                  >
+                      <UserCircle2 className="h-6 w-6 text-muted-foreground" />
+                      <span className="sr-only">باز کردن منوی کاربر</span>
+                  </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="center" className="mb-2 w-48">
+                  <DropdownMenuItem onSelect={() => router.push('/profile')} className="py-2 text-base cursor-pointer">
+                      <UserCircle2 />
+                      <span>پروفایل من</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => router.push('/admin')} className="py-2 text-base cursor-pointer">
+                      <Shield />
+                      <span>پنل مدیریت</span>
+                  </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
         </footer>
       </div>
     </>
