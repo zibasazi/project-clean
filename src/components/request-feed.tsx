@@ -45,10 +45,9 @@ interface RequestFeedProps {
 }
 
 export function RequestFeed({ initialRequests }: RequestFeedProps) {
-  const [requests, setRequests] = React.useState<MockRequest[]>(initialRequests);
   const [originalRequests, setOriginalRequests] = React.useState<MockRequest[]>(initialRequests); 
   const [searchTerm, setSearchTerm] = React.useState('');
-  const [selectedLocation, setSelectedLocation] = React.useState("مشهد"); 
+  const [selectedLocation, setSelectedLocation] = React.useState("همه ایران"); 
   const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
   const [locationSearchTerm, setLocationSearchTerm] = React.useState('');
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
@@ -60,6 +59,9 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
   const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
   const { toast } = useToast();
   const router = useRouter();
+
+  const mainRef = React.useRef<HTMLElement>(null);
+  const [visibleCount, setVisibleCount] = React.useState(15);
   
   const navTabs = [
     { title: "آگهی‌ها", icon: Home },
@@ -90,8 +92,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     setSearchTerm('');
     setActiveCategoryFilter(null);
     setCurrentSort("جدیدترین");
-    const sortedOriginalRequests = [...originalRequests].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    setRequests(sortedOriginalRequests);
+    setSelectedLocation("همه ایران");
   };
   
   const handleClearSearch = () => {
@@ -104,7 +105,6 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
         r.id === requestId ? { ...r, isBookmarked: !r.isBookmarked } : r
       );
     
-    setRequests(prev => toggle(prev));
     setOriginalRequests(prev => toggle(prev));
   };
 
@@ -159,7 +159,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       description: newRequestDescription,
       timestamp: new Date().toISOString(),
       isOwnRequest: true,
-      location: selectedLocation,
+      location: selectedLocation === 'همه ایران' ? 'تهران' : selectedLocation, // Default location for new post
       isBookmarked: false,
       jumps: formData.addJumps ? 10 : 0,
     };
@@ -172,7 +172,6 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
         return [newRequest, ...decrementedOldRequests];
     };
     
-    setRequests(updateStateWithNewRequest);
     setOriginalRequests(updateStateWithNewRequest);
 
     if (subscribedCategories.includes(formData.category)) {
@@ -202,7 +201,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
       const matchesCategory = !lowerActiveCategoryFilter || 
                               req.category.toLowerCase().startsWith(lowerActiveCategoryFilter);
       
-      const matchesLocation = req.location && req.location.toLowerCase() === lowerSelectedLocation;
+      const matchesLocation = lowerSelectedLocation === 'همه ایران' || (req.location && req.location.toLowerCase() === lowerSelectedLocation);
 
       return matchesSearchTerm && matchesCategory && matchesLocation;
     });
@@ -223,6 +222,28 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
     return tempRequests;
 
   }, [originalRequests, searchTerm, activeCategoryFilter, selectedLocation, viewMode, currentSort]);
+  
+  React.useEffect(() => {
+    setVisibleCount(15);
+    mainRef.current?.scrollTo(0, 0);
+  }, [searchTerm, activeCategoryFilter, selectedLocation, viewMode, currentSort]);
+
+  React.useEffect(() => {
+    const mainEl = mainRef.current;
+    if (!mainEl || viewMode !== 'all') return;
+
+    const handleScroll = () => {
+        if (mainEl.scrollTop + mainEl.clientHeight >= mainEl.scrollHeight - 500) {
+            setVisibleCount(prevCount => {
+                if (prevCount >= filteredRequests.length) return prevCount;
+                return prevCount + 10;
+            });
+        }
+    };
+
+    mainEl.addEventListener('scroll', handleScroll);
+    return () => mainEl.removeEventListener('scroll', handleScroll);
+  }, [filteredRequests, viewMode]);
 
   const activeFiltersCount = React.useMemo(() => {
     let count = 0;
@@ -308,7 +329,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
             <div className="flex-1 flex items-center border border-input rounded-md px-2 bg-background dark:bg-muted/30 focus-within:ring-1 focus-within:ring-ring">
               <Dialog open={isLocationModalOpen} onOpenChange={setIsLocationModalOpen}>
                 <DialogTrigger asChild>
-                  <Button variant="ghost" className="h-auto p-1 text-sm text-muted-foreground whitespace-nowrap hover:bg-transparent">
+                  <Button variant="ghost" className="h-auto p-1 text-sm text-primary whitespace-nowrap hover:bg-transparent">
                     <MapPin className="h-5 w-5 rtl:ml-2 ltr:mr-2" />
                     {selectedLocation}
                     <ChevronDown className="h-4 w-4 rtl:mr-1 ltr:ml-1 opacity-50" />
@@ -318,7 +339,14 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
                   <DialogHeader className="p-4 border-b shrink-0">
                     <DialogTitle className="text-center text-xl">انتخاب شهر</DialogTitle>
                   </DialogHeader>
-                  <div className="p-4 border-b shrink-0">
+                   <div className="p-4 border-b shrink-0 space-y-4">
+                    <Button 
+                      className="w-full" 
+                      onClick={() => handleLocationSelect('همه ایران')}
+                      variant={selectedLocation === 'همه ایران' ? 'default' : 'outline'}
+                    >
+                      همه ایران
+                    </Button>
                     <Input 
                       type="text"
                       placeholder="جستجوی استان یا شهر..."
@@ -455,7 +483,7 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
           </div>
         </div>
 
-        <main className={cn(
+        <main ref={mainRef} className={cn(
           "flex-1 min-h-0 overflow-y-auto p-4 pb-28",
           viewMode === 'bookmarked' && filteredRequests.length > 0 && "min-h-[200vh]"
         )}>
@@ -469,11 +497,18 @@ export function RequestFeed({ initialRequests }: RequestFeedProps) {
                 ))}
               </ContainerScroll>
             ) : (
-              <div className="space-y-4">
-                {filteredRequests.map((req) => (
-                  <RequestMessageItem key={req.id} request={req} onToggleBookmark={handleToggleBookmark} />
-                ))}
-              </div>
+             <>
+                <div className="space-y-4">
+                  {filteredRequests.slice(0, visibleCount).map((req) => (
+                    <RequestMessageItem key={req.id} request={req} onToggleBookmark={handleToggleBookmark} />
+                  ))}
+                </div>
+                {visibleCount < filteredRequests.length && (
+                  <div className="text-center p-4 text-muted-foreground">
+                    در حال بارگذاری موارد بیشتر...
+                  </div>
+                )}
+              </>
             )
           ) : (
             <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
