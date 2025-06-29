@@ -23,7 +23,7 @@ import { Separator } from './ui/separator';
 import { Skeleton } from './ui/skeleton';
 
 const NAV_ITEMS = [
-  { href: '/admin', icon: LayoutDashboard, label: 'داشبورد' },
+  { href: '/admin/dashboard', icon: LayoutDashboard, label: 'داشبورد' },
   { href: '/admin/requests', icon: FileText, label: 'مدیریت درخواست‌ها' },
   { href: '/admin/users', icon: Users, label: 'مدیریت کاربران' },
   { href: '/admin/settings', icon: Settings, label: 'تنظیمات' },

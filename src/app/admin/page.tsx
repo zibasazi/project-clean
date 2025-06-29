@@ -1,83 +1,130 @@
 
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FileText, Users, BarChart2 } from 'lucide-react';
-import { useCollection } from 'react-firebase-hooks/firestore';
-import { collection } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { Skeleton } from '@/components/ui/skeleton';
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from '@/lib/firebase';
+import { useUserRole } from '@/hooks/useUserRole';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { LogIn, Shield } from 'lucide-react';
 
-export default function AdminDashboardPage() {
-  const [requestsSnapshot, requestsLoading] = useCollection(collection(db, 'requests'));
-  const [usersSnapshot, usersLoading] = useCollection(collection(db, 'users')); 
+export default function AdminLoginPage() {
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const { toast } = useToast();
+    const router = useRouter();
+    const { userProfile, loading } = useUserRole();
 
-  const totalRequests = requestsSnapshot?.size ?? 0;
-  const totalUsers = usersSnapshot?.size ?? 0;
-  const activeRequests = requestsSnapshot?.docs.filter(doc => {
-    const timestamp = doc.data().timestamp?.toDate();
-    if (!timestamp) return false;
-    return timestamp > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  }).length ?? 0;
+    useEffect(() => {
+        // If user is already an admin, redirect them to the dashboard
+        if (!loading && userProfile && (userProfile.role === 'admin' || userProfile.role === 'super-admin')) {
+            router.replace('/admin/dashboard');
+        }
+    }, [userProfile, loading, router]);
 
-  return (
-    <div className="space-y-8" dir="rtl">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight">داشبورد مدیریت</h1>
-        <p className="text-muted-foreground">خلاصه وضعیت کلی سامانه نیازفایندر.</p>
-      </header>
-      
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">کل درخواست‌ها</CardTitle>
-            <FileText className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {requestsLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{totalRequests}</div>}
-            <p className="text-xs text-muted-foreground">تعداد کل آگهی‌های ثبت شده</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">کل کاربران</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {usersLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{totalUsers}</div>}
-            <p className="text-xs text-muted-foreground">تعداد کل کاربران ثبت‌نام کرده</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">درخواست‌های فعال (ماه اخیر)</CardTitle>
-            <BarChart2 className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {requestsLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{activeRequests}</div>}
-            <p className="text-xs text-muted-foreground">تعداد آگهی‌های ثبت شده در ۳۰ روز گذشته</p>
-          </CardContent>
-        </Card>
-      </div>
+    const handleLogin = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!email || !password) {
+            toast({ title: "خطا", description: "لطفا ایمیل و رمز عبور را وارد کنید.", variant: "destructive" });
+            return;
+        }
+        setIsSubmitting(true);
 
-      <div className="grid gap-4 md:grid-cols-2">
-         <Card>
-            <CardHeader>
-                <CardTitle>فعالیت‌های اخیر</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className="text-muted-foreground">بخش فعالیت‌های اخیر به زودی اضافه خواهد شد...</p>
-            </CardContent>
-        </Card>
-        <Card>
-            <CardHeader>
-                <CardTitle>نمودار رشد کاربران</CardTitle>
-            </CardHeader>
-            <CardContent>
-                 <p className="text-muted-foreground">بخش نمودارها به زودی اضافه خواهد شد...</p>
-            </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+        try {
+            const userCredential = await signInWithEmailAndPassword(auth, email, password);
+            const user = userCredential.user;
+
+            const userDocRef = doc(db, 'users', user.uid);
+            const userDocSnap = await getDoc(userDocRef);
+
+            if (userDocSnap.exists()) {
+                const userProfileData = userDocSnap.data();
+                if (userProfileData.role === 'admin' || userProfileData.role === 'super-admin') {
+                    toast({ title: "ورود موفق", description: "خوش آمدید! در حال انتقال به داشبورد..." });
+                    // The useEffect hook will handle redirection on state change
+                } else {
+                    await auth.signOut();
+                    toast({ title: "دسترسی غیرمجاز", description: "شما اجازه ورود به این بخش را ندارید.", variant: "destructive" });
+                }
+            } else {
+                await auth.signOut();
+                toast({ title: "خطا", description: "پروفایل کاربری شما یافت نشد.", variant: "destructive" });
+            }
+        } catch (error) {
+            toast({ title: "خطا در ورود", description: "ایمیل یا رمز عبور اشتباه است.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    // While checking auth or if user is an admin, show a loading screen.
+    if (loading || (userProfile && (userProfile.role === 'admin' || userProfile.role === 'super-admin'))) {
+        return (
+            <div className="flex h-screen w-full items-center justify-center p-8 bg-background">
+                <div className="flex flex-col items-center gap-4 text-center">
+                    <Shield className="h-16 w-16 animate-pulse text-primary/50" />
+                    <h2 className="text-xl font-semibold">در حال بارگذاری...</h2>
+                </div>
+            </div>
+        );
+    }
+
+    // If not loading and not an admin, show the login form.
+    return (
+        <div className="flex min-h-screen flex-col items-center justify-center bg-muted/20 p-4" dir="rtl">
+             <Card className="w-full max-w-sm border-border/50 shadow-xl">
+                <CardHeader className="text-center space-y-3">
+                    <Shield className="mx-auto h-10 w-10 text-primary" />
+                    <CardTitle className="text-2xl font-bold">ورود به پنل مدیریت</CardTitle>
+                    <CardDescription>برای دسترسی، با حساب کاربری ادمین وارد شوید.</CardDescription>
+                </CardHeader>
+                <form onSubmit={handleLogin}>
+                    <CardContent className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="email">ایمیل</Label>
+                            <Input
+                                id="email"
+                                type="email"
+                                placeholder="admin@example.com"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                dir="ltr"
+                                className="h-11 text-center"
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="password">رمز عبور</Label>
+                            <Input
+                                id="password"
+                                type="password"
+                                required
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                dir="ltr"
+                                className="h-11 text-center"
+                            />
+                        </div>
+                    </CardContent>
+                    <CardFooter className="flex flex-col gap-4">
+                        <Button type="submit" className="w-full h-11 text-base" disabled={isSubmitting}>
+                            {isSubmitting ? 'در حال بررسی...' : 'ورود'}
+                            <LogIn className="ms-2 h-4 w-4" />
+                        </Button>
+                        <Button variant="link" asChild className="text-xs">
+                            <Link href="/">بازگشت به صفحه اصلی</Link>
+                        </Button>
+                    </CardFooter>
+                </form>
+            </Card>
+        </div>
+    );
 }
