@@ -93,7 +93,7 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
             </CardTitle>
             <div className="flex items-center text-xs text-muted-foreground/90 dark:text-gray-300 pt-0.5 flex-wrap gap-x-1.5 gap-y-1">
               <div className="flex items-center">
-                  <Clock className="h-3 w-3 rtl:ml-1.5 ltr:mr-1.5" />
+                  <Clock className="h-3 w-3 ms-1.5" />
                   <span>{relativeTimestamp || 'بارگذاری...'}</span>
               </div>
               <div className="flex items-center">
@@ -104,7 +104,7 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
                   <div className="flex items-center">
                       <span className="mx-1 text-muted-foreground/50">|</span>
                       <Badge variant="outline" className="font-normal text-xs py-0.5 px-1.5 border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/10">
-                          <Rocket className="h-3 w-3 rtl:ml-1 ltr:mr-1" />
+                          <Rocket className="h-3 w-3 ms-1" />
                           پرش
                       </Badge>
                   </div>

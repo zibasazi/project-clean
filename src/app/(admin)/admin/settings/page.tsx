@@ -43,9 +43,9 @@ export default function AdminSettingsPage() {
 
       <Tabs defaultValue="appearance" className="w-full">
         <TabsList className="grid w-full grid-cols-3 mb-6">
-          <TabsTrigger value="appearance"><Palette className="ml-2 h-4 w-4" />شخصی‌سازی ظاهر</TabsTrigger>
-          <TabsTrigger value="categories"><LayoutList className="ml-2 h-4 w-4" />مدیریت دسته‌بندی‌ها</TabsTrigger>
-          <TabsTrigger value="locations"><MapPin className="ml-2 h-4 w-4" />مدیریت موقعیت‌ها</TabsTrigger>
+          <TabsTrigger value="appearance"><Palette className="ms-2 h-4 w-4" />شخصی‌سازی ظاهر</TabsTrigger>
+          <TabsTrigger value="categories"><LayoutList className="ms-2 h-4 w-4" />مدیریت دسته‌بندی‌ها</TabsTrigger>
+          <TabsTrigger value="locations"><MapPin className="ms-2 h-4 w-4" />مدیریت موقعیت‌ها</TabsTrigger>
         </TabsList>
         
         <TabsContent value="appearance">

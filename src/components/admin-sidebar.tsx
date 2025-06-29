@@ -100,7 +100,7 @@ export function AdminSidebar() {
             </div>
         )}
          <Button onClick={handleSignOut} variant="outline" className="w-full">
-            <LogOut className="ml-2 h-4 w-4" />
+            <LogOut className="ms-2 h-4 w-4" />
             خروج
         </Button>
       </SidebarFooter>

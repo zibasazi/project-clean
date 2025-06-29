@@ -2,11 +2,11 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
-import { Inter, Space_Grotesk as SpaceGroteskFont } from 'next/font/google';
+import { Vazirmatn, Space_Grotesk as SpaceGroteskFont } from 'next/font/google';
 
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-inter',
+const vazirmatn = Vazirmatn({
+  subsets: ['latin', 'arabic'],
+  variable: '--font-vazirmatn',
   display: 'swap',
 });
 
@@ -27,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fa" dir="rtl" className={`${inter.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
+    <html lang="fa" dir="rtl" className={`${vazirmatn.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
       <head>
         {/* Google Font <link> tags removed, handled by next/font */}
       </head>

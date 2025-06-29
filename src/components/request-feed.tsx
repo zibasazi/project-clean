@@ -290,9 +290,9 @@ export function RequestFeed() {
               <Dialog open={isLocationModalOpen} onOpenChange={setIsLocationModalOpen}>
                 <DialogTrigger asChild>
                   <Button variant="ghost" className="h-auto p-1 text-sm text-primary whitespace-nowrap hover:bg-transparent">
-                    <MapPin className="h-5 w-5 rtl:ml-2 ltr:mr-2" />
+                    <MapPin className="h-5 w-5 ms-2" />
                     {selectedLocation}
-                    <ChevronDown className="h-4 w-4 rtl:mr-1 ltr:ml-1 opacity-50" />
+                    <ChevronDown className="h-4 w-4 ms-1 opacity-50" />
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-md p-0 max-h-[80vh] flex flex-col">
@@ -358,7 +358,7 @@ export function RequestFeed() {
                 </DialogContent>
               </Dialog>
               <div className="h-4 w-px bg-border mx-2"></div>
-              <Search className="h-5 w-5 text-muted-foreground rtl:ml-2 ltr:mr-2" />
+              <Search className="h-5 w-5 text-muted-foreground ms-2" />
               <Input
                 type="text"
                 placeholder={`جستجو در ${activeCategoryFilter || 'همه‌ی نیازها'} در ${selectedLocation}...`}
@@ -385,7 +385,7 @@ export function RequestFeed() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
-                  <ListFilter className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                  <ListFilter className="ms-1.5 h-4 w-4" />
                   {currentSort}
                 </Button>
               </DropdownMenuTrigger>
@@ -397,9 +397,9 @@ export function RequestFeed() {
 
             {activeCategoryFilter && (
               <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
-                <ListChecks className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                <ListChecks className="ms-1.5 h-4 w-4" />
                 {activeCategoryFilter}
-                <X onClick={() => setActiveCategoryFilter(null)} className="rtl:mr-1.5 ltr:ml-1.5 h-4 w-4 cursor-pointer hover:text-destructive" />
+                <X onClick={() => setActiveCategoryFilter(null)} className="ms-1.5 h-4 w-4 cursor-pointer hover:text-destructive" />
               </Button>
             )}
             
@@ -407,7 +407,7 @@ export function RequestFeed() {
               <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                       <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
-                          <ListChecks className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                          <ListChecks className="ms-1.5 h-4 w-4" />
                           انتخاب دسته
                       </Button>
                   </DropdownMenuTrigger>
@@ -428,7 +428,7 @@ export function RequestFeed() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
-                  <SlidersHorizontal className="rtl:ml-1.5 ltr:mr-1.5 h-4 w-4" />
+                  <SlidersHorizontal className="ms-1.5 h-4 w-4" />
                   {activeCategoryFilter ? `1 فیلتر` : "فیلترها"}
                 </Button>
               </DropdownMenuTrigger>

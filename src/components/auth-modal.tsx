@@ -128,7 +128,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
         </div>
 
         <Button variant="outline" className="w-full h-11" onClick={handleGoogleSignIn}>
-          <GoogleIcon className="ml-2 h-5 w-5" />
+          <GoogleIcon className="ms-2 h-5 w-5" />
           ورود با حساب گوگل
         </Button>
         

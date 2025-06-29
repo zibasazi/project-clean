@@ -3,10 +3,6 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: 'Inter', sans-serif;
-}
-
 @layer base {
   :root {
     --background: 208 100% 97%; /* PRD: Light Gray #F0F8FF */
@@ -113,7 +109,7 @@ body {
   }
   body {
     @apply bg-background text-foreground;
-    @apply leading-relaxed tracking-wide; 
+    @apply leading-relaxed tracking-wide font-body; 
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-headline;
