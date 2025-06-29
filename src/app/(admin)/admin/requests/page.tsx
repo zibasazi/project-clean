@@ -6,7 +6,7 @@ import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 
-import { MOCK_REQUESTS } from '@/lib/mock-requests';
+import { MOCK_REQUESTS, type MockRequest } from '@/lib/mock-requests';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -28,6 +28,49 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 
 dayjs.extend(jalaliday);
+
+
+// Component to render a single row, handling client-side date formatting
+const RequestTableRow = ({ request, onDelete, onTruncate }: { request: MockRequest, onDelete: (id: string) => void, onTruncate: (text: string, length?: number) => string }) => {
+  const [formattedDate, setFormattedDate] = React.useState('');
+
+  React.useEffect(() => {
+    // Format date on the client-side to prevent hydration mismatch
+    setFormattedDate(dayjs(request.timestamp).calendar('jalali').locale('fa').format('YYYY/MM/DD'));
+  }, [request.timestamp]);
+
+  return (
+    <TableRow>
+      <TableCell className="font-medium">{onTruncate(request.description.split('\n')[0])}</TableCell>
+      <TableCell>{request.userName}</TableCell>
+      <TableCell>
+        <Badge variant="outline">{onTruncate(request.category, 25)}</Badge>
+      </TableCell>
+      <TableCell>{formattedDate || '...'}</TableCell>
+      <TableCell>
+        <Badge variant={request.jumps && request.jumps > 0 ? "default" : "secondary"}>
+          {request.jumps && request.jumps > 0 ? "دارای پرش" : "عادی"}
+        </Badge>
+      </TableCell>
+      <TableCell>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button aria-haspopup="true" size="icon" variant="ghost">
+              <MoreHorizontal className="h-4 w-4" />
+              <span className="sr-only">Toggle menu</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>عملیات</DropdownMenuLabel>
+            <DropdownMenuItem>ویرایش</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onDelete(request.id)}>حذف</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </TableCell>
+    </TableRow>
+  );
+};
+
 
 export default function AdminRequestsPage() {
   const { toast } = useToast();
@@ -82,34 +125,12 @@ export default function AdminRequestsPage() {
             </TableHeader>
             <TableBody>
               {MOCK_REQUESTS.map((request) => (
-                <TableRow key={request.id}>
-                  <TableCell className="font-medium">{getTruncatedText(request.description.split('\n')[0])}</TableCell>
-                  <TableCell>{request.userName}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{getTruncatedText(request.category, 25)}</Badge>
-                  </TableCell>
-                  <TableCell>{dayjs(request.timestamp).calendar('jalali').locale('fa').format('YYYY/MM/DD')}</TableCell>
-                  <TableCell>
-                    <Badge variant={request.jumps && request.jumps > 0 ? "default" : "secondary"}>
-                      {request.jumps && request.jumps > 0 ? "دارای پرش" : "عادی"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button aria-haspopup="true" size="icon" variant="ghost">
-                          <MoreHorizontal className="h-4 w-4" />
-                          <span className="sr-only">Toggle menu</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>عملیات</DropdownMenuLabel>
-                        <DropdownMenuItem>ویرایش</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleDelete(request.id)}>حذف</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
+                <RequestTableRow 
+                  key={request.id} 
+                  request={request} 
+                  onDelete={handleDelete} 
+                  onTruncate={getTruncatedText} 
+                />
               ))}
             </TableBody>
           </Table>
