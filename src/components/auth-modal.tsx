@@ -41,21 +41,32 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const [confirmationResult, setConfirmationResult] = React.useState<ConfirmationResult | null>(null);
   const [isOtpSent, setIsOtpSent] = React.useState(false);
 
-  // This effect handles the reCAPTCHA setup. Firebase automatically uses v3 if App Check is configured.
+  // This one effect handles setup, cleanup, and state reset for the modal.
   React.useEffect(() => {
-    if (open && !window.recaptchaVerifier) {
-      // The 'recaptcha-container' must be in the DOM for the verifier to work.
-      // It's configured as 'invisible', so it won't be seen by the user.
-      window.recaptchaVerifier = new RecaptchaVerifier(
-        auth,
-        'recaptcha-container', 
-        {
+    if (open) {
+      // Initialize the verifier only if it doesn't exist.
+      // This runs after the modal's content (including the container div) is mounted.
+      if (!window.recaptchaVerifier) {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
           'size': 'invisible',
-          'callback': () => {
-            // This callback is for v2 visible reCAPTCHA, not used here.
-          }
-        }
-      );
+          'callback': () => {}, // Callback for v2, not used for invisible.
+        });
+      }
+    } else {
+      // Cleanup when modal is closed.
+      if (window.recaptchaVerifier) {
+        window.recaptchaVerifier.clear();
+        // Important: We don't nullify window.recaptchaVerifier,
+        // because Firebase's internal state might still hold a reference.
+        // `clear()` is the documented way to destroy the widget.
+        // The instance will be re-used or a new one created by Firebase if needed.
+      }
+      // Reset form state
+      setPhoneNumber('');
+      setOtp('');
+      setIsOtpSent(false);
+      setConfirmationResult(null);
+      setIsSubmitting(false);
     }
   }, [open]);
 
@@ -67,15 +78,11 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawValue = e.target.value;
-    // 1. Convert all numerals to English digits
     let normalizedValue = rawValue.replace(/[۰-۹٠-٩]/g, match => persianArabicMap[match]);
-    // 2. Remove all non-digit characters
     normalizedValue = normalizedValue.replace(/\D/g, '');
-    // 3. If it starts with '0', remove it. We only want the 10 digits starting with 9.
     if (normalizedValue.startsWith('0')) {
         normalizedValue = normalizedValue.substring(1);
     }
-    // 4. Update the state
     setPhoneNumber(normalizedValue);
   };
 
@@ -141,28 +148,17 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     }
   };
 
-  // Reset state when modal is closed
-  React.useEffect(() => {
-    if (!open) {
-      setPhoneNumber('');
-      setOtp('');
-      setIsOtpSent(false);
-      setConfirmationResult(null);
-      setIsSubmitting(false);
-    }
-  }, [open]);
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md p-8" dir="rtl">
+        {/* This container is required for the invisible reCAPTCHA. Moved here to ensure it's always in the DOM when modal is open. */}
+        <div id="recaptcha-container" style={{ position: 'fixed', bottom: 0, right: 0, zIndex: -1, opacity: 0 }}></div>
         <DialogHeader className="text-center">
           <DialogTitle className="text-2xl font-bold">ورود به حساب کاربری</DialogTitle>
         </DialogHeader>
 
         {!isOtpSent ? (
           <form onSubmit={handleSendOtp} className="space-y-4 pt-4">
-             {/* This container is required for the invisible reCAPTCHA but will not be visible to the user */}
-            <div id="recaptcha-container" style={{ position: 'absolute', bottom: 0, right: 0, zIndex: -1 }}></div>
             <div className="space-y-2 text-right">
               <Label htmlFor="phone-number" className="font-semibold">شماره موبایل خود را وارد کنید</Label>
               <p className="text-sm text-muted-foreground">برای استفاده از امکانات، لطفاً شمارهٔ موبایل خود را وارد کنید. کد تأیید به این شماره پیامک خواهد شد.</p>
