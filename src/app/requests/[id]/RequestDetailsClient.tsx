@@ -76,7 +76,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                         </Link>
                     </Button>
                 </div>
-                <Card className="shadow-lg">
+                <Card className="shadow-lg rounded-xl rounded-tl-sm">
                     <CardHeader className="p-6">
                         <div className="flex items-start gap-4 mb-4">
                             <Avatar className="w-16 h-16 border">

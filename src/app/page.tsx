@@ -61,8 +61,8 @@ function RequestCard({ request }: { request: RequestData }) {
   };
 
   return (
-    <Link href={`/requests/${request.id}`} className="block group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-lg transition-transform duration-200 ease-in-out hover:-translate-y-1">
-      <Card className="overflow-hidden shadow-lg h-full flex flex-col border-border/50 transition-shadow hover:shadow-xl">
+    <Link href={`/requests/${request.id}`} className="block group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl rounded-tl-sm transition-transform duration-200 ease-in-out hover:-translate-y-1">
+      <Card className="overflow-hidden shadow-lg h-full flex flex-col border-border/50 transition-shadow hover:shadow-xl rounded-xl rounded-tl-sm">
         <CardHeader className="flex flex-row items-center gap-4 p-4">
           <Avatar>
             <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
@@ -99,7 +99,7 @@ function RequestCard({ request }: { request: RequestData }) {
 
 function RequestCardSkeleton() {
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden rounded-xl rounded-tl-sm">
       <CardHeader className="flex flex-row items-center gap-4 p-4">
         <Skeleton className="h-12 w-12 rounded-full" />
         <div className="flex-1 space-y-2">
