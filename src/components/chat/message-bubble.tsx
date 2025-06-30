@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/chat-types';
-import { format } from 'date-fns-jalali';
+import { format } from 'date-fns';
 import { Reply, Check, CheckCheck } from 'lucide-react';
 import { Button } from '../ui/button';
 
