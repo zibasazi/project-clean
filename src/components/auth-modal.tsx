@@ -40,28 +40,14 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [confirmationResult, setConfirmationResult] = React.useState<ConfirmationResult | null>(null);
   const [isOtpSent, setIsOtpSent] = React.useState(false);
-
-  // This one effect handles setup, cleanup, and state reset for the modal.
+  
+  // This effect ONLY handles cleanup and state reset when the modal is closed.
   React.useEffect(() => {
-    if (open) {
-      // Initialize the verifier only if it doesn't exist.
-      // This runs after the modal's content (including the container div) is mounted.
-      if (!window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-          'size': 'invisible',
-          'callback': () => {}, // Callback for v2, not used for invisible.
-        });
-      }
-    } else {
-      // Cleanup when modal is closed.
+    if (!open) {
       if (window.recaptchaVerifier) {
         window.recaptchaVerifier.clear();
-        // Important: We don't nullify window.recaptchaVerifier,
-        // because Firebase's internal state might still hold a reference.
-        // `clear()` is the documented way to destroy the widget.
-        // The instance will be re-used or a new one created by Firebase if needed.
+        window.recaptchaVerifier = undefined;
       }
-      // Reset form state
       setPhoneNumber('');
       setOtp('');
       setIsOtpSent(false);
@@ -99,10 +85,18 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     const fullPhoneNumber = `+98${phoneNumber}`;
 
     try {
-      const verifier = window.recaptchaVerifier;
-      if (!verifier) {
-          throw new Error("Recaptcha verifier not initialized.");
+      // Initialize the verifier "just-in-time" when the button is clicked.
+      // At this point, the 'recaptcha-container' is guaranteed to be in the DOM.
+      const verifier = window.recaptchaVerifier ?? new RecaptchaVerifier(auth, 'recaptcha-container', {
+          'size': 'invisible',
+          'callback': () => {},
+      });
+
+      // Store it on the window object so we don't recreate it on subsequent attempts.
+      if (!window.recaptchaVerifier) {
+        window.recaptchaVerifier = verifier;
       }
+
       const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
       setConfirmationResult(result);
       setIsOtpSent(true);
@@ -115,10 +109,10 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
             description: "ورود با شماره تلفن در پروژه شما فعال نیست. لطفاً از کنسول Firebase آن را فعال کنید.",
             variant: "destructive"
         });
-      } else if (error.code === 'auth/app-check-token-is-invalid') {
+      } else if (error.code === 'auth/app-check-token-is-invalid' || error.code === 'auth/missing-app-check-token') {
          toast({
             title: "خطا در تنظیمات App Check",
-            description: "reCAPTCHA v3 نیازمند فعال‌سازی App Check در Firebase است. لطفاً آن را تنظیم کنید.",
+            description: "reCAPTCHA نیازمند فعال‌سازی App Check در Firebase است. لطفاً آن را تنظیم کنید.",
             variant: "destructive"
         });
       } else {
@@ -151,7 +145,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md p-8" dir="rtl">
-        {/* This container is required for the invisible reCAPTCHA. Moved here to ensure it's always in the DOM when modal is open. */}
+        {/* This container is required for the invisible reCAPTCHA. It MUST be rendered whenever the modal is open. */}
         <div id="recaptcha-container" style={{ position: 'fixed', bottom: 0, right: 0, zIndex: -1, opacity: 0 }}></div>
         <DialogHeader className="text-center">
           <DialogTitle className="text-2xl font-bold">ورود به حساب کاربری</DialogTitle>
