@@ -10,7 +10,6 @@ import { AuthModalProvider } from '@/contexts/AuthModalContext';
 import { AuthModal } from '@/components/auth-modal';
 import { ThemeProvider } from '@/contexts/theme-provider';
 import { BGPattern } from '@/components/ui/bg-pattern';
-import { Footer } from '@/components/footer';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -75,7 +74,6 @@ export default function RootLayout({
                   <BGPattern variant="dots" size={40} fill="hsl(var(--border))" mask="fade-y" className="opacity-50 fixed" />
                   <Header />
                   <main className="flex-1">{children}</main>
-                  <Footer />
                 </div>
                 <Toaster />
                 <AuthModal />
