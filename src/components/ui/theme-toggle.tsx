@@ -19,6 +19,7 @@ export function ThemeToggle({
   }, [])
 
   if (!mounted) {
+    // Placeholder to prevent layout shift
     return <div className={cn("w-14 h-8", className)} />
   }
   
@@ -28,7 +29,7 @@ export function ThemeToggle({
     <div
       onClick={() => setTheme(isDark ? "light" : "dark")}
       className={cn(
-        "relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent p-1 transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         isDark ? "bg-primary" : "bg-input",
         className
       )}
@@ -40,29 +41,13 @@ export function ThemeToggle({
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute flex h-full w-full items-center justify-center transition-opacity",
-          !isDark ? "opacity-100 duration-200 ease-in" : "opacity-0 duration-100 ease-out"
+          "pointer-events-none inline-flex h-6 w-6 transform items-center justify-center rounded-full bg-background shadow-lg ring-0 transition-transform duration-200 ease-in-out",
+          isDark ? "translate-x-6" : "translate-x-0"
         )}
       >
-        <Sun className="h-4 w-4 text-foreground" />
+        <Sun className={cn("h-4 w-4 text-foreground transition-all", isDark ? 'rotate-90 scale-0' : 'rotate-0 scale-100')} />
+        <Moon className={cn("absolute h-4 w-4 text-foreground transition-all", isDark ? 'rotate-0 scale-100' : '-rotate-90 scale-0')} />
       </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute flex h-full w-full items-center justify-center transition-opacity",
-          isDark ? "opacity-100 duration-200 ease-in" : "opacity-0 duration-100 ease-out"
-        )}
-      >
-        <Moon className="h-4 w-4 text-primary-foreground" />
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          isDark ? "translate-x-6" : "translate-x-0",
-          "pointer-events-none inline-block h-7 w-7 transform rounded-full bg-background shadow-lg ring-0 transition duration-200 ease-in-out"
-        )}
-      />
     </div>
   )
 }
-
