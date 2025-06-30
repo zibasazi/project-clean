@@ -18,7 +18,6 @@ import {
   RecaptchaVerifier,
   signInWithPhoneNumber,
   type ConfirmationResult,
-  type User as FirebaseUser
 } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 
@@ -55,16 +54,36 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     }
   }, [open]);
 
+  const persianArabicMap: { [key: string]: string } = {
+    '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+    '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9'
+  };
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawValue = e.target.value;
+    // 1. Convert all numerals to English digits
+    let normalizedValue = rawValue.replace(/[۰-۹٠-٩]/g, match => persianArabicMap[match]);
+    // 2. Remove all non-digit characters
+    normalizedValue = normalizedValue.replace(/\D/g, '');
+    // 3. If it starts with '0', remove it. We only want the 10 digits starting with 9.
+    if (normalizedValue.startsWith('0')) {
+        normalizedValue = normalizedValue.substring(1);
+    }
+    // 4. Update the state
+    setPhoneNumber(normalizedValue);
+  };
+
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    const fullPhoneNumber = `+98${phoneNumber}`;
-
-    if (!/^\+989\d{9}$/.test(fullPhoneNumber)) {
-      toast({ title: "خطا", description: "شماره موبایل وارد شده معتبر نیست. (مثال: 9123456789)", variant: "destructive" });
+    
+    if (!/^9\d{9}$/.test(phoneNumber)) {
+      toast({ title: "خطا", description: "شماره موبایل معتبر وارد کنید (مثال: 9123456789).", variant: "destructive" });
       setIsSubmitting(false);
       return;
     }
+
+    const fullPhoneNumber = `+98${phoneNumber}`;
 
     try {
       const verifier = window.recaptchaVerifier;
@@ -140,11 +159,11 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
                 <Input 
                   id="phone-number" 
                   type="tel" 
-                  placeholder="شماره موبایل" 
+                  placeholder="9123456789" 
                   dir="ltr" 
                   className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 flex-1 text-left"
                   value={phoneNumber} 
-                  onChange={(e) => setPhoneNumber(e.target.value.replace(/[^0-9]/g, ''))} 
+                  onChange={handlePhoneChange} 
                   required 
                   maxLength={10}
                 />
