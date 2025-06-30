@@ -10,7 +10,7 @@ import { RequestForm } from '@/components/request-form';
 import { AuthModal } from '@/components/auth-modal';
 import { CATEGORIES } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
-import { useUserRole } from '@/hooks/useUserRole';
+import { useAuth } from '@/hooks/useAuth';
 import { auth, db } from '@/lib/firebase';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -70,7 +70,7 @@ interface RequestFeedProps {
 }
 
 export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore }: RequestFeedProps) {
-  const { user, userProfile, loading: authLoading } = useUserRole();
+  const { user, userProfile, loading: authLoading } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 

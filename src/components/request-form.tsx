@@ -30,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { CATEGORIES, type FormFieldDefinition } from "@/lib/constants";
-import { useUserRole } from "@/hooks/useUserRole";
+import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/firebase";
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
@@ -166,7 +166,7 @@ interface RequestFormProps {
 
 export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
   const { toast } = useToast();
-  const { user, loading } = useUserRole();
+  const { user, loading } = useAuth();
   
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(formSchema),

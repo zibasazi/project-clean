@@ -7,8 +7,8 @@ import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import { collection, query, orderBy, doc, updateDoc, getDocs, limit, startAfter, type QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { UserProfile } from '@/hooks/useUserRole';
-import { useUserRole } from '@/hooks/useUserRole';
+import type { UserProfile } from '@/hooks/useAuth';
+import { useAuth } from '@/hooks/useAuth';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -104,7 +104,7 @@ const UserTableRow = ({
 
 export default function AdminUsersPage() {
   const { toast } = useToast();
-  const { userProfile: currentUserProfile, loading: roleLoading } = useUserRole();
+  const { userProfile: currentUserProfile, loading: roleLoading } = useAuth();
   const [users, setUsers] = React.useState<Array<UserProfile & { formattedDate: string }>>([]);
   const [collectionLoading, setCollectionLoading] = React.useState(true);
   const [lastDoc, setLastDoc] = React.useState<QueryDocumentSnapshot | null>(null);

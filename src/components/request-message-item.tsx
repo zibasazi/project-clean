@@ -11,8 +11,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { faIR } from 'date-fns/locale';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useAuthState } from 'react-firebase-hooks/auth';
-import { auth } from '@/lib/firebase';
+import { useAuth } from '@/hooks/useAuth';
 
 interface RequestMessageItemProps {
   request: RequestData;
@@ -26,7 +25,7 @@ const truncateText = (text: string, maxLength: number) => {
 };
 
 export function RequestMessageItem({ request }: RequestMessageItemProps) {
-  const [user] = useAuthState(auth);
+  const { user } = useAuth();
   const [relativeTimestamp, setRelativeTimestamp] = useState<string | null>(null);
 
   const isOwnRequest = user?.uid === request.userId;

@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { useUserRole } from '@/hooks/useUserRole';
+import { useAuth } from '@/hooks/useAuth';
 import { auth } from '@/lib/firebase';
 import {
   Sidebar,
@@ -31,7 +31,7 @@ const NAV_ITEMS = [
 
 export function AdminSidebar() {
   const pathname = usePathname();
-  const { user, loading } = useUserRole();
+  const { user, loading } = useAuth();
 
   const handleSignOut = () => {
     auth.signOut();

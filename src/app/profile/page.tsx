@@ -24,7 +24,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useUserRole } from '@/hooks/useUserRole';
+import { useAuth } from '@/hooks/useAuth';
 
 // Helper function to truncate text
 const getTruncatedTitle = (description: string, length = 40) => {
@@ -56,7 +56,7 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
 
 // Main component for the entire profile page
 export default function ProfilePage() {
-    const { user, userProfile, loading: authLoading } = useUserRole();
+    const { user, userProfile, loading: authLoading } = useAuth();
     const router = useRouter();
     const { toast } = useToast();
 
