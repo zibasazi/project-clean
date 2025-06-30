@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, LogIn, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bell, Shield, LogOut, User, Loader2 } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Shield, User, Loader2 } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -47,9 +47,9 @@ import {
 } from "@/components/ui/select";
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { ExpandableTabs } from '@/components/ui/expandable-tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getRequests, getCategories } from '@/app/actions';
+import { Textarea } from '@/components/ui/textarea';
 
 const RequestItemSkeleton = () => (
     <div className="w-full max-w-2xl shadow-lg rounded-xl overflow-hidden text-right border-border/30 bg-card p-4">
@@ -103,14 +103,6 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
 
   const mainRef = React.useRef<HTMLElement>(null);
   const isInitialRender = React.useRef(true);
-  
-  const navTabs = [
-    { title: "آگهی‌ها", icon: Home },
-    { type: "separator" as const },
-    { title: "ثبت", icon: Plus },
-    { type: "separator" as const },
-    { title: "نوتیف", icon: Bell },
-  ];
   
   React.useEffect(() => {
     async function fetchInitialCategories() {
@@ -205,15 +197,6 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
     return () => mainEl.removeEventListener('scroll', handleScroll);
   }, [loading, hasMore, handleFetchRequests]);
 
-  const handleTabChange = (index: number | null) => {
-    switch (index) {
-      case 0: break;
-      case 2: setIsFormModalOpen(true); break;
-      case 4: setIsNotificationModalOpen(true); break;
-      default: break;
-    }
-  };
-  
   const filteredRequests = React.useMemo(() => {
     const lowerSearchTerm = searchTerm.toLowerCase();
     if (!lowerSearchTerm) return requests;
@@ -541,7 +524,7 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
           </div>
         </div>
 
-        <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 pb-28">
+        <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 pb-32 sm:pb-36">
             {requests.length === 0 && !loading ? (
                 <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
                   <CardHeader>
@@ -582,10 +565,31 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
           )}
         </main>
         
-        <footer className="fixed bottom-4 inset-x-0 z-30 flex justify-center items-end gap-2">
-            <ExpandableTabs tabs={navTabs} onChange={handleTabChange} />
+        <footer className="fixed bottom-0 inset-x-0 z-30 bg-card/80 dark:bg-muted/30 backdrop-blur-md border-t border-border/50">
+            <div className="w-full max-w-3xl mx-auto p-3 sm:p-4">
+                <div 
+                  className="relative cursor-text"
+                  onClick={() => setIsFormModalOpen(true)}
+                >
+                    <Textarea
+                        placeholder="چی لازم داری؟ کامل و دقیق بنویس تا بهترین‌ها پیدات کنن..."
+                        className="w-full rounded-2xl border-2 border-input bg-background/80 pr-4 pl-14 py-3 resize-none focus:border-primary transition-all duration-300 shadow-lg text-sm"
+                        rows={1}
+                        readOnly
+                    />
+                    <Button 
+                        size="icon" 
+                        className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full h-10 w-10 bg-primary hover:bg-primary/90"
+                        aria-label="ثبت درخواست جدید"
+                    >
+                        <Plus className="h-6 w-6" />
+                    </Button>
+                </div>
+            </div>
         </footer>
       </div>
     </>
   );
 }
+
+    
