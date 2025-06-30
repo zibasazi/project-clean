@@ -3,6 +3,7 @@ import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { Vazirmatn, Space_Grotesk as SpaceGroteskFont } from 'next/font/google';
+import { AuthProvider } from '@/contexts/AuthContext';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -17,7 +18,7 @@ const spaceGrotesk = SpaceGroteskFont({
 });
 
 export const metadata: Metadata = {
-  title: 'NiazFinder - سامانه درخواست نیاز',
+  title: 'Niaz Sanj - سامانه ثبت نیازمندی',
   description: 'محلی برای ثبت درخواست نیازمندی های شما',
 };
 
@@ -49,8 +50,10 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body antialiased">
-        {children}
-        <Toaster />
+        <AuthProvider>
+          {children}
+          <Toaster />
+        </AuthProvider>
       </body>
     </html>
   );
