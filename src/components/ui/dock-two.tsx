@@ -37,25 +37,18 @@ const DockIconButton = React.forwardRef<HTMLButtonElement, DockIconButtonProps>(
     return (
       <motion.button
         ref={ref}
-        whileHover={{ scale: 1.1, y: -2 }}
+        whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={onClick}
         className={cn(
-          "relative group p-3 rounded-lg",
-          "hover:bg-secondary transition-colors",
+          "flex flex-col items-center justify-center gap-1",
+          "w-20 p-2 rounded-lg",
+          "hover:bg-secondary/50 transition-colors",
           className
         )}
       >
-        <Icon className="w-5 h-5 text-foreground" />
-        <span className={cn(
-          "absolute -top-8 left-1/2 -translate-x-1/2",
-          "px-2 py-1 rounded text-xs",
-          "bg-popover text-popover-foreground",
-          "opacity-0 group-hover:opacity-100",
-          "transition-opacity whitespace-nowrap pointer-events-none"
-        )}>
-          {label}
-        </span>
+        <Icon className="w-6 h-6 text-foreground/90" />
+        <span className="text-[11px] text-muted-foreground">{label}</span>
       </motion.button>
     )
   }

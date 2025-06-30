@@ -268,14 +268,14 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
         onClick: () => mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' }) 
     },
     { 
-        icon: PlusCircle, 
-        label: "افزودن آگهی", 
-        onClick: () => setIsFormModalOpen(true) 
-    },
-    { 
         icon: MessageSquare, 
         label: "چت", 
         onClick: () => toast({ title: "در حال توسعه", description: "بخش چت به زودی اضافه خواهد شد." }) 
+    },
+    { 
+        icon: PlusCircle, 
+        label: "افزودن", 
+        onClick: () => setIsFormModalOpen(true) 
     },
     { 
         icon: User, 
