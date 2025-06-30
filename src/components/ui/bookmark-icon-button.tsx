@@ -60,7 +60,7 @@ export function BookmarkIconButton() {
           <Bookmark className="opacity-60" size={16} aria-hidden="true" />
 
           <Bookmark
-            className="absolute inset-0 text-blue-500 fill-blue-500 transition-all duration-300"
+            className="absolute inset-0 text-primary fill-primary transition-all duration-300"
             size={16}
             aria-hidden="true"
             style={{ opacity: isSaved ? 1 : 0 }}
@@ -72,7 +72,7 @@ export function BookmarkIconButton() {
                 className="absolute inset-0 rounded-full"
                 style={{
                   background:
-                    "radial-gradient(circle, rgba(59,130,246,0.4) 0%, rgba(59,130,246,0) 80%)",
+                    "radial-gradient(circle, hsl(var(--primary) / 0.4) 0%, hsl(var(--primary) / 0) 80%)",
                 }}
                 {...animations.burst}
               />
@@ -87,7 +87,7 @@ export function BookmarkIconButton() {
             {[...Array(5)].map((_, i) => (
               <motion.div
                 key={i}
-                className="absolute rounded-full bg-blue-500"
+                className="absolute rounded-full bg-primary"
                 style={{
                   width: `${4 + Math.random() * 2}px`,
                   height: `${4 + Math.random() * 2}px`,
