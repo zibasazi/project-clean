@@ -123,8 +123,7 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
   const requestsCollection = collection(db, 'requests');
   const q = query(
     requestsCollection,
-    where('userId', '==', userId),
-    orderBy('timestamp', 'desc')
+    where('userId', '==', userId)
   );
 
   const querySnapshot = await getDocs(q);
@@ -138,6 +137,8 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
       specifics: data.specifics || {},
     } as RequestData;
   });
+
+  requests.sort((a, b) => b.timestamp - a.timestamp);
 
   return requests;
 }
