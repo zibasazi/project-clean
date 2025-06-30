@@ -19,7 +19,6 @@ import {
   signInWithPopup,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  fetchSignInMethodsForEmail,
   type User as FirebaseUser
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -84,45 +83,52 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-        toast({ title: "خطا", description: "لطفا ایمیل و رمز عبور را وارد کنید.", variant: "destructive" });
-        return;
+      toast({ title: "خطا", description: "لطفا ایمیل و رمز عبور را وارد کنید.", variant: "destructive" });
+      return;
     }
     setIsSubmitting(true);
 
     try {
-        const methods = await fetchSignInMethodsForEmail(auth, email);
+      // First, assume the user is trying to log in.
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      await createUserDocument(userCredential.user);
+      onOpenChange(false);
+      toast({ title: "ورود موفق", description: "خوش آمدید!" });
 
-        if (methods.includes('password')) {
-            // User exists, sign them in
-            await signInWithEmailAndPassword(auth, email, password);
-            onOpenChange(false);
-            toast({ title: "ورود موفق", description: "خوش آمدید!" });
-        } else if (methods.includes('google.com')) {
-            // User exists via Google, prompt them to use Google
-            toast({
-                title: "حساب کاربری موجود است",
-                description: "این ایمیل قبلاً از طریق گوگل ثبت شده. لطفاً با گوگل وارد شوید.",
-                variant: "destructive",
-                duration: 8000
-            });
-        } else {
-            // New user, create an account
-            const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-            await createUserDocument(userCredential.user);
-            onOpenChange(false);
-            toast({ title: "ثبت‌نام موفق", description: "حساب کاربری شما با موفقیت ایجاد شد." });
-        }
     } catch (error: any) {
-        if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-            toast({ title: "خطا در ورود", description: "رمز عبور وارد شده اشتباه است.", variant: "destructive" });
-        } else if (error.code === 'auth/weak-password') {
+      // If login fails, check the reason.
+      if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+        // User does not exist, so let's try to create a new account.
+        try {
+          const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
+          await createUserDocument(newUserCredential.user);
+          onOpenChange(false);
+          toast({ title: "ثبت‌نام موفق", description: "حساب کاربری شما با موفقیت ایجاد شد." });
+        } catch (creationError: any) {
+          // If account creation fails...
+          if (creationError.code === 'auth/email-already-in-use') {
+            // This is the key case: user exists, but not with email/password. Most likely Google.
+            toast({
+              title: "حساب کاربری موجود است",
+              description: "این ایمیل قبلاً از طریق گوگل ثبت شده. لطفاً با گوگل وارد شوید.",
+              variant: "destructive",
+              duration: 8000
+            });
+          } else if (creationError.code === 'auth/weak-password') {
             toast({ title: "خطا", description: "رمز عبور باید حداقل ۶ کاراکتر باشد.", variant: "destructive" });
-        } else {
-            console.error("Email auth error:", error);
-            toast({ title: "خطای ناشناخته", description: "مشکلی در فرآیند ورود یا ثبت‌نام پیش آمد.", variant: "destructive" });
+          } else {
+            console.error("Creation Error:", creationError);
+            toast({ title: "خطا در ثبت‌نام", description: "مشکلی در ایجاد حساب کاربری پیش آمد.", variant: "destructive" });
+          }
         }
+      } else if (error.code === 'auth/wrong-password') {
+        toast({ title: "خطا در ورود", description: "ایمیل یا رمز عبور وارد شده اشتباه است.", variant: "destructive" });
+      } else {
+        console.error("Auth Error:", error);
+        toast({ title: "خطای ناشناخته", description: "مشکلی در فرآیند ورود یا ثبت‌نام پیش آمد.", variant: "destructive" });
+      }
     } finally {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
     }
   };
 
