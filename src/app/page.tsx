@@ -9,7 +9,17 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInView } from 'react-intersection-observer';
-import { Home, PlusCircle, MessageSquare, User, Bell, Loader2, ListFilter, ArrowUpDown, X, SlidersHorizontal } from 'lucide-react';
+import { 
+  Home, PlusCircle, MessageSquare, User, Bell, Loader2, ArrowUpDown, X, SlidersHorizontal,
+  Car,
+  Laptop,
+  Armchair,
+  Wrench,
+  Shirt,
+  Ticket,
+  Users,
+  Briefcase
+} from 'lucide-react';
 import Link from 'next/link';
 import { Dock } from '@/components/ui/dock-two';
 import { useToast } from '@/hooks/use-toast';
@@ -179,8 +189,22 @@ export default function HomePage() {
   const { ref, inView } = useInView({ threshold: 0.5 });
   const [isSheetOpen, setIsSheetOpen] = React.useState(false);
 
-  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [nestedCategories, setNestedCategories] = React.useState<Category[]>([]);
+  const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
   const { filters, setFilters } = useFilters();
+  const [isCategoryPopoverOpen, setCategoryPopoverOpen] = React.useState(false);
+
+  const categoryIcons: { [key: string]: React.ElementType } = {
+    'املاک': Home,
+    'وسایل-نقلیه': Car,
+    'لوازم-الکترونیکی': Laptop,
+    'مربوط-به-خانه': Armchair,
+    'خدمات': Wrench,
+    'وسایل-شخصی': Shirt,
+    'سرگرمی-و-فراغت': Ticket,
+    'اجتماعی': Users,
+    'استخدام-و-کاریابی': Briefcase,
+  };
   
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
     if (loading && !refresh) return;
@@ -214,6 +238,8 @@ export default function HomePage() {
         setLoading(true);
         try {
             const fetchedCategories = await getCategories();
+            setNestedCategories(fetchedCategories);
+
             const flattened: Category[] = [];
             const flatten = (cats: Category[], prefix = '') => {
                 for (const cat of cats) {
@@ -224,7 +250,8 @@ export default function HomePage() {
                 }
             };
             flatten(fetchedCategories);
-            setCategories(flattened);
+            setFlatCategories(flattened);
+
         } catch (err) {
             console.error("Error on initial load: ", err);
             toast({ title: "خطا", description: "مشکلی در بارگذاری اولیه پیش آمد.", variant: "destructive" });
@@ -251,10 +278,12 @@ export default function HomePage() {
   
   const handleFilterChange = (key: keyof typeof filters, value: string) => {
     setFilters(prev => ({ ...prev, [key]: value as any }));
+    if (key === 'category') {
+        setCategoryPopoverOpen(false);
+    }
   };
   
-  const isFilterActive = filters.category !== 'all' || filters.location !== 'کل ایران';
-  const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + (filters.location !== 'کل ایران' ? 1 : 0);
+  const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + (filters.location !== 'همه ایران' ? 1 : 0);
 
   const handleToast = (feature: string) => {
     toast({
@@ -289,47 +318,65 @@ export default function HomePage() {
 
                 {filters.category !== 'all' && (
                     <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
-                        دسته: {categories.find(c => c.value === filters.category)?.name}
+                        دسته: {flatCategories.find(c => c.value === filters.category)?.name.replace(/— /g, '')}
                         <button onClick={() => handleFilterChange('category', 'all')} className="rounded-full hover:bg-foreground/10 p-0.5">
                             <X className="w-3.5 h-3.5" />
                         </button>
                     </Badge>
                 )}
-                {filters.location !== 'کل ایران' && (
+                {filters.location !== 'همه ایران' && (
                     <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
                         {filters.location}
-                        <button onClick={() => handleFilterChange('location', 'کل ایران')} className="rounded-full hover:bg-foreground/10 p-0.5">
+                        <button onClick={() => handleFilterChange('location', 'همه ایران')} className="rounded-full hover:bg-foreground/10 p-0.5">
                             <X className="w-3.5 h-3.5" />
                         </button>
                     </Badge>
                 )}
 
-                {isFilterActive && <Separator orientation="vertical" className="h-8 mx-1" />}
+                {(filters.category !== 'all' || filters.location !== 'همه ایران') && <Separator orientation="vertical" className="h-8 mx-1" />}
 
-                <Popover>
+                <Popover open={isCategoryPopoverOpen} onOpenChange={setCategoryPopoverOpen}>
                     <PopoverTrigger asChild>
                         <Button variant="outline" className="rounded-full shrink-0">دسته‌بندی</Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-64 p-0" dir="rtl">
-                        <ScrollArea className="h-72">
-                            <div className="p-1">
+                    <PopoverContent className="w-screen max-w-4xl p-0" dir="rtl" align="start">
+                        <ScrollArea className="max-h-[70vh]">
+                            <div className="p-4">
                                 <Button
                                     variant="ghost"
-                                    className="w-full justify-start font-normal"
+                                    className="w-full justify-start text-base font-semibold mb-4"
                                     onClick={() => handleFilterChange('category', 'all')}
                                 >
                                     همه دسته‌بندی‌ها
                                 </Button>
-                                {categories.map((c) => (
-                                    <Button
-                                        key={c.id}
-                                        variant="ghost"
-                                        className="w-full justify-start font-normal"
-                                        onClick={() => handleFilterChange('category', c.value)}
-                                    >
-                                        {c.name}
-                                    </Button>
-                                ))}
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-8">
+                                    {nestedCategories.map((category) => {
+                                        const Icon = categoryIcons[category.slug] || SlidersHorizontal;
+                                        return (
+                                            <div key={category.id}>
+                                                <button
+                                                    onClick={() => handleFilterChange('category', category.value)}
+                                                    className="flex items-center gap-2 w-full text-right font-semibold text-md mb-3 hover:text-primary transition-colors"
+                                                >
+                                                    <Icon className="h-5 w-5 text-primary flex-shrink-0" />
+                                                    <span>{category.name}</span>
+                                                </button>
+                                                <ul className="space-y-1.5 ps-2">
+                                                    {category.subCategories?.map(subCat => (
+                                                        <li key={subCat.id}>
+                                                            <button
+                                                                onClick={() => handleFilterChange('category', subCat.value)}
+                                                                className="text-sm text-muted-foreground hover:text-foreground transition-colors w-full text-right"
+                                                            >
+                                                                {subCat.name}
+                                                            </button>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
                             </div>
                         </ScrollArea>
                     </PopoverContent>
@@ -340,6 +387,7 @@ export default function HomePage() {
                     className="rounded-full shrink-0"
                     onClick={() => handleFilterChange('sort', filters.sort === 'newest' ? 'oldest' : 'newest')}
                 >
+                    <ArrowUpDown className="ms-2 h-4 w-4" />
                     {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
                 </Button>
             </div>
@@ -358,7 +406,7 @@ export default function HomePage() {
           {!loading && requests.length === 0 && (
             <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
-                <Button variant="link" className="mt-2" onClick={() => setFilters({location: 'کل ایران', category: 'all', sort: 'newest'})}>
+                <Button variant="link" className="mt-2" onClick={() => setFilters({location: 'همه ایران', category: 'all', sort: 'newest'})}>
                     تلاش مجدد با حذف فیلترها
                 </Button>
             </div>
@@ -388,4 +436,3 @@ export default function HomePage() {
     </div>
   );
 }
-
