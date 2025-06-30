@@ -7,6 +7,7 @@ interface Filters {
   location: string;
   category: string;
   sort: 'newest' | 'oldest';
+  specificFilters: Record<string, string>;
 }
 
 interface FilterContextType {
@@ -21,6 +22,7 @@ export const FilterProvider = ({ children }: { children: React.ReactNode }) => {
     location: 'کل ایران',
     category: 'all',
     sort: 'newest',
+    specificFilters: {},
   });
 
   return (

@@ -242,7 +242,7 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
            <p><strong>دسته بندی:</strong> {formData.categoryPath}</p>
            {Object.keys(formData.specifics).length > 0 && <hr className="my-2"/>}
            {Object.entries(formData.specifics).map(([key, value]) => (
-                <p key={key}><strong>{selectedCategory?.specificFields?.find(f => f.name === key)?.label}:</strong> {value}</p>
+                <p key={key}><strong>{selectedCategory?.specificFields?.find(f => f.name === key)?.label || key}:</strong> {value}</p>
             ))}
            <hr className="my-2"/>
            <p><strong>موقعیت:</strong> {formData.location}</p>

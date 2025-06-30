@@ -28,13 +28,15 @@ import { Button } from '@/components/ui/button';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import 'dayjs/locale/fa';
-import type { Category } from '@/lib/constants';
+import type { Category, FormFieldDefinition } from '@/lib/constants';
 import { useFilters } from '@/contexts/FilterContext';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { CreateRequestWizard } from '@/components/create-request-wizard';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -101,13 +103,17 @@ export default function HomePage() {
   const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
   const { filters, setFilters } = useFilters();
 
-  // State for Mega Menu
   const [isCategoryPopoverOpen, setCategoryPopoverOpen] = React.useState(false);
   const [activeCategoryId, setActiveCategoryId] = React.useState<string | null>(null);
 
   const activeCategory = activeCategoryId
     ? nestedCategories.find((c) => c.id === activeCategoryId)
     : null;
+    
+  const selectedCategory = React.useMemo(() => {
+    if (filters.category === 'all') return null;
+    return flatCategories.find(c => c.value === filters.category);
+  }, [filters.category, flatCategories]);
 
   React.useEffect(() => {
     if (!isCategoryPopoverOpen) {
@@ -115,17 +121,16 @@ export default function HomePage() {
     }
   }, [isCategoryPopoverOpen]);
 
-
   const categoryIcons: { [key: string]: React.ElementType } = {
-    'املاک': Home,
-    'وسایل-نقلیه': Car,
-    'لوازم-الکترونیکی': Laptop,
-    'مربوط-به-خانه': Armchair,
-    'خدمات': Wrench,
-    'وسایل-شخصی': Shirt,
-    'سرگرمی-و-فراغت': Ticket,
-    'اجتماعی': Users,
-    'استخدام-و-کاریابی': Briefcase,
+    'real-estate': Home,
+    'vehicles': Car,
+    'electronics': Laptop,
+    'home-appliances': Armchair,
+    'services': Wrench,
+    'personal-items': Shirt,
+    'entertainment': Ticket,
+    'social': Users,
+    'jobs': Briefcase,
   };
   
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
@@ -138,6 +143,7 @@ export default function HomePage() {
         sort: filters.sort,
         location: filters.location === 'همه ایران' ? null : filters.location,
         category: filters.category === 'all' ? null : filters.category,
+        specificFilters: filters.specificFilters,
       };
       
       const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
@@ -163,11 +169,11 @@ export default function HomePage() {
             setNestedCategories(fetchedCategories);
 
             const flattened: Category[] = [];
-            const flatten = (cats: Category[], prefix = '') => {
+            const flatten = (cats: Category[]) => {
                 for (const cat of cats) {
-                    flattened.push({ ...cat, name: `${prefix}${cat.name}` });
+                    flattened.push(cat);
                     if (cat.subCategories && cat.subCategories.length > 0) {
-                        flatten(cat.subCategories, `${prefix}— `);
+                        flatten(cat.subCategories);
                     }
                 }
             };
@@ -198,14 +204,36 @@ export default function HomePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
   
-  const handleFilterChange = (key: keyof typeof filters, value: string) => {
-    setFilters(prev => ({ ...prev, [key]: value as any }));
+  const handleFilterChange = (key: keyof Omit<typeof filters, 'specificFilters'>, value: string) => {
+    setFilters(prev => {
+        const newFilters = { ...prev, [key]: value as any };
+        if (key === 'category') {
+            newFilters.specificFilters = {}; // Reset specific filters on category change
+        }
+        return newFilters;
+    });
     if (key === 'category') {
         setCategoryPopoverOpen(false);
     }
   };
   
-  const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + (filters.location !== 'همه ایران' ? 1 : 0);
+  const handleSpecificFilterChange = (key: string, value: string) => {
+    setFilters(prev => ({
+        ...prev,
+        specificFilters: {
+            ...prev.specificFilters,
+            [key]: value,
+        },
+    }));
+  };
+  
+  const clearAllFilters = () => {
+    setFilters({location: 'همه ایران', category: 'all', sort: 'newest', specificFilters: {}});
+  }
+
+  const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + 
+                             (filters.location !== 'همه ایران' ? 1 : 0) +
+                             Object.values(filters.specificFilters || {}).filter(Boolean).length;
 
   const handleToast = (feature: string) => {
     toast({
@@ -213,6 +241,13 @@ export default function HomePage() {
       description: `ویژگی "${feature}" به زودی اضافه خواهد شد.`,
     });
   };
+  
+  const handleNotifClick = () => {
+    toast({
+        title: "قابلیت در حال توسعه",
+        description: "سیستم اعلان‌ها (نوتیف) به زودی فعال خواهد شد. شما می‌توانید برای فیلترهای موردنظرتان اشتراک ایجاد کنید تا از آگهی‌های جدید باخبر شوید."
+    });
+  }
 
   const dockItems = [
     { icon: Home, label: 'خانه', onClick: () => window.scrollTo(0, 0) },
@@ -226,40 +261,18 @@ export default function HomePage() {
     <div className="bg-muted/30" dir="rtl">
       {/* Filter Bar */}
       <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
-        <div className="container mx-auto flex h-16 max-w-7xl items-center gap-2 px-4">
+        <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
             <div className="flex items-center gap-2 overflow-x-auto py-2">
-                <Button className="bg-primary/90 text-primary-foreground hover:bg-primary shrink-0 rounded-full">
-                    <SlidersHorizontal className="ms-2 h-4 w-4" />
-                    همه فیلترها
-                    {activeFilterCount > 0 && (
-                        <Badge className="bg-background text-primary -me-1 ms-2">{activeFilterCount}</Badge>
-                    )}
-                </Button>
                 
-                <Separator orientation="vertical" className="h-8 mx-1" />
-
-                {filters.category !== 'all' && (
-                    <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
-                        دسته: {flatCategories.find(c => c.value === filters.category)?.name.replace(/— /g, '')}
-                        <button onClick={() => handleFilterChange('category', 'all')} className="rounded-full hover:bg-foreground/10 p-0.5">
-                            <X className="w-3.5 h-3.5" />
-                        </button>
-                    </Badge>
-                )}
-                {filters.location !== 'همه ایران' && (
-                    <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
-                        {filters.location}
-                        <button onClick={() => handleFilterChange('location', 'همه ایران')} className="rounded-full hover:bg-foreground/10 p-0.5">
-                            <X className="w-3.5 h-3.5" />
-                        </button>
-                    </Badge>
-                )}
-
-                {(filters.category !== 'all' || filters.location !== 'همه ایران') && <Separator orientation="vertical" className="h-8 mx-1" />}
-
                 <Popover open={isCategoryPopoverOpen} onOpenChange={setCategoryPopoverOpen}>
                     <PopoverTrigger asChild>
-                        <Button variant="outline" className="rounded-full shrink-0">دسته‌بندی</Button>
+                        <Button className="bg-primary/90 text-primary-foreground hover:bg-primary shrink-0 rounded-full">
+                            <SlidersHorizontal className="ms-2 h-4 w-4" />
+                            همه فیلترها
+                            {activeFilterCount > 0 && (
+                                <Badge className="bg-background text-primary -me-1 ms-2">{activeFilterCount}</Badge>
+                            )}
+                        </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-[90vw] max-w-5xl p-0" dir="rtl" align="start">
                         <div className="flex">
@@ -342,6 +355,58 @@ export default function HomePage() {
                     </PopoverContent>
                 </Popover>
 
+                <Separator orientation="vertical" className="h-8 mx-1" />
+
+                {/* Active Filters Display */}
+                {filters.category !== 'all' && (
+                    <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
+                        دسته: {flatCategories.find(c => c.value === filters.category)?.name.replace(/— /g, '')}
+                        <button onClick={() => handleFilterChange('category', 'all')} className="rounded-full hover:bg-foreground/10 p-0.5">
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    </Badge>
+                )}
+                {filters.location !== 'همه ایران' && (
+                    <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
+                        {filters.location}
+                        <button onClick={() => handleFilterChange('location', 'همه ایران')} className="rounded-full hover:bg-foreground/10 p-0.5">
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    </Badge>
+                )}
+
+                 {/* Dynamic Specific Filters */}
+                 {selectedCategory?.specificFields?.map((field: FormFieldDefinition) => (
+                    <div key={field.name} className="shrink-0">
+                        {field.type === 'select' ? (
+                             <Select dir="rtl" onValueChange={(value) => handleSpecificFilterChange(field.name, value)} value={filters.specificFilters?.[field.name] || ''}>
+                                <SelectTrigger className="rounded-full h-9 text-xs">
+                                    <SelectValue placeholder={field.label} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {field.options?.map(option => (
+                                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        ) : (
+                            <Input
+                                type={field.type}
+                                placeholder={field.label}
+                                className="rounded-full h-9 text-xs"
+                                value={filters.specificFilters?.[field.name] || ''}
+                                onChange={(e) => handleSpecificFilterChange(field.name, e.target.value)}
+                            />
+                        )}
+                    </div>
+                ))}
+                
+                {activeFilterCount > 0 && (
+                  <Button variant="ghost" size="sm" className="text-xs rounded-full" onClick={clearAllFilters}>پاک کردن همه</Button>
+                )}
+
+                <Separator orientation="vertical" className="h-8 mx-1" />
+
                 <Button
                     variant="outline"
                     className="rounded-full shrink-0"
@@ -349,6 +414,11 @@ export default function HomePage() {
                 >
                     <ArrowUpDown className="ms-2 h-4 w-4" />
                     {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
+                </Button>
+                
+                <Button variant="outline" className="rounded-full shrink-0" onClick={handleNotifClick}>
+                    <Bell className="ms-2 h-4 w-4" />
+                    نوتیف
                 </Button>
             </div>
         </div>
@@ -366,7 +436,7 @@ export default function HomePage() {
           {!loading && requests.length === 0 && (
             <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
-                <Button variant="link" className="mt-2" onClick={() => setFilters({location: 'همه ایران', category: 'all', sort: 'newest'})}>
+                <Button variant="link" className="mt-2" onClick={clearAllFilters}>
                     تلاش مجدد با حذف فیلترها
                 </Button>
             </div>

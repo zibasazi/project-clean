@@ -35,7 +35,7 @@ const FilterSchema = z.object({
   category: z.string().optional().nullable(),
   location: z.string().optional().nullable(),
   sort: z.enum(['newest', 'oldest']).default('newest'),
-  specificFilters: z.record(z.any()).optional(),
+  specificFilters: z.record(z.string()).optional(),
 });
 
 type GetRequestsParams = z.infer<typeof FilterSchema>;
@@ -323,225 +323,151 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
 
 const categoryCollection = collection(db, 'categories');
 
-const initialCategories = [
+const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
   {
     name: 'املاک',
+    slug: 'real-estate',
     subCategories: [
       {
         name: 'فروش مسکونی',
+        slug: 'residential-sale',
         subCategories: [
           { 
             name: 'آپارتمان',
+            slug: 'apartment-sale',
             specificFields: [
               { name: 'area', label: 'متراژ (متر مربع)', type: 'number', placeholder: 'مثلاً: ۱۲۰' },
               { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
-                  { value: '1', label: 'یک' },
-                  { value: '2', label: 'دو' },
-                  { value: '3', label: 'سه' },
-                  { value: '4', label: 'چهار یا بیشتر' },
+                  { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
+                  { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
               ]},
               { name: 'year', label: 'سال ساخت', type: 'number', placeholder: 'مثلاً: ۱۳۹۵' },
+              { name: 'floor', label: 'طبقه', type: 'number', placeholder: 'مثلاً: ۳'},
             ]
           },
-          { name: 'خانه و ویلا' },
-          { name: 'زمین و کلنگی' },
+          { 
+            name: 'خانه و ویلا',
+            slug: 'villa-sale',
+            specificFields: [
+              { name: 'buildingArea', label: 'متراژ بنا (متر)', type: 'number', placeholder: 'مثلاً: ۲۵۰' },
+              { name: 'landArea', label: 'متراژ زمین (متر)', type: 'number', placeholder: 'مثلاً: ۱۰۰۰' },
+              { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
+                  { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
+                  { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
+              ]},
+              { name: 'year', label: 'سال ساخت', type: 'number', placeholder: 'مثلاً: ۱۳۸۸' },
+            ]
+          },
+          { 
+            name: 'زمین و کلنگی',
+            slug: 'land-sale',
+            specificFields: [
+              { name: 'area', label: 'متراژ (متر مربع)', type: 'number', placeholder: 'مثلاً: ۵۰۰' },
+              { name: 'zoning', label: 'نوع کاربری', type: 'text', placeholder: 'مثلاً: مسکونی' },
+            ]
+          },
         ],
       },
       {
         name: 'اجاره مسکونی',
+        slug: 'residential-rent',
         subCategories: [
-          { name: 'آپارتمان' },
-          { name: 'خانه و ویلا' },
+          { name: 'آپارتمان', slug: 'apartment-rent' },
+          { name: 'خانه و ویلا', slug: 'villa-rent' },
         ],
       },
-      {
-        name: 'فروش اداری و تجاری',
-        subCategories: [
-            { name: 'دفتر کار و مطب' },
-            { name: 'مغازه و غرفه' },
-            { name: 'صنعتی، کشاورزی و تجاری' },
-        ]
-      },
-      {
-        name: 'اجاره اداری و تجاری',
-        subCategories: [
-            { name: 'دفتر کار و مطب' },
-            { name: 'مغازه و غرفه' },
-            { name: 'صنعتی، کشاورزی و تجاری' },
-        ]
-      },
-      {
-        name: 'خدمات املاک',
-        subCategories: [
-            { name: 'آژانس املاک' },
-            { name: 'مشارکت در ساخت' },
-            { name: 'پیش‌فروش' },
-        ]
-      }
     ],
   },
   {
     name: 'وسایل نقلیه',
+    slug: 'vehicles',
     subCategories: [
         {
             name: 'خودرو',
+            slug: 'car',
             subCategories: [
                 { 
                   name: 'سواری',
+                  slug: 'car-ride',
                   specificFields: [
                     { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: پژو' },
                     { name: 'model', label: 'مدل', type: 'text', placeholder: 'مثلاً: پارس' },
                     { name: 'mileage', label: 'کارکرد (کیلومتر)', type: 'number', placeholder: 'مثلاً: ۱۰۰۰۰۰' },
+                    { name: 'color', label: 'رنگ', type: 'text', placeholder: 'مثلاً: سفید' },
                   ]
                 },
-                { name: 'سنگین' },
-                { name: 'کلاسیک' },
+                { name: 'سنگین', slug: 'car-heavy' },
+                { name: 'کلاسیک', slug: 'car-classic' },
             ]
         },
-        { name: 'موتورسیکلت' },
-        { name: 'قطعات یدکی و لوازم جانبی' },
-        { name: 'قایق و سایر وسایل نقلیه' }
+        { name: 'موتورسیکلت', slug: 'motorcycle' },
+        { name: 'قطعات یدکی', slug: 'spare-parts' },
+        { name: 'قایق', slug: 'boat' }
     ]
   },
   {
     name: 'لوازم الکترونیکی',
+    slug: 'electronics',
     subCategories: [
         {
             name: 'موبایل و تبلت',
+            slug: 'mobile-tablet',
             subCategories: [
-                { name: 'گوشی موبایل' },
-                { name: 'تبلت' },
-                { name: 'لوازم جانبی موبایل و تبلت' },
+                { 
+                  name: 'گوشی موبایل',
+                  slug: 'mobile-phone',
+                  specificFields: [
+                    { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Apple' },
+                    { name: 'storage', label: 'حافظه داخلی', type: 'text', placeholder: 'مثلاً: 256GB' },
+                    { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 8GB' },
+                    { name: 'color', label: 'رنگ', type: 'text', placeholder: 'مثلاً: Deep Purple' },
+                  ]
+                },
+                { name: 'تبلت', slug: 'tablet' },
+                { name: 'لوازم جانبی', slug: 'mobile-accessories' },
             ]
         },
         {
             name: 'رایانه',
+            slug: 'computer',
             subCategories: [
-                { name: 'رایانه رومیزی' },
-                { name: 'لپ‌تاپ' },
-                { name: 'قطعات و لوازم جانبی رایانه' },
+                { name: 'رایانه رومیزی', slug: 'desktop-computer' },
+                { 
+                  name: 'لپ‌تاپ',
+                  slug: 'laptop',
+                  specificFields: [
+                    { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Asus' },
+                    { name: 'cpu', label: 'پردازنده', type: 'text', placeholder: 'مثلاً: Core i7' },
+                    { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 16GB' },
+                    { name: 'storage', label: 'حافظه داخلی', type: 'text', placeholder: 'مثلاً: 1TB SSD' },
+                  ]
+                },
+                { name: 'قطعات و لوازم جانبی', slug: 'computer-parts' },
             ]
         },
-        { name: 'کنسول، بازی‌ ویدئویی و آنلاین' },
-        { name: 'صوتی و تصویری' },
-        { name: 'تلفن رومیزی' }
+        { name: 'کنسول بازی', slug: 'game-console' },
     ]
   },
-  {
-    name: 'مربوط به خانه',
-    subCategories: [
-        {
-            name: 'وسایل و تزئینات خانه',
-            subCategories: [
-                { name: 'مبلمان و جلو مبلی' },
-                { name: 'نور و روشنایی' },
-                { name: 'فرش و گلیم' },
-                { name: 'کمد و بوفه' },
-                { name: 'تخت و سرویس خواب' },
-            ]
-        },
-        {
-            name: 'وسایل آشپزخانه',
-            subCategories: [
-                { name: 'لوازم پخت‌وپز' },
-                { name: 'ظروف' },
-                { name: 'یخچال و فریزر' },
-                { name: 'ماشین ظرفشویی و لباسشویی' },
-            ]
-        },
-        { name: 'ابزار و وسایل ساختمانی' },
-        { name: 'تهویه و سرمایش و گرمایش' }
-    ]
-  },
-  {
-    name: 'خدمات',
-    subCategories: [
-        { name: 'موتور و ماشین' },
-        { name: 'پذیرایی/مراسم' },
-        { name: 'خدمات رایانه‌ای و موبایل' },
-        { name: 'مالی/حسابداری/بیمه' },
-        { name: 'حمل و نقل' },
-        { name: 'آرایشگری و زیبایی' },
-        { name: 'نظافت' },
-        { name: 'باغبانی و درختکاری' },
-        { name: 'آموزشی' }
-    ]
-  },
-  {
-    name: 'وسایل شخصی',
-    subCategories: [
-        { name: 'کیف، کفش و لباس' },
-        { name: 'زیورآلات و اکسسوری' },
-        { name: 'آرایشی، بهداشتی و درمانی' },
-        {
-            name: 'وسایل بچه و اسباب‌بازی',
-            subCategories: [
-                { name: 'اسباب‌بازی' },
-                { name: 'کالسکه و لوازم کودک' },
-                { name: 'صندلی بچه' },
-            ]
-        },
-    ]
-  },
-  {
-    name: 'سرگرمی و فراغت',
-    subCategories: [
-        { name: 'بلیط' },
-        { name: 'تور و چارتر' },
-        { name: 'کتاب و مجله' },
-        { name: 'دوچرخه/اسکیت/اسکوتر' },
-        { name: 'حیوانات و لوازم' },
-        { name: 'ورزش و تناسب اندام' },
-        { name: 'آلات موسیقی' },
-    ]
-  },
-  {
-    name: 'اجتماعی',
-    subCategories: [
-        {
-            name: 'رویداد',
-            subCategories: [
-                { name: 'همایش و کنفرانس' },
-                { name: 'ورزشی' },
-                { name: 'فرهنگی و هنری' },
-            ]
-        },
-        { name: 'داوطلبانه' },
-        { name: 'گم‌شده‌ها' },
-    ]
-  },
-  {
-    name: 'استخدام و کاریابی',
-    subCategories: [
-      { name: 'اداری و مدیریت' },
-      { name: 'سرایداری و نظافت' },
-      { name: 'رایانه و فناوری اطلاعات' },
-      { name: 'مالی و حسابداری و حقوقی' },
-      { name: 'بازاریابی و فروش' },
-      { name: 'صنعتی و فنی و مهندسی' },
-      { name: 'آموزشی' },
-      { name: 'حمل و نقل' },
-      { name: 'درمانی و زیبایی و بهداشتی' },
-      { name: 'هنری و رسانه' },
-    ]
-  }
+  { name: 'مربوط به خانه', slug: 'home-appliances' },
+  { name: 'خدمات', slug: 'services' },
+  { name: 'وسایل شخصی', slug: 'personal-items' },
+  { name: 'سرگرمی و فراغت', slug: 'entertainment' },
+  { name: 'اجتماعی', slug: 'social' },
+  { name: 'استخدام و کاریابی', slug: 'jobs' },
 ];
 
 async function seedInitialCategories() {
   const batch = writeBatch(db);
 
-  const addCategoryRecursive = (categoryData: any, parentId: string | null = null) => {
+  const addCategoryRecursive = (categoryData: any, parentId: string | null = null, parentSlug: string = '') => {
     const newDocRef = doc(categoryCollection); // Client-side ID generation
-    const slug = categoryData.name.toLowerCase()
-      .replace(/\s+/g, '-') 
-      .replace(/[^a-z0-9-آ-ی]/g, '')
-      .replace(/--+/g, '-'); 
+    const currentSlug = parentSlug ? `${parentSlug}-${categoryData.slug}` : categoryData.slug;
 
     const newCategory = {
       name: categoryData.name,
       label: categoryData.name,
-      value: slug,
-      slug: slug,
+      value: currentSlug,
+      slug: currentSlug,
       parentId: parentId,
       description: categoryData.description || null,
       specificFields: categoryData.specificFields || [],
@@ -550,7 +476,7 @@ async function seedInitialCategories() {
 
     if (categoryData.subCategories) {
       categoryData.subCategories.forEach((subCat: any) => {
-        addCategoryRecursive(subCat, newDocRef.id);
+        addCategoryRecursive(subCat, newDocRef.id, currentSlug);
       });
     }
   };
