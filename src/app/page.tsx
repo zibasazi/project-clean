@@ -21,6 +21,7 @@ import {
   Briefcase,
   ChevronLeft,
   AlertCircle,
+  ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Dock } from '@/components/ui/dock-two';
@@ -48,30 +49,33 @@ function RequestCard({ request }: { request: RequestData }) {
   const formattedDate = dayjs(request.timestamp).fromNow();
 
   return (
-    <Card className="overflow-hidden shadow-lg transition-shadow hover:shadow-xl border-border/50">
-      <CardHeader className="flex flex-row items-center gap-4 p-4">
-        <Avatar>
-          <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
-          <AvatarFallback>{request.avatarFallback}</AvatarFallback>
-        </Avatar>
-        <div className="flex-1">
-          <p className="font-semibold">{request.userName}</p>
-          <p className="text-xs text-muted-foreground">{formattedDate}</p>
-        </div>
-        <Badge variant="outline">{request.location}</Badge>
-      </CardHeader>
-      <CardContent className="p-4 pt-0">
-        <p className="font-semibold text-base mb-2">{request.title}</p>
-        <p className="text-sm leading-relaxed whitespace-pre-line">
-          {request.description}
-        </p>
-      </CardContent>
-      <CardFooter className="p-4 pt-0">
-         <Button variant="secondary" size="sm" asChild>
-          <Link href={`/requests/${request.id}`}>ارسال پیشنهاد</Link>
-        </Button>
-      </CardFooter>
-    </Card>
+    <Link href={`/requests/${request.id}`} className="block group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-lg transition-transform duration-200 ease-in-out hover:-translate-y-1">
+      <Card className="overflow-hidden shadow-lg h-full flex flex-col border-border/50 transition-shadow hover:shadow-xl">
+        <CardHeader className="flex flex-row items-center gap-4 p-4">
+          <Avatar>
+            <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
+            <AvatarFallback>{request.avatarFallback}</AvatarFallback>
+          </Avatar>
+          <div className="flex-1 overflow-hidden">
+            <p className="font-semibold truncate">{request.userName}</p>
+            <p className="text-xs text-muted-foreground">{formattedDate}</p>
+          </div>
+          <Badge variant="outline">{request.location}</Badge>
+        </CardHeader>
+        <CardContent className="p-4 pt-0 flex-grow">
+          <p className="font-semibold text-base mb-2">{request.title}</p>
+          <p className="text-sm leading-relaxed whitespace-pre-line line-clamp-3">
+            {request.description}
+          </p>
+        </CardContent>
+        <CardFooter className="p-4 pt-0">
+          <div className="text-primary text-sm font-semibold flex items-center gap-1">
+              <span>مشاهده جزئیات</span>
+              <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+          </div>
+        </CardFooter>
+      </Card>
+    </Link>
   );
 }
 
