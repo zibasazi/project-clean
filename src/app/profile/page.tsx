@@ -1,13 +1,13 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import { useRouter } from 'next/navigation';
 import { auth, db } from '@/lib/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
-import { ArrowLeft, User, Package, Rocket, Shield, LogOut, Phone } from 'lucide-react';
+import { ArrowLeft, User, Package, Rocket, Shield, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -26,15 +26,21 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUserRole } from '@/hooks/useUserRole';
 
-function ProfileRequestItem({ request }: { request: RequestData }) {
-    const title = request.description.split('\n')[0];
-    const truncatedTitle = title.length > 50 ? `${title.substring(0, 50)}...` : title;
+// Helper function to truncate text
+const getTruncatedTitle = (description: string, length = 40) => {
+    if (!description) return '';
+    const title = description.split('\n')[0];
+    return title.length > length ? `${title.substring(0, length)}...` : title;
+}
 
+// Sub-component for a single request item in the list
+function ProfileRequestItem({ request }: { request: RequestData }) {
+    const title = getTruncatedTitle(request.description, 50);
     return (
         <Link href={`/requests/${request.id}`} className="block w-full">
             <div className="p-3 rounded-lg hover:bg-muted/50 transition-colors border border-border/30 flex justify-between items-center">
                 <div>
-                    <p className="font-semibold text-sm text-foreground truncate">{truncatedTitle}</p>
+                    <p className="font-semibold text-sm text-foreground truncate">{title}</p>
                     <p className="text-xs text-muted-foreground mt-1">{request.category}</p>
                 </div>
                 {request.jumps && request.jumps > 0 && (
@@ -48,48 +54,52 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
     );
 }
 
+// Main component for the entire profile page
 export default function ProfilePage() {
-    const { user, userProfile, loading } = useUserRole();
+    const { user, userProfile, loading: authLoading } = useUserRole();
     const router = useRouter();
     const { toast } = useToast();
-    
-    const requestsRef = collection(db, 'requests');
-    const userRequestsQuery = user ? query(requestsRef, where('userId', '==', user.uid), orderBy('timestamp', 'desc')) : null;
+
+    // Data fetching for user's requests
+    const userRequestsQuery = useMemo(() => {
+        return user ? query(collection(db, 'requests'), where('userId', '==', user.uid), orderBy('timestamp', 'desc')) : null;
+    }, [user]);
     const [myRequestsSnapshot, myRequestsLoading] = useCollection(userRequestsQuery);
     
-    const myRequests = React.useMemo(() => {
+    // Process the fetched requests
+    const myRequests = useMemo(() => {
         if (!myRequestsSnapshot) return [];
-        return myRequestsSnapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-                ...data,
-                id: doc.id,
-                timestamp: data.timestamp?.toMillis() || Date.now(),
-            } as RequestData
-        });
+        return myRequestsSnapshot.docs.map(doc => ({
+            ...doc.data(),
+            id: doc.id,
+            timestamp: doc.data().timestamp?.toMillis() || Date.now(),
+        })) as RequestData[];
     }, [myRequestsSnapshot]);
 
+    // State for the jump purchase form
     const [selectedRequestId, setSelectedRequestId] = useState<string>('');
     const [selectedJumpPackage, setSelectedJumpPackage] = useState<'10' | '100'>('10');
 
+    // Effect to redirect if not logged in
     useEffect(() => {
-        if (!loading && !user) {
+        if (!authLoading && !user) {
             router.push('/');
         }
-    }, [user, loading, router]);
+    }, [user, authLoading, router]);
     
+    // Effect to pre-select the first request in the dropdown
     useEffect(() => {
         if (myRequests.length > 0 && !selectedRequestId) {
             setSelectedRequestId(myRequests[0].id);
         }
     }, [myRequests, selectedRequestId]);
 
-
+    // Handlers
     const handlePurchaseJumps = () => {
        toast({
            title: "در حال توسعه",
            description: "قابلیت خرید پرش به زودی فعال خواهد شد."
-       })
+       });
     };
 
     const handleSignOut = async () => {
@@ -100,15 +110,12 @@ export default function ProfilePage() {
         });
         router.push('/');
     };
-
-    const getTruncatedTitle = (description: string) => {
-      const title = description.split('\n')[0];
-      return title.length > 40 ? `${title.substring(0, 40)}...` : title;
-    }
     
     const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'super-admin';
+    const isLoading = authLoading || myRequestsLoading;
 
-    if (loading || myRequestsLoading) {
+    // Loading State UI
+    if (isLoading) {
         return (
             <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
                 <div className="w-full max-w-2xl space-y-6">
@@ -116,6 +123,7 @@ export default function ProfilePage() {
                         <Skeleton className="h-6 w-48" />
                         <Skeleton className="h-9 w-20" />
                     </div>
+                    {/* Profile Card Skeleton */}
                     <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
                         <CardHeader className="bg-card dark:bg-muted/20 p-5 sm:p-6 border-b text-center">
                             <Skeleton className="w-24 h-24 sm:w-32 sm:h-32 rounded-full mx-auto" />
@@ -131,6 +139,7 @@ export default function ProfilePage() {
                              </div>
                         </CardContent>
                     </Card>
+                    {/* Jumps Card Skeleton */}
                      <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
                         <CardHeader className="p-5 sm:p-6">
                             <Skeleton className="h-7 w-48" />
@@ -147,33 +156,35 @@ export default function ProfilePage() {
         );
     }
     
+    // Render nothing if user data is not available after loading
     if (!user || !userProfile) return null;
 
+    // Main component render
     return (
         <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
             <div className="w-full max-w-2xl space-y-6">
                  <div className="flex justify-between items-center mb-2">
-                    <Link href="/" className="inline-flex items-center text-sm text-primary hover:text-primary/80 transition-colors">
-                        <ArrowLeft className="h-4 w-4 me-2" />
-                        بازگشت به صفحه اصلی
-                    </Link>
+                    <Button asChild variant="ghost" size="sm" className="text-primary hover:text-primary/80">
+                        <Link href="/">
+                            <ArrowLeft className="h-4 w-4 me-2" />
+                            بازگشت به صفحه اصلی
+                        </Link>
+                    </Button>
                     <Button variant="outline" size="sm" onClick={handleSignOut}>
                         <LogOut className="h-4 w-4 me-2" />
                         خروج
                     </Button>
                 </div>
 
+                {/* Profile Card */}
                 <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
                     <CardHeader className="bg-card dark:bg-muted/20 p-5 sm:p-6 border-b text-center">
-                        <div className="relative w-24 h-24 sm:w-32 sm:h-32 mx-auto">
-                            <Avatar className="w-full h-full border-4 border-background shadow-lg">
-                                <AvatarImage src={user.photoURL || undefined} alt={user.displayName || 'User'} data-ai-hint="person portrait" />
-                                <AvatarFallback>
-                                    {userProfile.displayName?.charAt(0) || <User className="h-1/2 w-1/2" />}
-                                </AvatarFallback>
-                            </Avatar>
-                        </div>
-
+                        <Avatar className="w-24 h-24 sm:w-32 sm:h-32 mx-auto border-4 border-background shadow-lg">
+                            <AvatarImage src={user.photoURL || undefined} alt={user.displayName || 'User'} data-ai-hint="person portrait" />
+                            <AvatarFallback>
+                                {userProfile.displayName?.charAt(0) || <User className="h-1/2 w-1/2" />}
+                            </AvatarFallback>
+                        </Avatar>
                         <div className="mt-4">
                             <CardTitle className="text-xl sm:text-2xl font-bold text-foreground">
                                 {userProfile.displayName}
@@ -191,9 +202,7 @@ export default function ProfilePage() {
                         <Separator className="mb-4 bg-border/50" />
                         {myRequests.length > 0 ? (
                             <div className="space-y-3 max-h-[40vh] overflow-y-auto px-1">
-                                {myRequests.map(req => (
-                                    <ProfileRequestItem key={req.id} request={req} />
-                                ))}
+                                {myRequests.map(req => <ProfileRequestItem key={req.id} request={req} />)}
                             </div>
                         ) : (
                             <div className="text-center py-8 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">
@@ -206,6 +215,7 @@ export default function ProfilePage() {
                     </CardContent>
                 </Card>
 
+                {/* Jumps Purchase Card */}
                 <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
                     <CardHeader className="p-5 sm:p-6">
                         <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
@@ -217,26 +227,22 @@ export default function ProfilePage() {
                     <CardContent className="p-5 sm:p-6 pt-0 space-y-6">
                         <div className="space-y-2">
                            <Label htmlFor="request-select">انتخاب آگهی</Label>
-                           <Select dir="rtl" value={selectedRequestId} onValueChange={setSelectedRequestId}>
+                           <Select dir="rtl" value={selectedRequestId} onValueChange={setSelectedRequestId} disabled={myRequests.length === 0}>
                                 <SelectTrigger id="request-select">
                                     <SelectValue placeholder="یک آگهی را انتخاب کنید..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {myRequests.length > 0 ? myRequests.map(req => (
+                                    {myRequests.map(req => (
                                         <SelectItem key={req.id} value={req.id}>
                                             {getTruncatedTitle(req.description)}
                                         </SelectItem>
-                                    )) : (
-                                        <SelectItem value="none" disabled>شما درخواستی برای انتخاب ندارید.</SelectItem>
-                                    )}
+                                    ))}
                                 </SelectContent>
                            </Select>
                         </div>
-
                         <div className="space-y-3">
                            <Label>انتخاب بسته پرش</Label>
                            <RadioGroup 
-                                defaultValue="10" 
                                 value={selectedJumpPackage}
                                 onValueChange={(value: '10' | '100') => setSelectedJumpPackage(value)} 
                                 className="grid grid-cols-1 sm:grid-cols-2 gap-4"
@@ -257,7 +263,6 @@ export default function ProfilePage() {
                                 </Label>
                            </RadioGroup>
                         </div>
-
                         <Button 
                             className="w-full h-11 text-base" 
                             onClick={handlePurchaseJumps}
@@ -268,6 +273,7 @@ export default function ProfilePage() {
                     </CardContent>
                 </Card>
 
+                {/* Admin Panel Card */}
                 {isAdmin && (
                     <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
                         <CardHeader>

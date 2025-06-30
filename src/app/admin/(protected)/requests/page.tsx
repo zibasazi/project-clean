@@ -30,24 +30,30 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
 dayjs.extend(jalaliday);
+dayjs.locale('fa'); // Set locale globally once
 
-const RequestTableRow = ({ request, onDelete, onTruncate }: { request: RequestData, onDelete: (id: string) => void, onTruncate: (text: string, length?: number) => string }) => {
-  const [formattedDate, setFormattedDate] = React.useState('');
+const getTruncatedText = (text: string, length = 50) => {
+    if (!text) return '';
+    if (text.length <= length) return text;
+    return text.substring(0, length) + '...';
+};
 
-  React.useEffect(() => {
-    if (request.timestamp) {
-      setFormattedDate(dayjs(request.timestamp.toDate()).calendar('jalali').locale('fa').format('YYYY/MM/DD'));
-    }
-  }, [request.timestamp]);
-
+// Moved RequestTableRow to be a stateless component that receives all its data as props.
+const RequestTableRow = ({ 
+    request, 
+    onDelete 
+}: { 
+    request: RequestData & { formattedDate: string }, // Expect pre-formatted date
+    onDelete: (id: string) => void 
+}) => {
   return (
     <TableRow>
-      <TableCell className="font-medium">{onTruncate(request.description.split('\n')[0])}</TableCell>
+      <TableCell className="font-medium">{getTruncatedText(request.description.split('\n')[0])}</TableCell>
       <TableCell>{request.userName}</TableCell>
       <TableCell>
-        <Badge variant="outline">{onTruncate(request.category, 25)}</Badge>
+        <Badge variant="outline">{getTruncatedText(request.category, 25)}</Badge>
       </TableCell>
-      <TableCell>{formattedDate || '...'}</TableCell>
+      <TableCell>{request.formattedDate}</TableCell>
       <TableCell>
         <Badge variant={request.jumps && request.jumps > 0 ? "default" : "secondary"}>
           {request.jumps && request.jumps > 0 ? "دارای پرش" : "عادی"}
@@ -72,68 +78,80 @@ const RequestTableRow = ({ request, onDelete, onTruncate }: { request: RequestDa
   );
 };
 
-
 export default function AdminRequestsPage() {
   const { toast } = useToast();
-  const [requests, setRequests] = React.useState<RequestData[]>([]);
+  const [requests, setRequests] = React.useState<Array<RequestData & { formattedDate: string }>>([]);
   const [loading, setLoading] = React.useState(true);
   const [lastDoc, setLastDoc] = React.useState<QueryDocumentSnapshot | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
   
   const PAGE_SIZE = 20;
 
-  const fetchRequests = async () => {
+  // Centralized fetch function to avoid repetition
+  const fetchRequests = React.useCallback(async (lastVisibleDoc: QueryDocumentSnapshot | null = null) => {
+    if (loading && lastVisibleDoc) return; // Prevent multiple simultaneous fetches for pagination
     setLoading(true);
+
     try {
-      const requestsCollection = collection(db, 'requests');
-      const q = query(requestsCollection, orderBy('timestamp', 'desc'), limit(PAGE_SIZE));
-      const querySnapshot = await getDocs(q);
+        const requestsCollection = collection(db, 'requests');
+        let q = query(requestsCollection, orderBy('timestamp', 'desc'), limit(PAGE_SIZE));
+        
+        if(lastVisibleDoc) {
+            q = query(q, startAfter(lastVisibleDoc));
+        }
 
-      const newRequests = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })) as RequestData[];
-      setRequests(newRequests);
-      setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
-      setHasMore(querySnapshot.docs.length === PAGE_SIZE);
+        const querySnapshot = await getDocs(q);
+
+        const newRequests = querySnapshot.docs.map(doc => {
+            const data = doc.data();
+            const timestamp = data.timestamp?.toDate() || new Date(data.timestamp); // Handle both Timestamp and serialized number
+            return {
+                ...data,
+                id: doc.id,
+                formattedDate: dayjs(timestamp).format('YYYY/MM/DD'), // Format date here
+            } as RequestData & { formattedDate: string };
+        });
+
+        if (lastVisibleDoc) {
+            setRequests(prev => [...prev, ...newRequests]);
+        } else {
+            setRequests(newRequests);
+        }
+
+        setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
+        setHasMore(querySnapshot.docs.length === PAGE_SIZE);
     } catch (error) {
-      console.error("Error fetching requests: ", error);
-      toast({ title: "خطا", description: "مشکلی در دریافت درخواست‌ها پیش آمد.", variant: "destructive" });
+        console.error("Error fetching requests: ", error);
+        toast({ title: "خطا", description: "مشکلی در دریافت درخواست‌ها پیش آمد.", variant: "destructive" });
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
-  };
-
-  const fetchMoreRequests = async () => {
-    if (!lastDoc || !hasMore || loading) return;
-    setLoading(true);
-    try {
-      const requestsCollection = collection(db, 'requests');
-      const q = query(requestsCollection, orderBy('timestamp', 'desc'), startAfter(lastDoc), limit(PAGE_SIZE));
-      const querySnapshot = await getDocs(q);
-
-      const newRequests = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })) as RequestData[];
-      setRequests(prev => [...prev, ...newRequests]);
-      setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
-      setHasMore(querySnapshot.docs.length === PAGE_SIZE);
-    } catch (error) {
-      console.error("Error fetching more requests: ", error);
-      toast({ title: "خطا", description: "مشکلی در دریافت ادامه لیست پیش آمد.", variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [loading, toast]);
   
   React.useEffect(() => {
     fetchRequests();
-  }, []);
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Initial fetch only
+
+  const fetchMoreRequests = () => {
+    if (!lastDoc || !hasMore || loading) return;
+    fetchRequests(lastDoc);
+  };
 
   const handleDelete = async (id: string) => {
+    // Optimistic UI update
+    const originalRequests = [...requests];
+    setRequests(prev => prev.filter(req => req.id !== id));
+
     try {
       await deleteDoc(doc(db, 'requests', id));
-      setRequests(prev => prev.filter(req => req.id !== id));
       toast({
         title: "درخواست حذف شد",
-        description: `درخواست با شناسه ${id} با موفقیت حذف گردید.`,
+        description: `درخواست با موفقیت حذف گردید.`,
       });
     } catch (e) {
+      // Revert if deletion fails
+      setRequests(originalRequests);
       console.error("Error deleting document: ", e);
       toast({
         title: "خطا در حذف",
@@ -143,11 +161,7 @@ export default function AdminRequestsPage() {
     }
   };
 
-  const getTruncatedText = (text: string, length = 50) => {
-    if (!text) return '';
-    if (text.length <= length) return text;
-    return text.substring(0, length) + '...';
-  }
+  const tableIsLoading = loading && requests.length === 0;
 
   return (
     <div dir="rtl">
@@ -184,7 +198,7 @@ export default function AdminRequestsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading && requests.length === 0 && Array.from({ length: 5 }).map((_, i) => (
+              {tableIsLoading && Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
                     <TableCell><Skeleton className="h-4 w-[250px]" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
@@ -199,7 +213,6 @@ export default function AdminRequestsPage() {
                   key={request.id} 
                   request={request} 
                   onDelete={handleDelete} 
-                  onTruncate={getTruncatedText} 
                 />
               ))}
               {!loading && requests.length === 0 && (

@@ -34,16 +34,17 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 
 dayjs.extend(jalaliday);
+dayjs.locale('fa'); // Set locale globally once
 
-const UserTableRow = ({ user, currentUserProfile, onRoleChange }: { user: UserProfile, currentUserProfile: UserProfile | null, onRoleChange: (uid: string, newRole: 'admin' | 'user') => void }) => {
-  const [formattedDate, setFormattedDate] = React.useState('');
-
-  React.useEffect(() => {
-    if (user.createdAt?.toDate) {
-      setFormattedDate(dayjs(user.createdAt.toDate()).calendar('jalali').locale('fa').format('YYYY/MM/DD'));
-    }
-  }, [user.createdAt]);
-
+const UserTableRow = ({ 
+    user, 
+    currentUserProfile, 
+    onRoleChange 
+}: { 
+    user: UserProfile & { formattedDate: string }, 
+    currentUserProfile: UserProfile | null, 
+    onRoleChange: (uid: string, newRole: 'admin' | 'user') => void 
+}) => {
   const canManage = currentUserProfile?.role === 'super-admin' && user.role !== 'super-admin';
 
   const roleBadges = {
@@ -62,7 +63,7 @@ const UserTableRow = ({ user, currentUserProfile, onRoleChange }: { user: UserPr
       </TableCell>
       <TableCell className="font-medium">{user.displayName}</TableCell>
       <TableCell>{user.email}</TableCell>
-      <TableCell>{formattedDate || '...'}</TableCell>
+      <TableCell>{user.formattedDate || '...'}</TableCell>
       <TableCell>
         {roleBadges[user.role] || <Badge variant="secondary">{user.role}</Badge>}
       </TableCell>
@@ -104,76 +105,90 @@ const UserTableRow = ({ user, currentUserProfile, onRoleChange }: { user: UserPr
 export default function AdminUsersPage() {
   const { toast } = useToast();
   const { userProfile: currentUserProfile, loading: roleLoading } = useUserRole();
-  const [users, setUsers] = React.useState<UserProfile[]>([]);
+  const [users, setUsers] = React.useState<Array<UserProfile & { formattedDate: string }>>([]);
   const [collectionLoading, setCollectionLoading] = React.useState(true);
   const [lastDoc, setLastDoc] = React.useState<QueryDocumentSnapshot | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
   
   const PAGE_SIZE = 20;
 
-  const fetchUsers = async () => {
+  const fetchUsers = React.useCallback(async (lastVisibleDoc: QueryDocumentSnapshot | null = null) => {
+    if (collectionLoading && lastVisibleDoc) return;
     setCollectionLoading(true);
+    
     try {
-      const usersCollection = collection(db, 'users');
-      const q = query(usersCollection, orderBy('createdAt', 'desc'), limit(PAGE_SIZE));
-      const querySnapshot = await getDocs(q);
+        const usersCollection = collection(db, 'users');
+        let q = query(usersCollection, orderBy('createdAt', 'desc'), limit(PAGE_SIZE));
+        
+        if (lastVisibleDoc) {
+            q = query(q, startAfter(lastVisibleDoc));
+        }
 
-      const newUsers = querySnapshot.docs.map(doc => ({ ...doc.data(), uid: doc.id })) as UserProfile[];
-      setUsers(newUsers);
-      setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
-      setHasMore(querySnapshot.docs.length === PAGE_SIZE);
+        const querySnapshot = await getDocs(q);
+
+        const newUsers = querySnapshot.docs.map(doc => {
+            const data = doc.data() as UserProfile;
+            const timestamp = data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt);
+            return {
+                ...data,
+                uid: doc.id,
+                formattedDate: dayjs(timestamp).format('YYYY/MM/DD'),
+            } as UserProfile & { formattedDate: string };
+        });
+
+        if (lastVisibleDoc) {
+            setUsers(prev => [...prev, ...newUsers]);
+        } else {
+            setUsers(newUsers);
+        }
+        
+        setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
+        setHasMore(querySnapshot.docs.length === PAGE_SIZE);
+
     } catch (error) {
-      console.error("Error fetching users: ", error);
-      toast({ title: "خطا", description: "مشکلی در دریافت لیست کاربران پیش آمد.", variant: "destructive" });
+        console.error("Error fetching users: ", error);
+        toast({ title: "خطا", description: "مشکلی در دریافت لیست کاربران پیش آمد.", variant: "destructive" });
     } finally {
-      setCollectionLoading(false);
+        setCollectionLoading(false);
     }
-  };
+  }, [collectionLoading, toast]);
 
-  const fetchMoreUsers = async () => {
-    if (!lastDoc || !hasMore || collectionLoading) return;
-    setCollectionLoading(true);
-    try {
-      const usersCollection = collection(db, 'users');
-      const q = query(usersCollection, orderBy('createdAt', 'desc'), startAfter(lastDoc), limit(PAGE_SIZE));
-      const querySnapshot = await getDocs(q);
-
-      const newUsers = querySnapshot.docs.map(doc => ({ ...doc.data(), uid: doc.id })) as UserProfile[];
-      setUsers(prev => [...prev, ...newUsers]);
-      setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
-      setHasMore(querySnapshot.docs.length === PAGE_SIZE);
-    } catch (error) {
-      console.error("Error fetching more users: ", error);
-      toast({ title: "خطا", description: "مشکلی در دریافت ادامه لیست کاربران پیش آمد.", variant: "destructive" });
-    } finally {
-      setCollectionLoading(false);
-    }
-  };
 
   React.useEffect(() => {
     fetchUsers();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Initial fetch only
 
-  const loading = roleLoading || collectionLoading;
+  const fetchMoreUsers = () => {
+    if (!lastDoc || !hasMore || collectionLoading) return;
+    fetchUsers(lastDoc);
+  };
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'user') => {
     if (currentUserProfile?.role !== 'super-admin') {
       toast({ title: "دسترسی غیرمجاز", description: "شما اجازه تغییر نقش کاربران را ندارید.", variant: "destructive" });
       return;
     }
+
+    const originalUsers = [...users];
+    setUsers(prevUsers => prevUsers.map(u => u.uid === uid ? { ...u, role: newRole } : u));
+    
     try {
       const userDocRef = doc(db, 'users', uid);
       await updateDoc(userDocRef, { role: newRole });
-      setUsers(prevUsers => prevUsers.map(u => u.uid === uid ? { ...u, role: newRole } : u));
       toast({
         title: "نقش کاربر تغییر کرد",
         description: `نقش کاربر با موفقیت به ${newRole === 'admin' ? 'ادمین' : 'کاربر'} تغییر یافت.`,
       });
     } catch (e) {
+      setUsers(originalUsers);
       console.error("Error updating user role: ", e);
       toast({ title: "خطا در تغییر نقش", description: "مشکلی در هنگام به‌روزرسانی نقش کاربر پیش آمد.", variant: "destructive" });
     }
   };
+  
+  const isLoading = roleLoading || collectionLoading;
+  const tableIsLoading = isLoading && users.length === 0;
 
   return (
     <div dir="rtl">
@@ -206,7 +221,7 @@ export default function AdminUsersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading && users.length === 0 && Array.from({ length: 5 }).map((_, i) => (
+              {tableIsLoading && Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
                     <TableCell><Skeleton className="h-9 w-9 rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-[120px]" /></TableCell>
@@ -224,7 +239,7 @@ export default function AdminUsersPage() {
                   onRoleChange={handleRoleChange}
                 />
               ))}
-               {!loading && users.length === 0 && (
+               {!isLoading && users.length === 0 && (
                 <TableRow>
                     <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
                         هیچ کاربری یافت نشد.
@@ -235,8 +250,8 @@ export default function AdminUsersPage() {
           </Table>
           {hasMore && (
             <div className="flex justify-center mt-6">
-                <Button onClick={fetchMoreUsers} disabled={loading}>
-                    {loading ? 'در حال بارگذاری...' : 'بارگذاری موارد بیشتر'}
+                <Button onClick={fetchMoreUsers} disabled={isLoading}>
+                    {isLoading ? 'در حال بارگذاری...' : 'بارگذاری موارد بیشتر'}
                 </Button>
             </div>
            )}
