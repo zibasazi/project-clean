@@ -19,12 +19,15 @@ import {
   type QueryDocumentSnapshot,
   addDoc,
   serverTimestamp,
+  setDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import type { UserProfile } from '@/lib/mock-requests'; // Changed import
 import { z } from 'zod';
 import type { Category } from '@/lib/constants';
+import type { Message } from '@/lib/chat-types';
 
 const PAGE_SIZE = 15;
 
@@ -356,7 +359,6 @@ const CreateCategorySchema = z.object({
   slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
   parentId: z.string().nullable().optional(),
   description: z.string().optional(),
-  // For now, we are not managing specificFields via UI, so it is omitted from schema.
 });
 
 export async function createCategory(data: z.infer<typeof CreateCategorySchema>): Promise<{ success: boolean; message: string }> {
@@ -374,13 +376,13 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
   try {
     await addDoc(categoryCollection, {
       name: validatedData.data.name,
-      label: validatedData.data.name, // For compatibility
-      value: validatedData.data.slug, // For compatibility
+      label: validatedData.data.name, 
+      value: validatedData.data.slug, 
       slug: validatedData.data.slug,
       parentId: validatedData.data.parentId || null,
       description: validatedData.data.description || null,
-      specificFields: [], // Default to empty array
-      subCategories: [], // Default to empty array
+      specificFields: [], 
+      subCategories: [], 
     });
     return { success: true, message: 'دسته‌بندی با موفقیت ایجاد شد.' };
   } catch (error) {
@@ -438,4 +440,114 @@ export async function deleteCategory(id: string): Promise<{ success: boolean; me
     console.error("Error deleting category:", error);
     return { success: false, message: "مشکلی در حذف دسته‌بندی پیش آمد." };
   }
+}
+
+// --- CHAT ACTIONS ---
+
+const getChatDocId = (uid1: string, uid2: string) => [uid1, uid2].sort().join('_');
+
+/**
+ * Gets an existing chat between two users or creates a new one.
+ */
+export async function getOrCreateChat(uid1: string, uid2: string): Promise<string> {
+    const chatId = getChatDocId(uid1, uid2);
+    const chatRef = doc(db, 'chats', chatId);
+    
+    try {
+        const chatSnap = await getDoc(chatRef);
+        if (chatSnap.exists()) {
+            return chatId;
+        } else {
+            // Create chat document
+            await setDoc(chatRef, {
+                users: [uid1, uid2],
+                createdAt: serverTimestamp(),
+                lastMessage: null,
+            });
+            return chatId;
+        }
+    } catch (error) {
+        console.error("Error getting or creating chat:", error);
+        throw new Error("Could not initiate chat session.");
+    }
+}
+
+
+/**
+ * Sends a message in a specific chat.
+ */
+const SendMessageSchema = z.object({
+  chatId: z.string(),
+  senderId: z.string(),
+  text: z.string().min(1),
+  type: z.enum(['text', 'image', 'audio', 'video']).default('text'),
+  mediaUrl: z.string().optional(),
+  replyTo: z.object({
+    messageId: z.string(),
+    text: z.string(),
+    senderName: z.string(),
+  }).optional(),
+});
+type SendMessageData = z.infer<typeof SendMessageSchema>;
+
+export async function sendMessage(data: SendMessageData): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    const validation = SendMessageSchema.safeParse(data);
+    if (!validation.success) {
+        console.error("Invalid message data:", validation.error);
+        return { success: false, error: "Invalid message data." };
+    }
+    
+    const { chatId, ...messageData } = validation.data;
+    const messagesColRef = collection(db, `chats/${chatId}/messages`);
+    const chatDocRef = doc(db, 'chats', chatId);
+
+    try {
+        const docRef = await addDoc(messagesColRef, {
+            ...messageData,
+            timestamp: serverTimestamp(),
+        });
+
+        // Update last message on chat document for previews
+        await updateDoc(chatDocRef, {
+            lastMessage: {
+                text: messageData.text,
+                senderId: messageData.senderId,
+                timestamp: serverTimestamp(),
+            },
+        });
+
+        return { success: true, messageId: docRef.id };
+    } catch (error) {
+        console.error("Error sending message:", error);
+        return { success: false, error: "Failed to send message." };
+    }
+}
+
+/**
+ * Fetches messages for a given chat ID.
+ */
+export async function getChatMessages(chatId: string): Promise<Message[]> {
+    if (!chatId) return [];
+    
+    const messagesColRef = collection(db, `chats/${chatId}/messages`);
+    const q = query(messagesColRef, orderBy('timestamp', 'asc'), limit(50));
+    
+    try {
+        const querySnapshot = await getDocs(q);
+        return querySnapshot.docs.map(docSnap => {
+            const data = docSnap.data();
+            return {
+                id: docSnap.id,
+                senderId: data.senderId,
+                text: data.text,
+                timestamp: (data.timestamp as Timestamp)?.toDate() || new Date(),
+                type: data.type,
+                replyTo: data.replyTo,
+                mediaUrl: data.mediaUrl,
+            } as Message;
+        });
+    } catch (error) {
+        console.error("Error fetching chat messages:", error);
+        return [];
+    }
 }
