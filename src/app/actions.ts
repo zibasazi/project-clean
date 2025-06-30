@@ -330,7 +330,19 @@ const initialCategories = [
       {
         name: 'فروش مسکونی',
         subCategories: [
-          { name: 'آپارتمان' },
+          { 
+            name: 'آپارتمان',
+            specificFields: [
+              { name: 'area', label: 'متراژ (متر مربع)', type: 'number', placeholder: 'مثلاً: ۱۲۰' },
+              { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
+                  { value: '1', label: 'یک' },
+                  { value: '2', label: 'دو' },
+                  { value: '3', label: 'سه' },
+                  { value: '4', label: 'چهار یا بیشتر' },
+              ]},
+              { name: 'year', label: 'سال ساخت', type: 'number', placeholder: 'مثلاً: ۱۳۹۵' },
+            ]
+          },
           { name: 'خانه و ویلا' },
           { name: 'زمین و کلنگی' },
         ],
@@ -374,7 +386,14 @@ const initialCategories = [
         {
             name: 'خودرو',
             subCategories: [
-                { name: 'سواری' },
+                { 
+                  name: 'سواری',
+                  specificFields: [
+                    { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: پژو' },
+                    { name: 'model', label: 'مدل', type: 'text', placeholder: 'مثلاً: پارس' },
+                    { name: 'mileage', label: 'کارکرد (کیلومتر)', type: 'number', placeholder: 'مثلاً: ۱۰۰۰۰۰' },
+                  ]
+                },
                 { name: 'سنگین' },
                 { name: 'کلاسیک' },
             ]
@@ -524,8 +543,8 @@ async function seedInitialCategories() {
       value: slug,
       slug: slug,
       parentId: parentId,
-      description: null,
-      specificFields: [],
+      description: categoryData.description || null,
+      specificFields: categoryData.specificFields || [],
     };
     batch.set(newDocRef, newCategory);
 

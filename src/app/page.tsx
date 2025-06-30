@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { getRequests, createRequest, getCategories } from '@/app/actions';
+import { getRequests, getCategories } from '@/app/actions';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -20,26 +20,11 @@ import {
   Users,
   Briefcase,
   ChevronLeft,
-  ArrowLeft
 } from 'lucide-react';
 import Link from 'next/link';
 import { Dock } from '@/components/ui/dock-two';
 import { useToast } from '@/hooks/use-toast';
-import { 
-  Sheet, 
-  SheetContent, 
-  SheetHeader, 
-  SheetTitle, 
-  SheetDescription,
-  SheetFooter
-} from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import 'dayjs/locale/fa';
@@ -49,90 +34,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
+import { CreateRequestWizard } from '@/components/create-request-wizard';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
-
-const requestFormSchema = z.object({
-  description: z.string().min(10, "توضیحات باید حداقل ۱۰ کاراکتر باشد."),
-  location: z.string().min(1, "موقعیت الزامی است."),
-});
-
-type RequestFormValues = z.infer<typeof requestFormSchema>;
-
-function RequestFormSheet({ open, onOpenChange, onFormSubmit }: { open: boolean, onOpenChange: (open: boolean) => void, onFormSubmit: () => void }) {
-  const { toast } = useToast();
-  const [isSubmitting, setIsSubmitting] = React.useState(false);
-
-  const form = useForm<RequestFormValues>({
-    resolver: zodResolver(requestFormSchema),
-    defaultValues: {
-      description: '',
-      location: '',
-    },
-  });
-
-  const onSubmit = async (data: RequestFormValues) => {
-    setIsSubmitting(true);
-    const result = await createRequest({
-      ...data,
-      category: 'عمومی', // Placeholder category
-      specifics: {},
-      jumps: 0,
-    });
-    setIsSubmitting(false);
-
-    if (result.success) {
-      toast({ title: "موفق", description: result.message });
-      onFormSubmit(); // Callback to refresh the feed
-      onOpenChange(false); // Close the sheet
-      form.reset();
-    } else {
-      toast({ title: "خطا", description: result.message, variant: "destructive" });
-    }
-  };
-  
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="rounded-t-2xl p-4 sm:p-6" dir="rtl">
-        <SheetHeader>
-          <SheetTitle>ثبت درخواست جدید</SheetTitle>
-          <SheetDescription>
-            نیازمندی خود را با جزئیات کامل ثبت کنید تا بهترین پیشنهادها را دریافت کنید.
-          </SheetDescription>
-        </SheetHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-4">
-          <div className="space-y-2">
-            <Label htmlFor="description">توضیحات کامل</Label>
-            <Textarea 
-              id="description" 
-              placeholder="مثال: به یک توسعه‌دهنده React برای یک پروژه سه ماهه نیازمندم..." 
-              rows={4}
-              {...form.register('description')}
-            />
-            {form.formState.errors.description && <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>}
-          </div>
-           <div className="space-y-2">
-            <Label htmlFor="location">موقعیت</Label>
-            <Input 
-              id="location" 
-              placeholder="مثال: تهران، سعادت‌آباد" 
-              {...form.register('location')}
-            />
-            {form.formState.errors.location && <p className="text-xs text-destructive">{form.formState.errors.location.message}</p>}
-          </div>
-          <SheetFooter>
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="animate-spin -ml-1 mr-3 h-5 w-5" />}
-              {isSubmitting ? 'در حال ثبت...' : 'ثبت درخواست'}
-            </Button>
-          </SheetFooter>
-        </form>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
 
 function RequestCard({ request }: { request: RequestData }) {
   const formattedDate = dayjs(request.timestamp).fromNow();
@@ -483,13 +388,12 @@ export default function HomePage() {
          <Dock items={dockItems} />
        </div>
 
-       <RequestFormSheet 
+       <CreateRequestWizard 
         open={isSheetOpen} 
         onOpenChange={setIsSheetOpen} 
         onFormSubmit={() => fetchRequests(null, true)}
+        categories={nestedCategories}
       />
     </div>
   );
-
-    
-
+}
