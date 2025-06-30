@@ -46,13 +46,21 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   hasMore: boolean;
 }> {
   try {
+    const requestsCollection = collection(db, 'requests');
+    // One-time check to seed requests if the collection is empty
+    const countSnapshot = await getCountFromServer(requestsCollection);
+    if (countSnapshot.data().count === 0) {
+        console.log("Requests collection is empty, seeding initial data...");
+        await seedInitialRequests();
+    }
+    
     const validatedParams = FilterSchema.safeParse(params);
     if (!validatedParams.success) {
       throw new Error('Invalid request parameters');
     }
     const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
 
-    const requestsCollection = collection(db, 'requests');
+    
     let q: Query = query(requestsCollection);
 
     if (category && category !== 'all') {
@@ -323,6 +331,105 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
 
 const categoryCollection = collection(db, 'categories');
 
+async function seedInitialRequests() {
+    const batch = writeBatch(db);
+    const requestsCollection = collection(db, 'requests');
+    const mockUser = {
+      userId: 'mock-user-id-12345',
+      userName: 'کاربر تستی',
+      avatarImage: `https://placehold.co/100x100.png?text=${encodeURIComponent('کاربر')}`,
+      avatarFallback: 'ک',
+    };
+
+    const mockRequestsData = [
+    {
+      category: 'وسایل نقلیه / خودرو / سواری',
+      description: 'خریدار پژو ۲۰۶ تیپ ۵، رنگ سفید، کارکرد زیر ۱۰۰ هزار کیلومتر، مدل بالای ۹۸. فنی سالم و بدون رنگ.',
+      location: 'تهران',
+      jumps: 5,
+      specifics: { brand: 'پژو', model: '۲۰۶ تیپ ۵', mileage: '100000', color: 'سفید' },
+    },
+    {
+      category: 'املاک / فروش مسکونی / آپارتمان',
+      description: 'نیازمند آپارتمان دو خوابه در منطقه سعادت آباد تهران، با پارکینگ و آسانسور. نورگیر عالی و دسترسی مناسب.',
+      location: 'تهران',
+      jumps: 0,
+      specifics: { area: '110', rooms: '2', year: '1398', floor: '4' },
+    },
+    {
+      category: 'لوازم الکترونیکی / رایانه / لپ‌تاپ',
+      description: 'به دنبال لپ‌تاپ MacBook Air M1 با حافظه ۵۱۲ گیگ هستم. تمیز و بدون خط و خش باشد. جعبه و لوازم کامل.',
+      location: 'اصفهان',
+      jumps: 2,
+      specifics: { brand: 'Apple', cpu: 'M1', ram: '8GB', storage: '512GB SSD' },
+    },
+    {
+      category: 'استخدام و کاریابی / رایانه و فناوری اطلاعات',
+      description: 'به یک توسعه دهنده فرانت‌اند مسلط به React و Next.js برای یک پروژه بلندمدت نیازمندیم. امکان دورکاری فراهم است. ارسال رزومه الزامی است.',
+      location: 'کل ایران',
+      jumps: 0,
+      specifics: {},
+    },
+    {
+      category: 'املاک / اجاره مسکونی / خانه و ویلا',
+      description: 'نیازمند اجاره ویلای دوخوابه استخردار در شمال، نزدیک به دریا برای آخر هفته. منطقه رامسر یا متل قو.',
+      location: 'مازندران',
+      jumps: 0,
+      specifics: { buildingArea: '150', landArea: '500', rooms: '2' },
+    },
+    {
+      category: 'خدمات / نظافت',
+      description: 'نیاز به نظافت کامل منزل دو خوابه واقع در پونک. شامل شستشوی دیوارها و پنجره‌ها.',
+      location: 'تهران',
+      jumps: 0,
+      specifics: {},
+    },
+    {
+      category: 'وسایل شخصی / کیف، کفش و لباس',
+      description: 'خریدار کتونی نایکی سایز ۴۲ مردانه، مدل ایرفورس. رنگ سفید یا مشکی.',
+      location: 'شیراز',
+      jumps: 0,
+      specifics: {},
+    },
+    {
+      category: 'لوازم الکترونیکی / موبایل و تبلت / گوشی موبایل',
+      description: 'خریدار گوشی سامسونگ S23 Ultra در حد نو، بدون هیچگونه خط و خش و با سلامت باتری بالای ۹۵ درصد.',
+      location: 'مشهد',
+      jumps: 1,
+      specifics: { brand: 'Samsung', storage: '256GB', ram: '12GB', color: 'مشکی' },
+    },
+    {
+      category: 'املاک / فروش مسکونی / زمین و کلنگی',
+      description: 'خریدار زمین مسکونی با ابعاد مناسب جهت ساخت ویلا در اطراف کردان. دسترسی به آب و برق داشته باشد.',
+      location: 'البرز',
+      jumps: 0,
+      specifics: { area: '400', zoning: 'مسکونی' },
+    },
+    {
+      category: 'سرگرمی و فراغت / کتاب و مجله',
+      description: 'به دنبال مجموعه کامل کتاب‌های هری پاتر با ترجمه ویدا اسلامیه هستم. نسخه تمیز و سالم.',
+      location: 'کل ایران',
+      jumps: 0,
+      specifics: {},
+    },
+  ];
+
+    for (const reqData of mockRequestsData) {
+        const docRef = doc(requestsCollection); // auto-generate ID
+        batch.set(docRef, {
+            ...reqData,
+            userId: mockUser.userId,
+            userName: mockUser.userName,
+            avatarImage: mockUser.avatarImage,
+            avatarFallback: mockUser.avatarFallback,
+            timestamp: new Timestamp(Math.floor(Date.now() / 1000) - Math.floor(Math.random() * 30 * 24 * 60 * 60), 0), // Random timestamp in the last 30 days
+        });
+    }
+
+    await batch.commit();
+    console.log("Firestore requests seeded successfully.");
+}
+
 const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
   {
     name: 'املاک',
@@ -372,8 +479,30 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
         name: 'اجاره مسکونی',
         slug: 'residential-rent',
         subCategories: [
-          { name: 'آپارتمان', slug: 'apartment-rent' },
-          { name: 'خانه و ویلا', slug: 'villa-rent' },
+          { 
+            name: 'آپارتمان', 
+            slug: 'apartment-rent',
+            specificFields: [
+              { name: 'area', label: 'متراژ (متر مربع)', type: 'number', placeholder: 'مثلاً: ۱۲۰' },
+              { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
+                  { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
+                  { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
+              ]},
+              { name: 'floor', label: 'طبقه', type: 'number', placeholder: 'مثلاً: ۳'},
+            ]
+          },
+          { 
+            name: 'خانه و ویلا', 
+            slug: 'villa-rent',
+             specificFields: [
+              { name: 'buildingArea', label: 'متراژ بنا (متر)', type: 'number', placeholder: 'مثلاً: ۲۵۰' },
+              { name: 'landArea', label: 'متراژ زمین (متر)', type: 'number', placeholder: 'مثلاً: ۱۰۰۰' },
+              { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
+                  { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
+                  { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
+              ]},
+            ]
+          },
         ],
       },
     ],
