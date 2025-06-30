@@ -29,16 +29,18 @@ export default function ChatPage() {
     }
 
     setLoadingChats(true);
+    
+    // Query the user's subcollection of chats, which is more scalable.
     const q = query(
-      collection(db, 'chats'),
-      where('users', 'array-contains', userProfile.uid),
-      orderBy('lastMessage.timestamp', 'desc')
+      collection(db, `users/${userProfile.uid}/chats`)
     );
 
     const unsubscribe = onSnapshot(q, async (querySnapshot) => {
       const chatsDataPromises = querySnapshot.docs.map(async (docSnap) => {
-        const chatData = docSnap.data();
-        const companionUid = chatData.users.find((uid: string) => uid !== userProfile.uid);
+        // Data is from the user's sub-collection now.
+        const chatSubDocData = docSnap.data();
+        const companionUid = chatSubDocData.companionId;
+        
         if (!companionUid) return null;
 
         const userDocRef = doc(db, 'users', companionUid);
@@ -51,20 +53,30 @@ export default function ChatPage() {
           createdAt: userSnap.data().createdAt?.toMillis() || Date.now(),
         } as UserProfile;
 
-        const lastMessageData = chatData.lastMessage;
+        // lastMessage is available directly on the sub-collection doc.
+        const lastMessageData = chatSubDocData.lastMessage;
         
         return {
-          id: docSnap.id,
+          id: docSnap.id, // The doc ID is the chatId
           companion: companionProfile,
           lastMessage: lastMessageData ? {
             text: lastMessageData.text,
             senderId: lastMessageData.senderId,
-            timestamp: lastMessageData.timestamp?.toDate() || new Date(),
+            // Handle null or missing timestamps gracefully for sorting
+            timestamp: lastMessageData.timestamp?.toDate() || new Date(0),
           } : null,
         } as Chat;
       });
 
       const resolvedChats = (await Promise.all(chatsDataPromises)).filter(Boolean) as Chat[];
+      
+      // Sort on the client side to avoid complex indexing and show all chats
+      resolvedChats.sort((a, b) => {
+        const timeA = a.lastMessage?.timestamp.getTime() || 0;
+        const timeB = b.lastMessage?.timestamp.getTime() || 0;
+        return timeB - timeA;
+      });
+
       setChats(resolvedChats);
       setLoadingChats(false);
     }, (error) => {

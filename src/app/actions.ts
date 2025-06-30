@@ -153,22 +153,6 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     if (countSnapshot.data().count === 0) {
         console.log("Requests collection is empty, seeding initial data.");
         await seedInitialRequests();
-        // After seeding, return the mock data directly for immediate display
-        const paginatedMockRequests = mockRequestsData.slice(0, PAGE_SIZE).map((req, index) => ({
-          ...req,
-          id: `mock-id-${index}`,
-          userId: mockUser.userId,
-          userName: mockUser.userName,
-          avatarImage: mockUser.avatarImage,
-          avatarFallback: mockUser.avatarFallback,
-          timestamp: Date.now() - Math.floor(Math.random() * 30 * 24 * 60 * 60 * 1000),
-        }));
-        const hasMore = mockRequestsData.length > PAGE_SIZE;
-        return {
-          requests: paginatedMockRequests,
-          nextCursor: hasMore ? 'mock-cursor' : null,
-          hasMore: hasMore,
-        };
     }
     
     const validatedParams = FilterSchema.safeParse(params);
@@ -233,7 +217,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     return { requests, nextCursor, hasMore };
   } catch (error) {
-    console.error("⛔️ Firestore connection failed. Falling back to mock data. Please check your Firebase project setup and security rules. Error:", error);
+    console.error("⛔️ Firestore connection failed. Please check your Firebase project setup and security rules. Error:", error);
 
     const paginatedMockRequests = mockRequestsData.slice(0, PAGE_SIZE).map((req, index) => ({
       ...req,
@@ -842,8 +826,9 @@ export async function getOrCreateChat(uid1: string, uid2: string): Promise<strin
             const user1ChatRef = doc(db, `users/${uid1}/chats`, chatId);
             const user2ChatRef = doc(db, `users/${uid2}/chats`, chatId);
             const batch = writeBatch(db);
-            batch.set(user1ChatRef, { companionId: uid2 });
-            batch.set(user2ChatRef, { companionId: uid1 });
+            // Add lastMessage: null here to ensure the field exists for future queries/sorting
+            batch.set(user1ChatRef, { companionId: uid2, lastMessage: null });
+            batch.set(user2ChatRef, { companionId: uid1, lastMessage: null });
             await batch.commit();
 
             return chatId;
@@ -880,26 +865,45 @@ export async function sendMessage(data: SendMessageData): Promise<{ success: boo
     }
     
     const { chatId, ...messageData } = validation.data;
+    
+    // Get user IDs from chatId to update their respective subcollections
+    const userIds = chatId.split('_');
+    if (userIds.length !== 2) {
+        return { success: false, error: "Invalid chat ID format." };
+    }
+    const [uid1, uid2] = userIds;
+
     const messagesColRef = collection(db, `chats/${chatId}/messages`);
     const chatDocRef = doc(db, 'chats', chatId);
+    const user1ChatRef = doc(db, `users/${uid1}/chats`, chatId);
+    const user2ChatRef = doc(db, `users/${uid2}/chats`, chatId);
 
     try {
+        const batch = writeBatch(db);
         const timestamp = serverTimestamp();
-        const docRef = await addDoc(messagesColRef, {
+        
+        // 1. Add new message to the messages subcollection
+        const newMessageRef = doc(messagesColRef);
+        batch.set(newMessageRef, {
             ...messageData,
             timestamp,
         });
 
-        // Update last message on chat document for previews
-        await updateDoc(chatDocRef, {
-            lastMessage: {
-                text: messageData.text,
-                senderId: messageData.senderId,
-                timestamp,
-            },
-        });
+        // 2. Prepare the lastMessage payload
+        const lastMessagePayload = {
+            text: messageData.text,
+            senderId: messageData.senderId,
+            timestamp,
+        };
 
-        return { success: true, messageId: docRef.id };
+        // 3. Update last message on the main chat doc and both user-chat docs
+        batch.update(chatDocRef, { lastMessage: lastMessagePayload });
+        batch.update(user1ChatRef, { lastMessage: lastMessagePayload });
+        batch.update(user2ChatRef, { lastMessage: lastMessagePayload });
+
+        await batch.commit();
+
+        return { success: true, messageId: newMessageRef.id };
     } catch (error) {
         console.error("Error sending message:", error);
         return { success: false, error: "Failed to send message." };
