@@ -32,8 +32,8 @@ import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import 'dayjs/locale/fa';
 import type { Category } from '@/lib/constants';
-import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useFilters } from '@/contexts/FilterContext';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -168,12 +168,6 @@ function RequestCardSkeleton() {
   );
 }
 
-const initialFilters = {
-    location: 'همه ایران',
-    category: 'all',
-    sort: 'newest',
-};
-
 export default function HomePage() {
   const { toast } = useToast();
   const [requests, setRequests] = React.useState<RequestData[]>([]);
@@ -185,54 +179,32 @@ export default function HomePage() {
   const [isSheetOpen, setIsSheetOpen] = React.useState(false);
 
   const [categories, setCategories] = React.useState<Category[]>([]);
-  const [filters, setFilters] = React.useState(initialFilters);
+  const { filters, setFilters } = useFilters();
+  const initialFilters = {
+    location: 'کل ایران',
+    category: 'all',
+    sort: 'newest' as 'newest' | 'oldest',
+  };
 
-  const fetchCategoriesAndRequests = React.useCallback(async () => {
-      setLoading(true);
-      try {
-        const [fetchedCategories] = await Promise.all([
-          getCategories(),
-        ]);
-        
-        const flattened: Category[] = [];
-        const flatten = (cats: Category[], prefix = '') => {
-            for (const cat of cats) {
-                flattened.push({ ...cat, name: `${prefix}${cat.name}` });
-                if (cat.subCategories && cat.subCategories.length > 0) {
-                    flatten(cat.subCategories, `${prefix}— `);
-                }
-            }
-        };
-        flatten(fetchedCategories);
-        setCategories(flattened);
-        
-        await fetchRequests(null, true, initialFilters);
-
-      } catch (err) {
-        console.error("Error on initial load: ", err);
-        toast({ title: "خطا", description: "مشکلی در بارگذاری اولیه پیش آمد.", variant: "destructive" });
-      } finally {
-        setLoading(false);
-      }
-  }, []); // Eslint ignore is not needed, deps are empty
 
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false, activeFilters = filters) => {
     if (loading && !refresh) return;
-    if (refresh) {
-      setLoading(true);
-    }
     
+    const trigger = refresh || isSubmittingFilters;
+    if(trigger) setLoading(true);
+
+
     try {
       const params = {
         lastDocId: cursor,
-        sort: activeFilters.sort as 'newest' | 'oldest',
+        sort: activeFilters.sort,
         location: activeFilters.location === 'همه ایران' ? null : activeFilters.location,
         category: activeFilters.category === 'all' ? null : activeFilters.category,
       };
       
       const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
 
-      setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
+      setRequests(prev => (refresh || trigger) ? newRequests : [...prev, ...newRequests]);
       setNextCursor(newNextCursor);
       setHasMore(newHasMore);
 
@@ -240,42 +212,71 @@ export default function HomePage() {
       console.error("Error fetching requests: ", err);
       toast({ title: "خطا", description: "مشکلی در دریافت درخواست‌ها پیش آمد.", variant: "destructive" });
     } finally {
-      if (refresh) {
+      if (trigger) {
         setLoading(false);
+        if(isSubmittingFilters) setIsSubmittingFilters(false);
       }
     }
-  }, [loading, toast, filters]);
+  }, [loading, toast, filters, isSubmittingFilters]);
   
+  // Effect for initial data load
   React.useEffect(() => {
-    fetchCategoriesAndRequests();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const fetchInitialData = async () => {
+        setLoading(true);
+        try {
+            const fetchedCategories = await getCategories();
+            const flattened: Category[] = [];
+            const flatten = (cats: Category[], prefix = '') => {
+                for (const cat of cats) {
+                    flattened.push({ ...cat, name: `${prefix}${cat.name}` });
+                    if (cat.subCategories && cat.subCategories.length > 0) {
+                        flatten(cat.subCategories, `${prefix}— `);
+                    }
+                }
+            };
+            flatten(fetchedCategories);
+            setCategories(flattened);
+            await fetchRequests(null, true, filters);
+        } catch (err) {
+            console.error("Error on initial load: ", err);
+            toast({ title: "خطا", description: "مشکلی در بارگذاری اولیه پیش آمد.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    };
+    fetchInitialData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Effect for infinite scroll
   React.useEffect(() => {
-    if (inView && !loading && hasMore) {
+    if (inView && !loading && hasMore && !isSubmittingFilters) {
       fetchRequests(nextCursor);
     }
-  }, [inView, loading, hasMore, nextCursor, fetchRequests]);
+  }, [inView, loading, hasMore, nextCursor, fetchRequests, isSubmittingFilters]);
+
+  // Effect for filter changes
+  React.useEffect(() => {
+      if(!loading) { // Avoid fetching on initial mount if initial load is running
+        fetchRequests(null, true, filters);
+      }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters]);
   
   const handleFilterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmittingFilters(true);
-    fetchRequests(null, true, filters).finally(() => {
-        setIsSubmittingFilters(false);
-    });
+    // The useEffect listening on `filters` will trigger the fetch
   };
 
   const handleFilterChange = (key: keyof typeof filters, value: string) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
+    // We update the filters, which will trigger the useEffect for fetching
+    setFilters(prev => ({ ...prev, [key]: value as any }));
   };
 
   const handleResetFilters = () => {
     if (JSON.stringify(filters) === JSON.stringify(initialFilters)) return;
     setFilters(initialFilters);
-    setIsSubmittingFilters(true);
-    fetchRequests(null, true, initialFilters).finally(() => {
-        setIsSubmittingFilters(false);
-    });
   }
 
   const handleToast = (feature: string) => {
@@ -303,22 +304,7 @@ export default function HomePage() {
         {/* Filter Section */}
         <Card className="mb-6 p-4">
             <form onSubmit={handleFilterSubmit}>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {/* Location Filter */}
-                    <div className="space-y-1">
-                      <Label htmlFor="filter-location">موقعیت</Label>
-                      <Select dir="rtl" value={filters.location} onValueChange={(value) => handleFilterChange('location', value)}>
-                        <SelectTrigger id="filter-location">
-                          <SelectValue placeholder="انتخاب موقعیت..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="همه ایران">همه ایران</SelectItem>
-                          {IRAN_PROVINCES_CITIES.map(p => (
-                            <SelectItem key={p.name} value={p.name}>{p.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Category Filter */}
                     <div className="space-y-1">
                       <Label htmlFor="filter-category">دسته‌بندی</Label>
@@ -362,11 +348,11 @@ export default function HomePage() {
         </Card>
         
         <div className="space-y-4">
-          {loading && requests.length === 0 && Array.from({ length: 3 }).map((_, i) => (
+          {(loading || isSubmittingFilters) && requests.length === 0 && Array.from({ length: 3 }).map((_, i) => (
             <RequestCardSkeleton key={`skeleton-${i}`} />
           ))}
 
-          {!loading && requests.length === 0 && (
+          {!(loading || isSubmittingFilters) && requests.length === 0 && (
              <div className="text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
                 <Button variant="link" className="mt-2" onClick={handleResetFilters}>
@@ -379,7 +365,7 @@ export default function HomePage() {
             <RequestCard key={req.id} request={req} />
           ))}
 
-          {loading && requests.length > 0 && Array.from({ length: 2 }).map((_, i) => (
+          {(loading || isSubmittingFilters) && requests.length > 0 && Array.from({ length: 2 }).map((_, i) => (
             <RequestCardSkeleton key={`loading-more-${i}`} />
           ))}
         </div>

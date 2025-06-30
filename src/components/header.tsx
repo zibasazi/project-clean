@@ -17,6 +17,9 @@ import {
 import { AuthModal } from './auth-modal';
 import { auth } from '@/lib/firebase';
 import { LayoutDashboard, LogOut, User } from 'lucide-react';
+import { LocationSelector } from './location-selector';
+import { Separator } from './ui/separator';
+
 
 export function Header() {
   const { userProfile, loading } = useAuth();
@@ -43,10 +46,12 @@ export function Header() {
     <>
       <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-md" dir="rtl">
         <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4">
             <Link href="/" className="text-xl font-bold tracking-tight">
               نیازفایندر
             </Link>
+             <Separator orientation="vertical" className="h-6" />
+             <LocationSelector />
           </div>
 
           <div className="flex items-center gap-4">
