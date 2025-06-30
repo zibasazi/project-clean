@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 import {
   ArrowLeft,
   CalendarDays,
@@ -17,8 +18,9 @@ import {
   MessageSquareText,
   Phone,
   Send,
+  ListChecks,
 } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import 'dayjs/locale/fa';
@@ -37,6 +39,7 @@ import { useToast } from '@/hooks/use-toast';
 import { AuthModal } from '@/components/auth-modal';
 import { useAuth } from '@/hooks/useAuth';
 import type { Request as RequestData } from '@/lib/mock-requests';
+import { CATEGORIES, FormFieldDefinition } from '@/lib/constants';
 
 dayjs.extend(jalaliday);
 
@@ -73,6 +76,51 @@ export function RequestDetailClientPage({
       }
     }
   }, [request]);
+
+  const allSpecifics = useMemo(() => {
+    if (!request.specifics) return [];
+
+    const path = request.category.split(' > ');
+    const mainCat = CATEGORIES.find(c => c.label === path[0]);
+    if (!mainCat) return [];
+
+    let fields: FormFieldDefinition[] = [];
+    if (path.length > 1) {
+        const subCat = mainCat.subCategories?.find(sc => sc.label === path[1]);
+        fields = subCat?.specificFields || [];
+    } else {
+        fields = mainCat.specificFields || [];
+    }
+    
+    // Also consider general budget field if it exists
+    if (request.specifics.budget) {
+      fields.push({ name: 'budget', label: 'بودجه مدنظر', type: 'text' });
+    }
+
+    if (!fields) return [];
+    
+    const fieldMap = new Map(fields.map(f => [f.name, {label: f.label, options: f.options}]));
+
+    return Object.entries(request.specifics)
+        .map(([key, value]) => {
+            if (!value || !fieldMap.has(key)) return null;
+
+            const fieldInfo = fieldMap.get(key)!;
+            let displayValue = value;
+            
+            if (fieldInfo.options) {
+                const option = fieldInfo.options.find(opt => opt.value === value);
+                if(option) displayValue = option.label;
+            }
+
+            return {
+                label: fieldInfo.label,
+                value: displayValue
+            };
+        })
+        .filter(Boolean) as { label: string, value: string }[];
+  }, [request.specifics, request.category]);
+
 
   const handleOfferButtonClick = () => {
     if (!user) {
@@ -147,6 +195,25 @@ export function RequestDetailClientPage({
             <p className="text-sm sm:text-base text-foreground/80 dark:text-foreground/70 whitespace-pre-line leading-relaxed">
               {request.description}
             </p>
+
+            {allSpecifics.length > 0 && (
+              <>
+                <Separator className="my-6" />
+                <h3 className="text-base sm:text-lg font-semibold mb-4 text-foreground flex items-center">
+                  <ListChecks className="h-4 sm:h-5 w-4 sm:w-5 me-2 text-primary" />
+                  مشخصات تکمیلی:
+                </h3>
+                <ul className="space-y-2 text-sm text-foreground/90">
+                  {allSpecifics.map(({ label, value }) => (
+                    <li key={label} className="flex justify-between items-center p-3 rounded-lg bg-muted/40">
+                      <strong className="font-medium text-muted-foreground">{label}:</strong>
+                      <span className="font-semibold">{value}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
           </CardContent>
           {!isOwnRequest && (
             <CardFooter className="p-5 sm:p-6 bg-muted/10 dark:bg-muted/20 border-t">

@@ -30,6 +30,7 @@ const FilterSchema = z.object({
   category: z.string().optional().nullable(),
   location: z.string().optional().nullable(),
   sort: z.enum(['newest', 'oldest']).default('newest'),
+  specificFilters: z.record(z.any()).optional(),
 });
 
 type GetRequestsParams = z.infer<typeof FilterSchema>;
@@ -43,7 +44,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   if (!validatedParams.success) {
     throw new Error('Invalid request parameters');
   }
-  const { lastDocId, category, location, sort } = validatedParams.data;
+  const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
 
   const requestsCollection = collection(db, 'requests');
   let q: Query = query(requestsCollection);
@@ -57,6 +58,15 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   }
   if (location && location !== 'همه ایران') {
     q = query(q, where('location', '==', location));
+  }
+
+  if (specificFilters) {
+    for (const key in specificFilters) {
+      const value = specificFilters[key];
+      if (value && typeof value === 'string' && value.trim() !== '') {
+        q = query(q, where(`specifics.${key}`, '==', value));
+      }
+    }
   }
 
   const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
@@ -80,6 +90,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       ...data,
       id: docSnapshot.id,
       timestamp: data.timestamp.toMillis(),
+      specifics: data.specifics || {},
     } as RequestData;
   });
 

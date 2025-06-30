@@ -8,22 +8,23 @@ import type { Request as RequestData } from '@/lib/mock-requests';
 import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm } from '@/components/request-form';
 import { AuthModal } from '@/components/auth-modal';
-import { CATEGORIES } from '@/lib/constants';
+import { CATEGORIES, SubCategory, Category, FormFieldDefinition } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import { useAuth } from '@/hooks/useAuth';
 import { auth, db } from '@/lib/firebase';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
 import { 
   Dialog, 
   DialogContent, 
   DialogHeader, 
   DialogTitle, 
-  DialogDescription,
   DialogTrigger, 
   DialogClose,
-  DialogFooter
+  DialogFooter,
+  DialogDescription
 } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -40,6 +41,13 @@ import {
   DropdownMenuPortal,
   DropdownMenuSubContent
 } from '@/components/ui/dropdown-menu';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { ExpandableTabs } from '@/components/ui/expandable-tabs';
@@ -85,6 +93,7 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
   const [selectedLocation, setSelectedLocation] = React.useState("همه ایران"); 
   const [currentSort, setCurrentSort] = React.useState("جدیدترین");
   const [activeCategoryFilter, setActiveCategoryFilter] = React.useState<string | null>(null);
+  const [specificFilters, setSpecificFilters] = React.useState<Record<string, string>>({});
   
   // Modal State
   const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
@@ -115,7 +124,8 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
             lastDocId: cursor,
             category: activeCategoryFilter,
             location: selectedLocation,
-            sort: currentSort === 'قدیمی‌ترین' ? 'oldest' : 'newest'
+            sort: currentSort === 'قدیمی‌ترین' ? 'oldest' : 'newest',
+            specificFilters: specificFilters,
         });
 
         if (fetchMore) {
@@ -133,16 +143,53 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
     } finally {
         setLoading(false);
     }
-  }, [nextCursor, activeCategoryFilter, selectedLocation, currentSort, toast, loading]);
+  }, [nextCursor, activeCategoryFilter, selectedLocation, currentSort, specificFilters, toast, loading]);
   
-  // Effect for re-fetching on filter changes
+  const currentSpecificFields = React.useMemo(() => {
+    if (!activeCategoryFilter) return [];
+
+    const findFields = (): FormFieldDefinition[] => {
+        const parts = activeCategoryFilter.split(' > ');
+        const mainCatLabel = parts[0];
+        const subCatLabel = parts[1];
+
+        const category = CATEGORIES.find(c => c.label === mainCatLabel);
+        if (!category) return [];
+
+        if (subCatLabel) {
+            const subCategory = category.subCategories?.find(sc => sc.label === subCatLabel);
+            return subCategory?.specificFields || [];
+        }
+        
+        // Return no fields if only a main category with subcategories is selected
+        if (category.subCategories && category.subCategories.length > 0) {
+            return [];
+        }
+
+        // Return fields if a main category with no subcategories is selected
+        return category.specificFields || [];
+    };
+    return findFields();
+  }, [activeCategoryFilter]);
+  
+  React.useEffect(() => {
+      setSpecificFilters({});
+  }, [activeCategoryFilter]);
+
+  // Effect for re-fetching on filter changes (with debounce)
   React.useEffect(() => {
     if (isInitialRender.current) {
         isInitialRender.current = false;
         return;
     }
-    handleFetchRequests(false);
-  }, [activeCategoryFilter, selectedLocation, currentSort, handleFetchRequests]);
+    const handler = setTimeout(() => {
+        handleFetchRequests(false);
+    }, 500);
+
+    return () => {
+        clearTimeout(handler);
+    };
+  }, [activeCategoryFilter, selectedLocation, currentSort, specificFilters, handleFetchRequests]);
   
   // Effect for infinite scroll
   React.useEffect(() => {
@@ -193,6 +240,18 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
     setSelectedLocation(cityName);
     setIsLocationModalOpen(false);
     setLocationSearchTerm(''); 
+  };
+  
+  const handleSpecificFilterChange = (name: string, value: string) => {
+      setSpecificFilters(prev => {
+          const newFilters = { ...prev };
+          if (!value || value === 'all') {
+              delete newFilters[name];
+          } else {
+              newFilters[name] = value;
+          }
+          return newFilters;
+      });
   };
 
   const filteredLocations = React.useMemo(() => {
@@ -405,7 +464,7 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {activeCategoryFilter && (
+            {activeCategoryFilter ? (
               <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-medium text-primary sm:text-sm">
                 <ListChecks className="h-4 w-4" />
                 <span>{activeCategoryFilter}</span>
@@ -420,9 +479,7 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
                   <X className="h-4 w-4" />
                 </button>
               </div>
-            )}
-            
-            {!activeCategoryFilter && (
+            ) : (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
@@ -483,6 +540,45 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
             </DropdownMenu>
           </div>
         </div>
+
+        {currentSpecificFields.length > 0 && (
+          <div className="p-4 border-b border-border bg-muted/30">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {currentSpecificFields.map(field => (
+                <div key={field.name}>
+                  <Label htmlFor={`filter-${field.name}`} className="text-xs mb-1 block">{field.label}</Label>
+                  {field.type === 'select' && field.options ? (
+                    <Select
+                      value={specificFilters[field.name] || ''}
+                      onValueChange={value => handleSpecificFilterChange(field.name, value)}
+                    >
+                      <SelectTrigger id={`filter-${field.name}`} className="h-9 text-xs">
+                        <SelectValue placeholder={field.placeholder || 'انتخاب کنید...'} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">همه موارد</SelectItem>
+                        {field.options.map(option => (
+                          <SelectItem key={option.value} value={option.value} className="text-xs">
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      id={`filter-${field.name}`}
+                      type={field.type}
+                      placeholder={field.placeholder || ''}
+                      value={specificFilters[field.name] || ''}
+                      onChange={e => handleSpecificFilterChange(field.name, e.target.value)}
+                      className="h-9 text-xs"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 pb-28">
             {requests.length === 0 && !loading ? (

@@ -6,12 +6,13 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Badge } from '@/components/ui/badge';
 import { Clock, Rocket } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { faIR } from 'date-fns/locale';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAuth } from '@/hooks/useAuth';
+import { CATEGORIES, FormFieldDefinition } from '@/lib/constants';
 
 interface RequestMessageItemProps {
   request: RequestData;
@@ -41,6 +42,46 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
       }
     }
   }, [request.timestamp]);
+
+  const specificsForDisplay = useMemo(() => {
+      if (!request.specifics) return [];
+
+      const path = request.category.split(' > ');
+      const mainCat = CATEGORIES.find(c => c.label === path[0]);
+      if (!mainCat) return [];
+
+      let fields: FormFieldDefinition[] = [];
+      if (path.length > 1) {
+          const subCat = mainCat.subCategories?.find(sc => sc.label === path[1]);
+          fields = subCat?.specificFields || [];
+      } else {
+          fields = mainCat.specificFields || [];
+      }
+
+      if (!fields) return [];
+      
+      const fieldMap = new Map(fields.map(f => [f.name, {label: f.label, options: f.options}]));
+
+      return Object.entries(request.specifics)
+          .map(([key, value]) => {
+              if (!value || !fieldMap.has(key)) return null;
+
+              const fieldInfo = fieldMap.get(key)!;
+              let displayValue = value;
+              
+              if (fieldInfo.options) {
+                  const option = fieldInfo.options.find(opt => opt.value === value);
+                  if(option) displayValue = option.label;
+              }
+
+              return {
+                  label: fieldInfo.label,
+                  value: displayValue
+              };
+          })
+          .filter(Boolean)
+          .slice(0, 3) as { label: string, value: string }[];
+  }, [request.specifics, request.category]);
 
   const categoryPath = request.category;
   const title = truncateText(request.description.split('\n')[0], 60);
@@ -116,6 +157,16 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
           <p className="text-sm text-foreground/80 dark:text-gray-200 leading-relaxed whitespace-pre-line">
             {displayDescription} 
           </p>
+          {specificsForDisplay.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-border/20">
+              {specificsForDisplay.map(({ label, value }) => (
+                <Badge key={label} variant="outline" className="font-normal text-xs py-1 px-2">
+                  <span className="text-muted-foreground ms-1">{label}:</span>
+                  <span className="font-medium">{value}</span>
+                </Badge>
+              ))}
+            </div>
+          )}
         </CardContent>
         
         <CardFooter className="p-3 bg-muted/10 dark:bg-zinc-700/50 border-t border-border/20 dark:border-zinc-600/50 flex items-center justify-between">

@@ -14,6 +14,7 @@ export type Request = {
   location: string;
   jumps?: number;
   isOwnRequest?: boolean; // This will be calculated on the client
+  specifics?: { [key: string]: any }; // Structured data for specific fields
 };
 
 // This file is now only used for type definition.

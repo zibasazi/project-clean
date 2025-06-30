@@ -240,32 +240,21 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
     }
     const fullCategoryPath = subCategoryLabel ? `${categoryLabel} > ${subCategoryLabel}` : categoryLabel;
 
-    let specificDetails = "";
-    if (categoryObj) {
-        const fieldsToShow = data.subCategory 
-            ? categoryObj.subCategories?.find(sc => sc.value === data.subCategory)?.specificFields
-            : categoryObj.specificFields;
-        
-        if (fieldsToShow) {
-            specificDetails = fieldsToShow
-                .map(field => {
-                    const value = data[field.name as keyof RequestFormValues];
-                    if (value && typeof value === 'string' && value.trim() !== '') {
-                        const optionLabel = field.options?.find(opt => opt.value === value)?.label;
-                        return `${field.label}: ${optionLabel || value}`;
-                    }
-                    return null;
-                })
-                .filter(Boolean)
-                .join('\n');
+    const { category, subCategory, description, location, addJumps, budget, ...rest } = data;
+
+    const specifics: { [key: string]: any } = {};
+    const specificFieldNames = currentSpecificFields.map(f => f.name);
+
+    for (const key in rest) {
+        const value = rest[key as keyof typeof rest];
+        if (specificFieldNames.includes(key) && value) {
+            specifics[key] = value;
         }
     }
-     if (data.budget && !(data.mortgageAmount || data.rentAmount)) {
-       const budgetLine = `بودجه مدنظر: ${data.budget}`;
-       specificDetails = specificDetails ? `${specificDetails}\n${budgetLine}` : budgetLine;
+    
+    if (data.budget && shouldShowGeneralBudget) {
+        specifics.budget = data.budget;
     }
-
-    const newRequestDescription = specificDetails ? `${data.description}\n\nجزئیات تکمیلی:\n${specificDetails}` : data.description;
 
     try {
         await addDoc(collection(db, 'requests'), {
@@ -274,7 +263,8 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
             avatarImage: user.photoURL || '',
             avatarFallback: user.displayName?.charAt(0) || 'ک',
             category: fullCategoryPath,
-            description: newRequestDescription,
+            description: data.description,
+            specifics: specifics,
             location: data.location || 'نامشخص',
             jumps: data.addJumps ? 10 : 0,
             timestamp: serverTimestamp(),
