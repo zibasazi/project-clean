@@ -2,7 +2,6 @@
 "use client";
 
 import * as React from 'react';
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +16,7 @@ import {
 } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthModal } from '@/hooks/useAuthModal';
+import { LiquidButton } from './ui/liquid-glass-button';
 
 const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -69,14 +69,15 @@ export function AuthModal() {
           </DialogDescription>
         </DialogHeader>
         <div className="py-4">
-            <Button 
+            <LiquidButton 
                 onClick={handleGoogleSignIn} 
-                className="w-full h-12 text-base" 
+                size="xl"
+                className="w-full text-base" 
                 disabled={isSubmitting}
             >
-                <GoogleIcon className="h-5 w-5 me-2" />
+                <GoogleIcon className="h-5 w-5" />
                 {isSubmitting ? 'در حال ورود...' : 'ورود با گوگل'}
-            </Button>
+            </LiquidButton>
         </div>
          <p className="px-1 text-center text-xs text-muted-foreground">
             با ورود، <a href="#" className="underline underline-offset-2 hover:text-primary">شرایط استفاده از خدمات و حریم خصوصی</a> را می‌پذیرید.

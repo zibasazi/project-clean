@@ -15,6 +15,7 @@ import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { ScrollArea } from './ui/scroll-area';
+import { LiquidButton } from './ui/liquid-glass-button';
 
 // Props definition
 interface CreateRequestWizardProps {
@@ -335,10 +336,10 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
                     <ArrowRight className="me-2 h-4 w-4" />
                     </Button>
                 ) : (
-                    <Button onClick={handleSubmit} disabled={isSubmitting}>
-                    {isSubmitting && <Loader2 className="animate-spin me-2 h-4 w-4" />}
-                    {isSubmitting ? 'در حال ثبت...' : 'ثبت نهایی درخواست'}
-                    </Button>
+                    <LiquidButton size="lg" onClick={handleSubmit} disabled={isSubmitting}>
+                      {isSubmitting && <Loader2 className="animate-spin me-2 h-4 w-4" />}
+                      {isSubmitting ? 'در حال ثبت...' : 'ثبت نهایی درخواست'}
+                    </LiquidButton>
                 )}
             </div>
         </SheetFooter>

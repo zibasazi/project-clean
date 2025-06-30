@@ -5,7 +5,7 @@ import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { LiquidButton } from '@/components/ui/liquid-glass-button';
 import { ArrowLeft, MessageSquare, Loader2, User, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { getOrCreateChat } from '@/app/actions';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -116,14 +117,14 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                         )}
                     </CardContent>
                     <CardFooter className="p-6 bg-muted/30">
-                        <Button size="lg" className="w-full text-base" onClick={handleStartChat} disabled={isRedirecting}>
+                        <LiquidButton size="lg" className="w-full text-base" onClick={handleStartChat} disabled={isRedirecting}>
                             {isRedirecting ? (
                                 <Loader2 className="w-5 h-5 ms-2 animate-spin" />
                             ) : (
                                 <MessageSquare className="w-5 h-5 ms-2" />
                             )}
                             {isRedirecting ? 'در حال انتقال...' : 'ارسال پیشنهاد'}
-                        </Button>
+                        </LiquidButton>
                     </CardFooter>
                 </Card>
             </div>
