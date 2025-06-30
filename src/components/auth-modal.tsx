@@ -19,6 +19,7 @@ import {
   signInWithPopup,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  fetchSignInMethodsForEmail,
   type User as FirebaseUser
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -89,38 +90,38 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     setIsSubmitting(true);
 
     try {
-      // First, assume the user is trying to log in.
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      await createUserDocument(userCredential.user);
-      onOpenChange(false);
-      toast({ title: "ورود موفق", description: "خوش آمدید!" });
+      const signInMethods = await fetchSignInMethodsForEmail(auth, email);
 
-    } catch (error: any) {
-      // If login fails because user is not found, try to create an account.
-      if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
-        try {
-          const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
-          await createUserDocument(newUserCredential.user);
-          onOpenChange(false);
-          toast({ title: "ثبت‌نام موفق", description: "حساب کاربری شما با موفقیت ایجاد شد." });
-        } catch (creationError: any) {
-          // This case handles when a user exists (e.g., via Google) but tries to sign up again.
-          if (creationError.code === 'auth/email-already-in-use') {
-            toast({
+      if (signInMethods.length > 0) {
+        // User exists, try to sign in
+        if (signInMethods.includes('google.com')) {
+          toast({
               title: "حساب کاربری موجود است",
-              description: "این ایمیل قبلاً ثبت شده. لطفاً با روش دیگری (مانند گوگل) وارد شوید یا رمز عبور خود را بازیابی کنید.",
+              description: "این ایمیل قبلاً از طریق گوگل ثبت شده. لطفاً با گوگل وارد شوید.",
               variant: "destructive",
               duration: 8000
-            });
-          } else if (creationError.code === 'auth/weak-password') {
-            toast({ title: "خطا", description: "رمز عبور باید حداقل ۶ کاراکتر باشد.", variant: "destructive" });
-          } else {
-            console.error("Creation Error:", creationError);
-            toast({ title: "خطا در ثبت‌نام", description: "مشکلی در ایجاد حساب کاربری پیش آمد.", variant: "destructive" });
-          }
+          });
+          return;
         }
-      } else if (error.code === 'auth/wrong-password') {
+        // Assuming 'password' is the method
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        await createUserDocument(userCredential.user);
+        toast({ title: "ورود موفق", description: "خوش آمدید!" });
+
+      } else {
+        // User does not exist, create a new account
+        const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
+        await createUserDocument(newUserCredential.user);
+        toast({ title: "ثبت‌نام موفق", description: "حساب کاربری شما با موفقیت ایجاد شد." });
+      }
+
+      onOpenChange(false); // Close modal on success
+
+    } catch (error: any) {
+       if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
         toast({ title: "خطا در ورود", description: "ایمیل یا رمز عبور وارد شده اشتباه است.", variant: "destructive" });
+      } else if (error.code === 'auth/weak-password') {
+        toast({ title: "خطا", description: "رمز عبور باید حداقل ۶ کاراکتر باشد.", variant: "destructive" });
       } else {
         console.error("Auth Error:", error);
         toast({ title: "خطای ناشناخته", description: "مشکلی در فرآیند ورود یا ثبت‌نام پیش آمد.", variant: "destructive" });
@@ -129,7 +130,6 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
       setIsSubmitting(false);
     }
   };
-
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -143,12 +143,12 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
 
         <form onSubmit={handleEmailAuth} className="space-y-4">
             <div className="space-y-2 text-right">
-                <Label htmlFor="email">ایمیل</Label>
-                <Input id="email" type="email" placeholder="email@example.com" dir="ltr" className="text-center" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                <Label htmlFor="email-modal">ایمیل</Label>
+                <Input id="email-modal" type="email" placeholder="email@example.com" dir="ltr" className="text-center" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="space-y-2 text-right">
-                <Label htmlFor="password">رمز عبور</Label>
-                <Input id="password" type="password" placeholder="••••••••" dir="ltr" className="text-center" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                <Label htmlFor="password-modal">رمز عبور</Label>
+                <Input id="password-modal" type="password" placeholder="••••••••" dir="ltr" className="text-center" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
             <div className="flex gap-2 pt-2">
               <Button type="submit" className="w-full h-11" disabled={isSubmitting}>

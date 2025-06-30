@@ -10,11 +10,9 @@ import { useState, useEffect } from 'react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import 'dayjs/locale/fa';
-import { useAuthState } from 'react-firebase-hooks/auth';
 import { useDocumentData } from 'react-firebase-hooks/firestore';
-import { auth, db } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { doc } from 'firebase/firestore';
-import type { Request as RequestData } from '@/lib/mock-requests';
 import {
   Dialog,
   DialogContent,
@@ -22,7 +20,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogClose,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -30,13 +27,14 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { AuthModal } from '@/components/auth-modal';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/hooks/useAuth';
 
 
 dayjs.extend(jalaliday);
 
 export default function RequestDetailPage() {
   const params = useParams<{ id: string }>();
-  const [user, authLoading] = useAuthState(auth);
+  const { user, loading: authLoading } = useAuth();
   
   const requestRef = doc(db, 'requests', params.id);
   const [request, requestLoading, error] = useDocumentData(requestRef);
@@ -44,7 +42,9 @@ export default function RequestDetailPage() {
   const { toast } = useToast();
   const [offerText, setOfferText] = useState('');
   const [formattedTimestamp, setFormattedTimestamp] = useState<string | null>(null);
+  
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isOfferDialogOpen, setIsOfferDialogOpen] = useState(false);
 
   const isOwnRequest = user && request?.userId === user.uid;
 
@@ -62,6 +62,14 @@ export default function RequestDetailPage() {
       }
     }
   }, [request]);
+
+  const handleOfferButtonClick = () => {
+    if (!user) {
+      setIsAuthModalOpen(true);
+    } else {
+      setIsOfferDialogOpen(true);
+    }
+  };
 
   if (requestLoading || authLoading) {
     return (
@@ -99,11 +107,6 @@ export default function RequestDetailPage() {
   }
 
   const handleSendOffer = () => {
-    if (!user) {
-        setIsAuthModalOpen(true);
-        return;
-    }
-
     if (offerText.trim().length < 10) {
         toast({
             title: "خطا",
@@ -120,6 +123,7 @@ export default function RequestDetailPage() {
     });
 
     setOfferText(''); 
+    setIsOfferDialogOpen(false);
   };
 
   const title = request.description.split('\n')[0];
@@ -160,61 +164,59 @@ export default function RequestDetailPage() {
         </CardContent>
         {!isOwnRequest && (
           <CardFooter className="p-5 sm:p-6 bg-muted/10 dark:bg-muted/20 border-t">
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button className="w-full h-11 text-base">
-                  <Send className="w-5 h-5 me-2" />
-                  ارسال پیشنهاد و اطلاعات تماس
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-md" dir="rtl">
-                <DialogHeader>
-                  <DialogTitle className="text-xl">ارسال پیشنهاد به "{request.userName}"</DialogTitle>
-                  <DialogDescription>
-                    می‌توانید پیشنهاد خود را در کادر زیر بنویسید و ارسال کنید.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="py-4 space-y-4">
-                  <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
-                    <h4 className="font-semibold text-base mb-2 flex items-center">
-                      <Phone className="w-4 h-4 me-2 text-primary" />
-                      اطلاعات تماس
-                    </h4>
-                    {user ? (
-                      <>
-                        <p className="text-sm text-foreground">شماره تماس شما: <span className="font-mono" dir="ltr">{user.phoneNumber || "ثبت نشده"}</span></p>
-                        <p className="text-xs text-muted-foreground mt-1">این اطلاعات پس از ارسال پیشنهاد برای درخواست‌دهنده نمایش داده می‌شود.</p>
-                      </>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">برای مشاهده اطلاعات تماس، ابتدا وارد حساب کاربری خود شوید.</p>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="offer-message">متن پیشنهاد شما</Label>
-                    <Textarea
-                      id="offer-message"
-                      placeholder="سلام، من می‌توانم این نیاز شما را برآورده کنم..."
-                      className="min-h-[120px]"
-                      value={offerText}
-                      onChange={(e) => setOfferText(e.target.value)}
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <DialogClose asChild>
-                    <Button type="button" variant="secondary">انصراف</Button>
-                  </DialogClose>
-                  <Button onClick={handleSendOffer}>
-                    <Send className="w-4 h-4 me-2" />
-                    ارسال پیشنهاد
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+            <Button className="w-full h-11 text-base" onClick={handleOfferButtonClick}>
+              <Send className="w-5 h-5 me-2" />
+              ارسال پیشنهاد و اطلاعات تماس
+            </Button>
           </CardFooter>
         )}
       </Card>
     </div>
+    <Dialog open={isOfferDialogOpen} onOpenChange={setIsOfferDialogOpen}>
+        <DialogContent className="sm:max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="text-xl">ارسال پیشنهاد به "{request.userName}"</DialogTitle>
+            <DialogDescription>
+              می‌توانید پیشنهاد خود را در کادر زیر بنویسید و ارسال کنید.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
+              <h4 className="font-semibold text-base mb-2 flex items-center">
+                <Phone className="w-4 h-4 me-2 text-primary" />
+                اطلاعات تماس
+              </h4>
+              {user ? (
+                <>
+                  <p className="text-sm text-foreground">شماره تماس شما: <span className="font-mono" dir="ltr">{user.phoneNumber || "ثبت نشده"}</span></p>
+                  <p className="text-xs text-muted-foreground mt-1">این اطلاعات پس از ارسال پیشنهاد برای درخواست‌دهنده نمایش داده می‌شود.</p>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">برای مشاهده اطلاعات تماس، ابتدا وارد حساب کاربری خود شوید.</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="offer-message">متن پیشنهاد شما</Label>
+              <Textarea
+                id="offer-message"
+                placeholder="سلام، من می‌توانم این نیاز شما را برآورده کنم..."
+                className="min-h-[120px]"
+                value={offerText}
+                onChange={(e) => setOfferText(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="secondary">انصراف</Button>
+            </DialogClose>
+            <Button onClick={handleSendOffer}>
+              <Send className="w-4 h-4 me-2" />
+              ارسال پیشنهاد
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
