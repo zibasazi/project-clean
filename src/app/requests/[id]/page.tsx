@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, CalendarDays, Tag, MessageSquareText, Phone, Send } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import 'dayjs/locale/fa';
@@ -36,7 +36,10 @@ export default function RequestDetailPage() {
   const params = useParams<{ id: string }>();
   const { user, loading: authLoading } = useAuth();
   
-  const requestRef = doc(db, 'requests', params.id);
+  const requestRef = useMemo(() => 
+    params.id ? doc(db, 'requests', params.id) : null,
+    [params.id]
+  );
   const [request, requestLoading, error] = useDocumentData(requestRef);
   
   const { toast } = useToast();
