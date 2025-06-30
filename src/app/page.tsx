@@ -280,7 +280,7 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="bg-muted/30" dir="rtl">
+    <div dir="rtl">
       {/* Filter Bar */}
       <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
