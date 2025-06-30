@@ -34,7 +34,11 @@ import {
   DropdownMenuItem, 
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  DropdownMenuLabel
+  DropdownMenuLabel,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuPortal,
+  DropdownMenuSubContent
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -405,30 +409,62 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
               <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
                 <ListChecks className="ms-1.5 h-4 w-4" />
                 {activeCategoryFilter}
-                <X onClick={() => setActiveCategoryFilter(null)} className="ms-1.5 h-4 w-4 cursor-pointer hover:text-destructive" />
+                <X 
+                  onClick={(e) => { 
+                    e.stopPropagation(); 
+                    setActiveCategoryFilter(null); 
+                  }} 
+                  className="ms-1.5 h-4 w-4 cursor-pointer hover:text-destructive" 
+                />
               </Button>
             )}
             
             {!activeCategoryFilter && (
-              <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
-                          <ListChecks className="ms-1.5 h-4 w-4" />
-                          انتخاب دسته
-                      </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-                      {CATEGORIES.map(category => (
-                          <DropdownMenuItem key={category.value} onSelect={() => setActiveCategoryFilter(category.label)}>
-                              {category.label}
-                          </DropdownMenuItem>
-                      ))}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => setActiveCategoryFilter(null)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
-                          پاک کردن فیلتر دسته
-                      </DropdownMenuItem>
-                  </DropdownMenuContent>
-              </DropdownMenu>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
+                            <ListChecks className="ms-1.5 h-4 w-4" />
+                            انتخاب دسته
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="max-h-96 overflow-y-auto">
+                        <DropdownMenuLabel>انتخاب دسته‌بندی</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {CATEGORIES.map((category) =>
+                            category.subCategories && category.subCategories.length > 0 ? (
+                            <DropdownMenuSub key={category.value}>
+                                <DropdownMenuSubTrigger>
+                                <span>{category.label}</span>
+                                </DropdownMenuSubTrigger>
+                                <DropdownMenuPortal>
+                                <DropdownMenuSubContent>
+                                    <DropdownMenuItem onSelect={() => setActiveCategoryFilter(category.label)}>
+                                    همه موارد {category.label}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    {category.subCategories.map((subCat) => (
+                                    <DropdownMenuItem
+                                        key={subCat.value}
+                                        onSelect={() => setActiveCategoryFilter(`${category.label} > ${subCat.label}`)}
+                                    >
+                                        {subCat.label}
+                                    </DropdownMenuItem>
+                                    ))}
+                                </DropdownMenuSubContent>
+                                </DropdownMenuPortal>
+                            </DropdownMenuSub>
+                            ) : (
+                            <DropdownMenuItem key={category.value} onSelect={() => setActiveCategoryFilter(category.label)}>
+                                {category.label}
+                            </DropdownMenuItem>
+                            )
+                        )}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => setActiveCategoryFilter(null)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
+                            پاک کردن فیلتر
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             )}
 
             <DropdownMenu>
