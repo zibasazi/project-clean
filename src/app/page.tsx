@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -10,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInView } from 'react-intersection-observer';
 import { 
-  Home, PlusCircle, MessageSquare, User, Bell, Loader2, ArrowUpDown, X, SlidersHorizontal,
+  Home, MessageSquare, User, Bell, Loader2, ArrowUpDown, X, SlidersHorizontal,
   Car,
   Laptop,
   Armchair,
@@ -37,7 +36,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
-import { CreateRequestWizard } from '@/components/create-request-wizard';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BookmarkIconButton } from '@/components/ui/bookmark-icon-button';
@@ -127,7 +125,6 @@ export default function HomePage() {
   const [hasMore, setHasMore] = React.useState(true);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const { ref, inView } = useInView({ threshold: 0.5 });
-  const [isSheetOpen, setIsSheetOpen] = React.useState(false);
 
   const [nestedCategories, setNestedCategories] = React.useState<Category[]>([]);
   const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
@@ -278,7 +275,6 @@ export default function HomePage() {
   const dockItems = [
     { icon: Home, label: 'خانه', onClick: () => window.scrollTo(0, 0) },
     { icon: Bell, label: 'اعلانات', onClick: () => handleToast('اعلانات') },
-    { icon: PlusCircle, label: 'افزودن', onClick: () => setIsSheetOpen(true) },
     { icon: MessageSquare, label: 'چت', href: '/chat' },
     { icon: User, label: 'پروفایل', href: '/profile' },
   ];
@@ -483,13 +479,6 @@ export default function HomePage() {
        <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center">
          <Dock items={dockItems} />
        </div>
-
-       <CreateRequestWizard 
-        open={isSheetOpen} 
-        onOpenChange={setIsSheetOpen} 
-        onFormSubmit={() => fetchRequests(null, true)}
-        categories={nestedCategories}
-      />
     </div>
   );
 }
