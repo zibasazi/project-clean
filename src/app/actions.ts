@@ -121,10 +121,7 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
     return [];
   }
   const requestsCollection = collection(db, 'requests');
-  const q = query(
-    requestsCollection,
-    where('userId', '==', userId)
-  );
+  const q = query(requestsCollection, where('userId', '==', userId));
 
   const querySnapshot = await getDocs(q);
 
@@ -138,8 +135,9 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
     } as RequestData;
   });
 
+  // Manual sort because Firestore requires an index for this composite query
   requests.sort((a, b) => b.timestamp - a.timestamp);
-
+  
   return requests;
 }
 
@@ -326,10 +324,239 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
 }
 
 // --- CATEGORY ACTIONS ---
+
 const categoryCollection = collection(db, 'categories');
+
+const initialCategories = [
+  {
+    name: 'املاک',
+    subCategories: [
+      {
+        name: 'فروش مسکونی',
+        subCategories: [
+          { name: 'آپارتمان' },
+          { name: 'خانه و ویلا' },
+          { name: 'زمین و کلنگی' },
+        ],
+      },
+      {
+        name: 'اجاره مسکونی',
+        subCategories: [
+          { name: 'آپارتمان' },
+          { name: 'خانه و ویلا' },
+        ],
+      },
+      {
+        name: 'فروش اداری و تجاری',
+        subCategories: [
+            { name: 'دفتر کار و مطب' },
+            { name: 'مغازه و غرفه' },
+            { name: 'صنعتی، کشاورزی و تجاری' },
+        ]
+      },
+      {
+        name: 'اجاره اداری و تجاری',
+        subCategories: [
+            { name: 'دفتر کار و مطب' },
+            { name: 'مغازه و غرفه' },
+            { name: 'صنعتی، کشاورزی و تجاری' },
+        ]
+      },
+      {
+        name: 'خدمات املاک',
+        subCategories: [
+            { name: 'آژانس املاک' },
+            { name: 'مشارکت در ساخت' },
+            { name: 'پیش‌فروش' },
+        ]
+      }
+    ],
+  },
+  {
+    name: 'وسایل نقلیه',
+    subCategories: [
+        {
+            name: 'خودرو',
+            subCategories: [
+                { name: 'سواری' },
+                { name: 'سنگین' },
+                { name: 'کلاسیک' },
+            ]
+        },
+        { name: 'موتورسیکلت' },
+        { name: 'قطعات یدکی و لوازم جانبی' },
+        { name: 'قایق و سایر وسایل نقلیه' }
+    ]
+  },
+  {
+    name: 'لوازم الکترونیکی',
+    subCategories: [
+        {
+            name: 'موبایل و تبلت',
+            subCategories: [
+                { name: 'گوشی موبایل' },
+                { name: 'تبلت' },
+                { name: 'لوازم جانبی موبایل و تبلت' },
+            ]
+        },
+        {
+            name: 'رایانه',
+            subCategories: [
+                { name: 'رایانه رومیزی' },
+                { name: 'لپ‌تاپ' },
+                { name: 'قطعات و لوازم جانبی رایانه' },
+            ]
+        },
+        { name: 'کنسول، بازی‌ ویدئویی و آنلاین' },
+        { name: 'صوتی و تصویری' },
+        { name: 'تلفن رومیزی' }
+    ]
+  },
+  {
+    name: 'مربوط به خانه',
+    subCategories: [
+        {
+            name: 'وسایل و تزئینات خانه',
+            subCategories: [
+                { name: 'مبلمان و جلو مبلی' },
+                { name: 'نور و روشنایی' },
+                { name: 'فرش و گلیم' },
+                { name: 'کمد و بوفه' },
+                { name: 'تخت و سرویس خواب' },
+            ]
+        },
+        {
+            name: 'وسایل آشپزخانه',
+            subCategories: [
+                { name: 'لوازم پخت‌وپز' },
+                { name: 'ظروف' },
+                { name: 'یخچال و فریزر' },
+                { name: 'ماشین ظرفشویی و لباسشویی' },
+            ]
+        },
+        { name: 'ابزار و وسایل ساختمانی' },
+        { name: 'تهویه و سرمایش و گرمایش' }
+    ]
+  },
+  {
+    name: 'خدمات',
+    subCategories: [
+        { name: 'موتور و ماشین' },
+        { name: 'پذیرایی/مراسم' },
+        { name: 'خدمات رایانه‌ای و موبایل' },
+        { name: 'مالی/حسابداری/بیمه' },
+        { name: 'حمل و نقل' },
+        { name: 'آرایشگری و زیبایی' },
+        { name: 'نظافت' },
+        { name: 'باغبانی و درختکاری' },
+        { name: 'آموزشی' }
+    ]
+  },
+  {
+    name: 'وسایل شخصی',
+    subCategories: [
+        { name: 'کیف، کفش و لباس' },
+        { name: 'زیورآلات و اکسسوری' },
+        { name: 'آرایشی، بهداشتی و درمانی' },
+        {
+            name: 'وسایل بچه و اسباب‌بازی',
+            subCategories: [
+                { name: 'اسباب‌بازی' },
+                { name: 'کالسکه و لوازم کودک' },
+                { name: 'صندلی بچه' },
+            ]
+        },
+    ]
+  },
+  {
+    name: 'سرگرمی و فراغت',
+    subCategories: [
+        { name: 'بلیط' },
+        { name: 'تور و چارتر' },
+        { name: 'کتاب و مجله' },
+        { name: 'دوچرخه/اسکیت/اسکوتر' },
+        { name: 'حیوانات و لوازم' },
+        { name: 'ورزش و تناسب اندام' },
+        { name: 'آلات موسیقی' },
+    ]
+  },
+  {
+    name: 'اجتماعی',
+    subCategories: [
+        {
+            name: 'رویداد',
+            subCategories: [
+                { name: 'همایش و کنفرانس' },
+                { name: 'ورزشی' },
+                { name: 'فرهنگی و هنری' },
+            ]
+        },
+        { name: 'داوطلبانه' },
+        { name: 'گم‌شده‌ها' },
+    ]
+  },
+  {
+    name: 'استخدام و کاریابی',
+    subCategories: [
+      { name: 'اداری و مدیریت' },
+      { name: 'سرایداری و نظافت' },
+      { name: 'رایانه و فناوری اطلاعات' },
+      { name: 'مالی و حسابداری و حقوقی' },
+      { name: 'بازاریابی و فروش' },
+      { name: 'صنعتی و فنی و مهندسی' },
+      { name: 'آموزشی' },
+      { name: 'حمل و نقل' },
+      { name: 'درمانی و زیبایی و بهداشتی' },
+      { name: 'هنری و رسانه' },
+    ]
+  }
+];
+
+async function seedInitialCategories() {
+  const batch = writeBatch(db);
+
+  const addCategoryRecursive = (categoryData: any, parentId: string | null = null) => {
+    const newDocRef = doc(categoryCollection); // Client-side ID generation
+    const slug = categoryData.name.toLowerCase()
+      .replace(/\s+/g, '-') 
+      .replace(/[^a-z0-9-آ-ی]/g, '')
+      .replace(/--+/g, '-'); 
+
+    const newCategory = {
+      name: categoryData.name,
+      label: categoryData.name,
+      value: slug,
+      slug: slug,
+      parentId: parentId,
+      description: null,
+      specificFields: [],
+    };
+    batch.set(newDocRef, newCategory);
+
+    if (categoryData.subCategories) {
+      categoryData.subCategories.forEach((subCat: any) => {
+        addCategoryRecursive(subCat, newDocRef.id);
+      });
+    }
+  };
+
+  initialCategories.forEach(cat => addCategoryRecursive(cat));
+  
+  await batch.commit();
+  console.log("Firestore categories seeded successfully.");
+}
+
 
 export async function getCategories(): Promise<Category[]> {
   try {
+    // One-time check to seed the database if it's empty
+    const countSnapshot = await getCountFromServer(categoryCollection);
+    if (countSnapshot.data().count === 0) {
+      console.log("Categories collection is empty, seeding initial data...");
+      await seedInitialCategories();
+    }
+    
+    // Proceed with fetching categories as usual
     const querySnapshot = await getDocs(query(categoryCollection, orderBy('name', 'asc')));
     const allCategories: Category[] = querySnapshot.docs.map(doc => ({
       id: doc.id,
