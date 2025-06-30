@@ -5,12 +5,11 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/chat-types';
 import { format } from 'date-fns';
-import { Check, CheckCheck } from 'lucide-react';
+import { Check, CheckCheck, Clock } from 'lucide-react';
 
 interface MessageBubbleProps {
   message: Message;
   isOwnMessage: boolean;
-  senderName: string;
   onReply: () => void;
   isFirstInGroup: boolean;
   isLastInGroup: boolean;
@@ -26,29 +25,27 @@ export function MessageBubble({
   isOwnMessage,
   isFirstInGroup,
   isLastInGroup,
+  onReply,
 }: MessageBubbleProps) {
   
   const bubbleClasses = cn(
-    'relative w-fit max-w-lg px-3 py-1.5 text-white shadow-md',
+    'relative w-fit max-w-lg px-3 py-1.5 text-white shadow-md group', // Added group for hover effect
     isOwnMessage
-      ? 'bg-blue-600 rounded-l-xl rounded-t-xl'
-      : 'bg-zinc-700 rounded-r-xl rounded-t-xl',
-    isFirstInGroup && (isOwnMessage ? 'rounded-tl-xl' : 'rounded-tr-xl'),
-    isLastInGroup && (isOwnMessage ? 'rounded-bl-xl' : 'rounded-br-xl'),
-    !isFirstInGroup && (isOwnMessage ? 'rounded-l-xl' : 'rounded-r-xl'),
-    !isLastInGroup && (isOwnMessage ? 'rounded-l-xl' : 'rounded-r-xl'),
+      ? 'bg-blue-600 rounded-l-xl'
+      : 'bg-zinc-700 rounded-r-xl',
+    isFirstInGroup && (isOwnMessage ? 'rounded-tr-xl' : 'rounded-tl-xl'),
+    isLastInGroup && (isOwnMessage ? 'rounded-br-xl' : 'rounded-bl-xl'),
   );
 
   const getStatusIcon = () => {
     switch (message.status) {
       case 'sending':
-        return <Check className="h-3.5 w-3.5" />;
+        return <Clock className="h-3.5 w-3.5" />;
       case 'sent':
-        return <CheckCheck className="h-3.5 w-3.5" />;
+        return <Check className="h-3.5 w-3.5" />;
       case 'read':
         return <CheckCheck className="h-3.5 w-3.5 text-sky-400" />;
       default:
-        // Default to sent for received messages or if status is undefined
         return isOwnMessage ? <Check className="h-3.5 w-3.5" /> : null;
     }
   };
@@ -60,10 +57,10 @@ export function MessageBubble({
         isOwnMessage ? 'items-start' : 'items-end'
       )}
     >
-      <div className={bubbleClasses}>
+      <div className={bubbleClasses} onClick={onReply}>
 
         {message.replyTo && (
-          <div className="border-r-2 border-blue-400 pr-2 mb-1.5 text-xs opacity-90">
+          <div className="border-r-2 border-blue-400 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer">
             <p className="font-semibold text-blue-300">{message.replyTo.senderName}</p>
             <p>{truncateText(message.replyTo.text, 40)}</p>
           </div>

@@ -13,21 +13,23 @@ const MOCK_CURRENT_USER: MockUser = {
   status: 'online',
 };
 
-// Hardcoded real chat ID for the first item to make it interactive
-const REAL_CHAT_ID = ['user_1_niazfinder', 'user_ghazal'].sort().join('_');
+// This user will be the chat partner for the first chat in the list.
+const MOCK_COMPANION_USER: MockUser = {
+    uid: 'user_ghazal',
+    name: 'غزل',
+    avatar: 'https://placehold.co/100x100/f87171/FFFFFF.png?text=G',
+    status: 'آنلاین',
+};
+
+// The ID is generated dynamically to ensure it's always correct.
+const REAL_CHAT_ID = [MOCK_CURRENT_USER.uid, MOCK_COMPANION_USER.uid].sort().join('_');
 
 const MOCK_CHATS: Chat[] = [
   {
     id: REAL_CHAT_ID,
-    companion: {
-      uid: 'user_ghazal',
-      name: 'غزل',
-      avatar: 'https://placehold.co/100x100/f87171/FFFFFF.png?text=G',
-      status: 'آنلاین',
-    },
-    lastMessage: { text: 'باشه', time: '7:20 PM' },
+    companion: MOCK_COMPANION_USER,
+    lastMessage: { text: 'برای شروع گفتگو کلیک کنید...', time: 'همین الان' },
     isPinned: true,
-    status: 'sent',
   },
   {
     id: 'chat_2',

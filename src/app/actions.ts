@@ -56,7 +56,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     const requestsCollection = collection(db, 'requests');
     let q: Query = query(requestsCollection);
 
-    if (category) {
+    if (category && category !== 'all') {
       q = query(
         q,
         where('category', '>=', category),
@@ -121,7 +121,7 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
     return [];
   }
   const requestsCollection = collection(db, 'requests');
-  const q = query(requestsCollection, where('userId', '==', userId));
+  const q = query(requestsCollection, where('userId', '==', userId), orderBy('timestamp', 'desc'));
 
   const querySnapshot = await getDocs(q);
 
@@ -134,9 +134,6 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
       specifics: data.specifics || {},
     } as RequestData;
   });
-
-  // Manual sort because Firestore requires an index for this composite query
-  requests.sort((a, b) => b.timestamp - a.timestamp);
   
   return requests;
 }
@@ -610,7 +607,6 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
       parentId: validatedData.data.parentId || null,
       description: validatedData.data.description || null,
       specificFields: [], 
-      subCategories: [], 
     });
     return { success: true, message: 'دسته‌بندی با موفقیت ایجاد شد.' };
   } catch (error) {
@@ -714,7 +710,7 @@ const SendMessageSchema = z.object({
     messageId: z.string(),
     text: z.string(),
     senderName: z.string(),
-  }).optional(),
+  }).nullable().optional(),
 });
 type SendMessageData = z.infer<typeof SendMessageSchema>;
 

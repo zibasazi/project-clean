@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Smile, Paperclip, Send } from 'lucide-react';
+import { Smile, Paperclip, Send, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Message } from '@/lib/chat-types';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -48,29 +48,15 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
             initial={{ opacity: 0, height: 0, marginBottom: 0 }}
             animate={{ opacity: 1, height: 'auto', marginBottom: '0.75rem' }}
             exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-            className="p-2 mb-3 rounded-md bg-zinc-700/50 border-r-4 border-blue-500 overflow-hidden text-white"
+            className="p-2.5 rounded-md bg-zinc-700/50 border-r-4 border-blue-500 overflow-hidden text-white"
           >
             <div className="flex justify-between items-center">
               <div>
-                <p className="font-semibold text-blue-400 text-sm">پاسخ به {replyTo.senderId}</p>
+                <p className="font-semibold text-blue-400 text-sm">پاسخ به {replyTo.replyTo?.senderName || 'خودتان'}</p>
                 <p className="text-xs text-zinc-300 truncate max-w-xs">{replyTo.text}</p>
               </div>
               <Button variant="ghost" size="icon" className="h-7 w-7 text-white" onClick={onClearReply}>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-4 w-4"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
+                <X className="h-4 w-4" />
               </Button>
             </div>
           </motion.div>
@@ -78,15 +64,16 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
       </AnimatePresence>
 
       <div className="flex items-end gap-2">
-        <div className="flex-1 relative flex items-center">
+        <div className="flex-1 relative flex items-center bg-zinc-700 rounded-full">
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0">
-                <Smile className="h-5 w-5 text-zinc-400" />
+              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-zinc-400 hover:text-white">
+                <Smile className="h-5 w-5" />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0 border-zinc-700 bg-zinc-900 mb-2">
-              {/* EmojiPicker might need theme adjustments for dark mode */}
+              {/* EmojiPicker would go here */}
+              <p className="p-4 text-white">Emoji picker coming soon!</p>
             </PopoverContent>
           </Popover>
 
@@ -98,11 +85,12 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
             maxRows={5}
             className="w-full text-base resize-none bg-transparent text-white placeholder-zinc-400 border-none focus:ring-0 px-2"
           />
-        </div>
 
-        <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" onClick={handleFeatureClick}>
-          <Paperclip className="h-5 w-5 text-zinc-400" />
-        </Button>
+          <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-zinc-400 hover:text-white" onClick={handleFeatureClick}>
+            <Paperclip className="h-5 w-5" />
+          </Button>
+        </div>
+        
         <Button size="icon" className="h-10 w-10 shrink-0 rounded-full bg-blue-600 hover:bg-blue-700" onClick={handleSend} disabled={!text.trim()}>
           <Send className="h-5 w-5" />
         </Button>

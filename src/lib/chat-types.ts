@@ -1,11 +1,10 @@
-
 import type { Timestamp } from 'firebase/firestore';
 
 export interface Message {
   id: string;
   senderId: string;
   text: string;
-  timestamp: Date;
+  timestamp: Date; // Use Date object on client
   type: 'text' | 'image' | 'audio' | 'video';
   replyTo?: {
     messageId: string;
@@ -13,23 +12,22 @@ export interface Message {
     senderName: string;
   };
   mediaUrl?: string;
-  status?: 'sending' | 'sent' | 'read';
+  status?: 'sending' | 'sent' | 'read'; // For UI feedback
 }
 
 export interface MockUser {
   uid: string;
   name: string;
   avatar: string;
-  status?: string; // online, offline, etc.
+  status?: string; 
 }
 
-// New type for the chat list sidebar
 export interface Chat {
-  id: string; // This will be the Firestore document ID for the chat
-  companion: MockUser;
+  id: string; // Firestore document ID
+  companion: MockUser; // The other user in the chat
   lastMessage: {
     text: string;
-    time: string; // e.g., "7:20 PM", "5/16/25"
+    time: string;
     isPhoto?: boolean;
   };
   unreadCount?: number;
