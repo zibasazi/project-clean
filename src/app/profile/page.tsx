@@ -1,12 +1,11 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useCollection } from 'react-firebase-hooks/firestore';
 import { useRouter } from 'next/navigation';
-import { auth, db } from '@/lib/firebase';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import { auth } from '@/lib/firebase';
+import { getUserRequests } from '@/app/actions';
 import { ArrowLeft, User, Package, Rocket, Shield, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -61,20 +60,8 @@ export default function ProfilePage() {
     const { toast } = useToast();
 
     // Data fetching for user's requests
-    const userRequestsQuery = useMemo(() => {
-        return user ? query(collection(db, 'requests'), where('userId', '==', user.uid), orderBy('timestamp', 'desc')) : null;
-    }, [user]);
-    const [myRequestsSnapshot, myRequestsLoading] = useCollection(userRequestsQuery);
-    
-    // Process the fetched requests
-    const myRequests = useMemo(() => {
-        if (!myRequestsSnapshot) return [];
-        return myRequestsSnapshot.docs.map(doc => ({
-            ...doc.data(),
-            id: doc.id,
-            timestamp: doc.data().timestamp?.toMillis() || Date.now(),
-        })) as RequestData[];
-    }, [myRequestsSnapshot]);
+    const [myRequests, setMyRequests] = useState<RequestData[]>([]);
+    const [myRequestsLoading, setMyRequestsLoading] = useState(true);
 
     // State for the jump purchase form
     const [selectedRequestId, setSelectedRequestId] = useState<string>('');
@@ -86,6 +73,29 @@ export default function ProfilePage() {
             router.push('/');
         }
     }, [user, authLoading, router]);
+    
+    // Effect to fetch user requests
+    useEffect(() => {
+        if (user) {
+            const fetchUserRequests = async () => {
+                setMyRequestsLoading(true);
+                try {
+                    const requests = await getUserRequests(user.uid);
+                    setMyRequests(requests);
+                } catch (error) {
+                    console.error("Failed to fetch user requests:", error);
+                    toast({
+                        title: "خطا",
+                        description: "مشکلی در بارگذاری درخواست‌های شما پیش آمد.",
+                        variant: "destructive",
+                    });
+                } finally {
+                    setMyRequestsLoading(false);
+                }
+            };
+            fetchUserRequests();
+        }
+    }, [user, toast]);
     
     // Effect to pre-select the first request in the dropdown
     useEffect(() => {

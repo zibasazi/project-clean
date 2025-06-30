@@ -103,6 +103,32 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   return { requests, nextCursor, hasMore };
 }
 
+export async function getUserRequests(userId: string): Promise<RequestData[]> {
+  if (!userId) {
+    return [];
+  }
+  const requestsCollection = collection(db, 'requests');
+  const q = query(
+    requestsCollection,
+    where('userId', '==', userId),
+    orderBy('timestamp', 'desc')
+  );
+
+  const querySnapshot = await getDocs(q);
+
+  const requests = querySnapshot.docs.map((docSnapshot) => {
+    const data = docSnapshot.data();
+    return {
+      ...data,
+      id: docSnapshot.id,
+      timestamp: data.timestamp.toMillis(),
+      specifics: data.specifics || {},
+    } as RequestData;
+  });
+
+  return requests;
+}
+
 export async function getAdminDashboardStats(): Promise<{
   totalRequests: number;
   totalUsers: number;
