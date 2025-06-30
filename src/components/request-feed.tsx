@@ -406,17 +406,20 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
             </DropdownMenu>
 
             {activeCategoryFilter && (
-              <Button variant="outline" className="rounded-full border-primary/50 hover:bg-primary/5 text-primary text-xs sm:text-sm px-3 py-1 h-auto">
-                <ListChecks className="ms-1.5 h-4 w-4" />
-                {activeCategoryFilter}
-                <X 
-                  onClick={(e) => { 
-                    e.stopPropagation(); 
-                    setActiveCategoryFilter(null); 
-                  }} 
-                  className="ms-1.5 h-4 w-4 cursor-pointer hover:text-destructive" 
-                />
-              </Button>
+              <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-medium text-primary sm:text-sm">
+                <ListChecks className="h-4 w-4" />
+                <span>{activeCategoryFilter}</span>
+                <button
+                  aria-label="پاک کردن فیلتر"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveCategoryFilter(null);
+                  }}
+                  className="-me-1 inline-flex items-center justify-center rounded-full p-0.5 transition-colors hover:bg-destructive/20 hover:text-destructive"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             )}
             
             {!activeCategoryFilter && (
