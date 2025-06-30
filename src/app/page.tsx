@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils';
 import { CreateRequestWizard } from '@/components/create-request-wizard';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { BookmarkIconButton } from '@/components/ui/bookmark-icon-button';
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -86,10 +87,13 @@ function RequestCard({ request }: { request: RequestData }) {
             {request.description}
           </p>
         </CardContent>
-        <CardFooter className="p-4 pt-0">
+        <CardFooter className="p-4 pt-0 flex items-center justify-between">
           <div className="text-primary text-sm font-semibold flex items-center gap-1">
               <span>مشاهده جزئیات</span>
               <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+          </div>
+          <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+              <BookmarkIconButton />
           </div>
         </CardFooter>
       </Card>
