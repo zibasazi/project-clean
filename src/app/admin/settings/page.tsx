@@ -4,11 +4,11 @@
 import * as React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Palette, LayoutList, MapPin, AlertCircle } from 'lucide-react';
+import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CATEGORIES } from '@/lib/constants';
+import { CATEGORIES, type Category as CategoryType } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import {
   Table,
@@ -22,6 +22,144 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+
+// New component for the category management UI, inspired by WordPress
+function CategoryManagement() {
+    const { toast } = useToast();
+
+    const handleAction = () => {
+        toast({
+            title: "قابلیت در حال توسعه",
+            description: "مدیریت دسته‌بندی‌ها به زودی از طریق پایگاه داده فعال خواهد شد.",
+            variant: "default"
+        });
+    }
+
+    // Flatten categories for the parent dropdown selection
+    const flatCategories = React.useMemo(() => {
+        const categories: { label: string, value: string }[] = [];
+        CATEGORIES.forEach(cat => {
+            categories.push({ label: cat.label, value: cat.value });
+            if (cat.subCategories) {
+                cat.subCategories.forEach(sub => {
+                    categories.push({ label: `— ${sub.label}`, value: sub.value });
+                });
+            }
+        });
+        return categories;
+    }, []);
+
+    // Render categories and their subcategories in table rows
+    const renderCategoryRows = (categories: CategoryType[]) => {
+        const rows: React.ReactNode[] = [];
+        categories.forEach(cat => {
+            rows.push(
+                <TableRow key={cat.value}>
+                    <TableCell className="font-semibold">{cat.label}</TableCell>
+                    <TableCell className="text-left" dir="ltr">{cat.value}</TableCell>
+                    <TableCell className="text-left">
+                        <div className="flex items-center justify-end gap-2">
+                            <Button variant="ghost" size="icon" onClick={handleAction} title="ویرایش"><Edit className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={handleAction} title="حذف"><Trash2 className="h-4 w-4" /></Button>
+                        </div>
+                    </TableCell>
+                </TableRow>
+            );
+            if (cat.subCategories) {
+                cat.subCategories.forEach(sub => {
+                    rows.push(
+                        <TableRow key={sub.value}>
+                            <TableCell className="ps-8">— {sub.label}</TableCell>
+                            <TableCell className="text-left" dir="ltr">{sub.value}</TableCell>
+                            <TableCell className="text-left">
+                                <div className="flex items-center justify-end gap-2">
+                                     <Button variant="ghost" size="icon" onClick={handleAction} title="ویرایش"><Edit className="h-4 w-4" /></Button>
+                                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={handleAction} title="حذف"><Trash2 className="h-4 w-4" /></Button>
+                                </div>
+                            </TableCell>
+                        </TableRow>
+                    );
+                });
+            }
+        });
+        return rows;
+    };
+
+    return (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-1">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>افزودن دسته‌بندی جدید</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="cat-name">نام</Label>
+                            <Input id="cat-name" placeholder="مثلاً: تکنولوژی" />
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="cat-slug">نامک (Slug)</Label>
+                            <Input id="cat-slug" placeholder="مثلاً: technology" />
+                             <p className="text-xs text-muted-foreground pt-1">نامک نسخه لاتین و مناسب برای آدرس اینترنتی است.</p>
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="cat-parent">دسته والد</Label>
+                            <Select dir="rtl">
+                                <SelectTrigger id="cat-parent">
+                                    <SelectValue placeholder="انتخاب کنید..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="none">بدون والد (دسته‌بندی اصلی)</SelectItem>
+                                    {flatCategories.map(cat => (
+                                        <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="cat-desc">توضیحات</Label>
+                            <Textarea id="cat-desc" placeholder="توضیحات کوتاه در مورد این دسته‌بندی..." />
+                        </div>
+                        <Button className="w-full" onClick={handleAction}>افزودن دسته‌بندی</Button>
+                    </CardContent>
+                </Card>
+            </div>
+            <div className="lg:col-span-2">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>لیست دسته‌بندی‌ها</CardTitle>
+                        <CardDescription>دسته‌بندی‌ها و زیردسته‌های فعلی سامانه.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                         <Alert className="mb-4">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>توجه</AlertTitle>
+                            <AlertDescription>
+                                این جدول فقط برای نمایش ساختار فعلی است. مدیریت کامل (افزودن، ویرایش و حذف) به زودی فعال خواهد شد.
+                            </AlertDescription>
+                         </Alert>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>نام</TableHead>
+                                    <TableHead>نامک (Slug)</TableHead>
+                                    <TableHead className="text-left">عملیات</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {renderCategoryRows(CATEGORIES)}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    );
+}
+
 
 export default function AdminSettingsPage() {
     const { toast } = useToast();
@@ -41,7 +179,7 @@ export default function AdminSettingsPage() {
         <p className="text-muted-foreground">مدیریت کامل بخش‌های مختلف سامانه.</p>
       </header>
 
-      <Tabs defaultValue="appearance" className="w-full">
+      <Tabs defaultValue="categories" className="w-full">
         <TabsList className="grid w-full grid-cols-3 mb-6">
           <TabsTrigger value="appearance"><Palette className="ms-2 h-4 w-4" />شخصی‌سازی ظاهر</TabsTrigger>
           <TabsTrigger value="categories"><LayoutList className="ms-2 h-4 w-4" />مدیریت دسته‌بندی‌ها</TabsTrigger>
@@ -93,68 +231,7 @@ export default function AdminSettingsPage() {
         </TabsContent>
         
         <TabsContent value="categories">
-          <Card>
-            <CardHeader>
-              <CardTitle>مدیریت دسته‌بندی‌ها</CardTitle>
-              <CardDescription>دسته‌بندی‌ها، زیردسته‌ها و فیلدهای مربوط به هرکدام را مدیریت کنید.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <Alert>
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertTitle>توجه</AlertTitle>
-                  <AlertDescription>
-                    این جدول فقط برای نمایش است. مدیریت کامل (افزودن، ویرایش، حذف) در آینده فعال خواهد شد.
-                  </AlertDescription>
-                </Alert>
-                <div className="flex justify-end">
-                    <Button onClick={handleComingSoon}>افزودن دسته‌بندی جدید</Button>
-                </div>
-                <Accordion type="multiple" className="w-full border rounded-lg px-4">
-                    {CATEGORIES.map((cat) => (
-                        <AccordionItem value={cat.value} key={cat.value}>
-                            <AccordionTrigger className="hover:no-underline">
-                                <div className="flex items-center justify-between w-full">
-                                    <span className="font-semibold text-lg">{cat.label}</span>
-                                    <Badge variant="secondary">{cat.subCategories?.length || 0} زیردسته</Badge>
-                                </div>
-                            </AccordionTrigger>
-                            <AccordionContent>
-                                {cat.subCategories && cat.subCategories.length > 0 ? (
-                                    <Accordion type="multiple" className="w-full px-4">
-                                        {cat.subCategories.map(subCat => (
-                                            <AccordionItem value={subCat.value} key={subCat.value}>
-                                                <AccordionTrigger className="hover:no-underline text-base py-3">
-                                                    {subCat.label}
-                                                </AccordionTrigger>
-                                                <AccordionContent className="px-4 py-2 bg-muted/30 rounded-md">
-                                                    <p className="font-semibold mb-2">فیلدهای اختصاصی:</p>
-                                                    {subCat.specificFields && subCat.specificFields.length > 0 ? (
-                                                        <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
-                                                            {subCat.specificFields.map(field => <li key={field.name}>{field.label} ({field.name})</li>)}
-                                                        </ul>
-                                                    ) : <p className="text-sm text-muted-foreground">فیلد اختصاصی ندارد.</p>}
-                                                </AccordionContent>
-                                            </AccordionItem>
-                                        ))}
-                                    </Accordion>
-                                ) : (
-                                    <div className="px-4 py-2 bg-muted/30 rounded-md">
-                                        <p className="font-semibold mb-2">فیلدهای اختصاصی:</p>
-                                        {cat.specificFields && cat.specificFields.length > 0 ? (
-                                             <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
-                                                {cat.specificFields.map(field => <li key={field.name}>{field.label} ({field.name})</li>)}
-                                            </ul>
-                                        ) : (
-                                            <p className="text-sm text-muted-foreground">زیردسته یا فیلد اختصاصی ندارد.</p>
-                                        )}
-                                    </div>
-                                )}
-                            </AccordionContent>
-                        </AccordionItem>
-                    ))}
-                </Accordion>
-            </CardContent>
-          </Card>
+          <CategoryManagement />
         </TabsContent>
         
         <TabsContent value="locations">
