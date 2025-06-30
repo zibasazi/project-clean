@@ -18,8 +18,12 @@ const spaceGrotesk = SpaceGroteskFont({
 });
 
 export const metadata: Metadata = {
-  title: 'Niaz Sanj - سامانه ثبت نیازمندی',
-  description: 'محلی برای ثبت درخواست نیازمندی های شما',
+  title: {
+    template: '%s | نیازفایندر',
+    default: 'نیازفایندر | سامانه هوشمند ثبت و یافتن نیازمندی‌ها',
+  },
+  description: 'در نیازفایندر به راحتی نیازمندی‌های خود را ثبت کنید و یا خدمات و کالاهای مورد نیاز دیگران را بیابید. از املاک و خودرو تا خدمات و استخدام.',
+  keywords: ['نیازمندی', 'آگهی', 'استخدام', 'املاک', 'خودرو', 'خدمات', 'خرید', 'فروش', 'ایران'],
 };
 
 export default function RootLayout({
@@ -27,6 +31,21 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const webSiteSchema = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "نیازفایندر",
+    "url": "https://niazfinder.firebaseapp.com", // This should be your production URL
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": {
+        "@type": "EntryPoint",
+        "urlTemplate": "https://niazfinder.firebaseapp.com/?q={search_term_string}"
+      },
+      "query-input": "required name=search_term_string"
+    }
+  };
+
   return (
     <html lang="fa" dir="rtl" className={`${vazirmatn.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
       <head>
@@ -47,6 +66,10 @@ export default function RootLayout({
               })();
             `,
           }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
         />
       </head>
       <body className="font-body antialiased">
