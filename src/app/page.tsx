@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInView } from 'react-intersection-observer';
-import { Home, PlusCircle, MessageSquare, User, Bell, Loader2, Filter, X } from 'lucide-react';
+import { Home, PlusCircle, MessageSquare, User, Bell, Loader2, ListFilter, ArrowUpDown, X } from 'lucide-react';
 import Link from 'next/link';
 import { Dock } from '@/components/ui/dock-two';
 import { useToast } from '@/hooks/use-toast';
@@ -32,8 +32,10 @@ import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import 'dayjs/locale/fa';
 import type { Category } from '@/lib/constants';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFilters } from '@/contexts/FilterContext';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -172,7 +174,6 @@ export default function HomePage() {
   const { toast } = useToast();
   const [requests, setRequests] = React.useState<RequestData[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [isSubmittingFilters, setIsSubmittingFilters] = React.useState(false);
   const [hasMore, setHasMore] = React.useState(true);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const { ref, inView } = useInView({ threshold: 0.5 });
@@ -186,25 +187,21 @@ export default function HomePage() {
     sort: 'newest' as 'newest' | 'oldest',
   };
 
-
-  const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false, activeFilters = filters) => {
+  const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
     if (loading && !refresh) return;
-    
-    const trigger = refresh || isSubmittingFilters;
-    if(trigger) setLoading(true);
-
+    if (refresh) setLoading(true);
 
     try {
       const params = {
         lastDocId: cursor,
-        sort: activeFilters.sort,
-        location: activeFilters.location === 'همه ایران' ? null : activeFilters.location,
-        category: activeFilters.category === 'all' ? null : activeFilters.category,
+        sort: filters.sort,
+        location: filters.location === 'همه ایران' ? null : filters.location,
+        category: filters.category === 'all' ? null : filters.category,
       };
       
       const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
 
-      setRequests(prev => (refresh || trigger) ? newRequests : [...prev, ...newRequests]);
+      setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
       setNextCursor(newNextCursor);
       setHasMore(newHasMore);
 
@@ -212,12 +209,9 @@ export default function HomePage() {
       console.error("Error fetching requests: ", err);
       toast({ title: "خطا", description: "مشکلی در دریافت درخواست‌ها پیش آمد.", variant: "destructive" });
     } finally {
-      if (trigger) {
-        setLoading(false);
-        if(isSubmittingFilters) setIsSubmittingFilters(false);
-      }
+      if (refresh) setLoading(false);
     }
-  }, [loading, toast, filters, isSubmittingFilters]);
+  }, [loading, toast, filters]);
   
   // Effect for initial data load
   React.useEffect(() => {
@@ -236,7 +230,6 @@ export default function HomePage() {
             };
             flatten(fetchedCategories);
             setCategories(flattened);
-            await fetchRequests(null, true, filters);
         } catch (err) {
             console.error("Error on initial load: ", err);
             toast({ title: "خطا", description: "مشکلی در بارگذاری اولیه پیش آمد.", variant: "destructive" });
@@ -250,27 +243,18 @@ export default function HomePage() {
 
   // Effect for infinite scroll
   React.useEffect(() => {
-    if (inView && !loading && hasMore && !isSubmittingFilters) {
+    if (inView && !loading && hasMore) {
       fetchRequests(nextCursor);
     }
-  }, [inView, loading, hasMore, nextCursor, fetchRequests, isSubmittingFilters]);
+  }, [inView, loading, hasMore, nextCursor, fetchRequests]);
 
   // Effect for filter changes
   React.useEffect(() => {
-      if(!loading) { // Avoid fetching on initial mount if initial load is running
-        fetchRequests(null, true, filters);
-      }
+      fetchRequests(null, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
   
-  const handleFilterSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmittingFilters(true);
-    // The useEffect listening on `filters` will trigger the fetch
-  };
-
   const handleFilterChange = (key: keyof typeof filters, value: string) => {
-    // We update the filters, which will trigger the useEffect for fetching
     setFilters(prev => ({ ...prev, [key]: value as any }));
   };
 
@@ -278,6 +262,9 @@ export default function HomePage() {
     if (JSON.stringify(filters) === JSON.stringify(initialFilters)) return;
     setFilters(initialFilters);
   }
+  
+  const isFilterActive = filters.category !== 'all' || filters.location !== 'کل ایران';
+
 
   const handleToast = (feature: string) => {
     toast({
@@ -296,64 +283,85 @@ export default function HomePage() {
 
   return (
     <div className="bg-muted/30" dir="rtl">
-      <div className="container mx-auto max-w-2xl py-6 px-4 pb-24">
+      <div className="container mx-auto max-w-4xl py-6 px-4 pb-24">
         <div className="flex items-center justify-between mb-4">
             <h1 className="text-2xl font-bold">تازه‌ترین نیازها</h1>
         </div>
 
-        {/* Filter Section */}
-        <Card className="mb-6 p-4">
-            <form onSubmit={handleFilterSubmit}>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Category Filter */}
-                    <div className="space-y-1">
-                      <Label htmlFor="filter-category">دسته‌بندی</Label>
-                      <Select dir="rtl" value={filters.category} onValueChange={(value) => handleFilterChange('category', value)}>
-                        <SelectTrigger id="filter-category">
-                          <SelectValue placeholder="انتخاب دسته‌بندی..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">همه دسته‌بندی‌ها</SelectItem>
-                          {categories.map(c => (
-                             <SelectItem key={c.id} value={c.value}>{c.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    {/* Sort Filter */}
-                    <div className="space-y-1">
-                      <Label htmlFor="filter-sort">مرتب‌سازی</Label>
-                      <Select dir="rtl" value={filters.sort} onValueChange={(value) => handleFilterChange('sort', value)}>
-                        <SelectTrigger id="filter-sort">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="newest">جدیدترین</SelectItem>
-                          <SelectItem value="oldest">قدیمی‌ترین</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                </div>
-                <div className="flex justify-end items-center gap-2 mt-4 pt-4 border-t">
-                    <Button type="button" variant="ghost" onClick={handleResetFilters} disabled={isSubmittingFilters}>
-                        <X className="w-4 h-4 ml-2" />
-                        حذف فیلترها
+        {/* Filter Bar */}
+        <div className="flex items-center gap-2 mb-6 overflow-x-auto pb-2 -mx-4 px-4">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="shrink-0">
+                <ListFilter className="w-4 h-4 ml-2" />
+                دسته‌بندی
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-0" dir="rtl">
+              <ScrollArea className="h-72">
+                <div className="p-1">
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start font-normal"
+                    onClick={() => handleFilterChange('category', 'all')}
+                  >
+                    همه دسته‌بندی‌ها
+                  </Button>
+                  {categories.map((c) => (
+                    <Button
+                      key={c.id}
+                      variant="ghost"
+                      className="w-full justify-start font-normal"
+                      onClick={() => handleFilterChange('category', c.value)}
+                    >
+                      {c.name}
                     </Button>
-                    <Button type="submit" disabled={isSubmittingFilters}>
-                        {isSubmittingFilters ? <Loader2 className="animate-spin w-4 h-4 ml-2" /> : <Filter className="w-4 h-4 ml-2" />}
-                        اعمال فیلتر
-                    </Button>
+                  ))}
                 </div>
-            </form>
-        </Card>
+              </ScrollArea>
+            </PopoverContent>
+          </Popover>
+
+          <Button
+            variant="outline"
+            className="shrink-0"
+            onClick={() => handleFilterChange('sort', filters.sort === 'newest' ? 'oldest' : 'newest')}
+          >
+            <ArrowUpDown className="w-4 h-4 ml-2" />
+            {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
+          </Button>
+
+          {isFilterActive && (
+              <>
+                 <Separator orientation="vertical" className="h-6 mx-1" />
+                  {filters.category !== 'all' && (
+                    <Badge variant="secondary" className="py-1.5 px-3 flex items-center gap-2 text-sm">
+                      {categories.find(c => c.value === filters.category)?.name}
+                      <button onClick={() => handleFilterChange('category', 'all')} className="rounded-full hover:bg-muted-foreground/20 transition-colors">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </Badge>
+                  )}
+                  {filters.location !== 'کل ایران' && (
+                    <Badge variant="secondary" className="py-1.5 px-3 flex items-center gap-2 text-sm">
+                      {filters.location}
+                      <button onClick={() => handleFilterChange('location', 'کل ایران')} className="rounded-full hover:bg-muted-foreground/20 transition-colors">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </Badge>
+                  )}
+                  <Button variant="ghost" size="sm" onClick={handleResetFilters} className="text-destructive hover:text-destructive text-xs pr-1">پاک کردن</Button>
+              </>
+          )}
+        </div>
         
-        <div className="space-y-4">
-          {(loading || isSubmittingFilters) && requests.length === 0 && Array.from({ length: 3 }).map((_, i) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {loading && requests.length === 0 && Array.from({ length: 6 }).map((_, i) => (
             <RequestCardSkeleton key={`skeleton-${i}`} />
           ))}
 
-          {!(loading || isSubmittingFilters) && requests.length === 0 && (
-             <div className="text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
+          {!loading && requests.length === 0 && (
+            <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
                 <Button variant="link" className="mt-2" onClick={handleResetFilters}>
                     تلاش مجدد با حذف فیلترها
@@ -365,7 +373,7 @@ export default function HomePage() {
             <RequestCard key={req.id} request={req} />
           ))}
 
-          {(loading || isSubmittingFilters) && requests.length > 0 && Array.from({ length: 2 }).map((_, i) => (
+          {loading && requests.length > 0 && Array.from({ length: 3 }).map((_, i) => (
             <RequestCardSkeleton key={`loading-more-${i}`} />
           ))}
         </div>
