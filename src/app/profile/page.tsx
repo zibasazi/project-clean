@@ -4,7 +4,6 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { auth } from '@/lib/firebase';
 import { getUserRequests } from '@/app/actions';
 import { ArrowLeft, User, Package, Rocket, Shield, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,7 +22,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAuth } from '@/hooks/useAuth';
 
 // Helper function to truncate text
 const getTruncatedTitle = (description: string, length = 40) => {
@@ -53,9 +51,16 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
     );
 }
 
+const MOCK_USER = {
+    uid: 'mock-user-id-12345',
+    displayName: 'کاربر تستی',
+    email: 'test.user@example.com',
+    photoURL: 'https://placehold.co/128x128.png',
+};
+
+
 // Main component for the entire profile page
 export default function ProfilePage() {
-    const { user, userProfile, loading: authLoading } = useAuth();
     const router = useRouter();
     const { toast } = useToast();
 
@@ -67,35 +72,27 @@ export default function ProfilePage() {
     const [selectedRequestId, setSelectedRequestId] = useState<string>('');
     const [selectedJumpPackage, setSelectedJumpPackage] = useState<'10' | '100'>('10');
 
-    // Effect to redirect if not logged in
-    useEffect(() => {
-        if (!authLoading && !user) {
-            router.push('/');
-        }
-    }, [user, authLoading, router]);
-    
     // Effect to fetch user requests
     useEffect(() => {
-        if (user) {
-            const fetchUserRequests = async () => {
-                setMyRequestsLoading(true);
-                try {
-                    const requests = await getUserRequests(user.uid);
-                    setMyRequests(requests);
-                } catch (error) {
-                    console.error("Failed to fetch user requests:", error);
-                    toast({
-                        title: "خطا",
-                        description: "مشکلی در بارگذاری درخواست‌های شما پیش آمد.",
-                        variant: "destructive",
-                    });
-                } finally {
-                    setMyRequestsLoading(false);
-                }
-            };
-            fetchUserRequests();
-        }
-    }, [user, toast]);
+        const fetchUserRequests = async () => {
+            setMyRequestsLoading(true);
+            try {
+                // Fetch requests for the mock user
+                const requests = await getUserRequests(MOCK_USER.uid);
+                setMyRequests(requests);
+            } catch (error) {
+                console.error("Failed to fetch user requests:", error);
+                toast({
+                    title: "خطا",
+                    description: "مشکلی در بارگذاری درخواست‌های شما پیش آمد.",
+                    variant: "destructive",
+                });
+            } finally {
+                setMyRequestsLoading(false);
+            }
+        };
+        fetchUserRequests();
+    }, [toast]);
     
     // Effect to pre-select the first request in the dropdown
     useEffect(() => {
@@ -111,18 +108,8 @@ export default function ProfilePage() {
            description: "قابلیت خرید پرش به زودی فعال خواهد شد."
        });
     };
-
-    const handleSignOut = async () => {
-        await auth.signOut();
-        toast({
-            title: "با موفقیت خارج شدید",
-            description: "شما از حساب کاربری خود خارج شدید.",
-        });
-        router.push('/');
-    };
     
-    const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'super-admin';
-    const isLoading = authLoading || myRequestsLoading;
+    const isLoading = myRequestsLoading;
 
     // Loading State UI
     if (isLoading) {
@@ -131,7 +118,6 @@ export default function ProfilePage() {
                 <div className="w-full max-w-2xl space-y-6">
                     <div className="flex justify-between items-center mb-2">
                         <Skeleton className="h-6 w-48" />
-                        <Skeleton className="h-9 w-20" />
                     </div>
                     {/* Profile Card Skeleton */}
                     <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
@@ -166,9 +152,6 @@ export default function ProfilePage() {
         );
     }
     
-    // Render nothing if user data is not available after loading
-    if (!user || !userProfile) return null;
-
     // Main component render
     return (
         <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
@@ -180,27 +163,23 @@ export default function ProfilePage() {
                             بازگشت به صفحه اصلی
                         </Link>
                     </Button>
-                    <Button variant="outline" size="sm" onClick={handleSignOut}>
-                        <LogOut className="h-4 w-4 me-2" />
-                        خروج
-                    </Button>
                 </div>
 
                 {/* Profile Card */}
                 <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
                     <CardHeader className="bg-card dark:bg-muted/20 p-5 sm:p-6 border-b text-center">
                         <Avatar className="w-24 h-24 sm:w-32 sm:h-32 mx-auto border-4 border-background shadow-lg">
-                            <AvatarImage src={user.photoURL || undefined} alt={user.displayName || 'User'} data-ai-hint="person portrait" />
+                            <AvatarImage src={MOCK_USER.photoURL || undefined} alt={MOCK_USER.displayName || 'User'} data-ai-hint="person portrait" />
                             <AvatarFallback>
-                                {userProfile.displayName?.charAt(0) || <User className="h-1/2 w-1/2" />}
+                                {MOCK_USER.displayName?.charAt(0) || <User className="h-1/2 w-1/2" />}
                             </AvatarFallback>
                         </Avatar>
                         <div className="mt-4">
                             <CardTitle className="text-xl sm:text-2xl font-bold text-foreground">
-                                {userProfile.displayName}
+                                {MOCK_USER.displayName}
                             </CardTitle>
                             <CardDescription className="mt-1 text-sm">
-                               {userProfile.email || userProfile.phoneNumber}
+                               {MOCK_USER.email}
                             </CardDescription>
                         </div>
                     </CardHeader>
@@ -284,24 +263,22 @@ export default function ProfilePage() {
                 </Card>
 
                 {/* Admin Panel Card */}
-                {isAdmin && (
-                    <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
-                        <CardHeader>
-                            <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
-                                <Shield className="w-5 h-5 me-3 text-primary" />
-                                پنل مدیریت
-                            </CardTitle>
-                            <CardDescription>دسترسی به بخش مدیریت سامانه.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <Button asChild className="w-full">
-                                <Link href="/admin/dashboard">
-                                    ورود به پنل مدیریت
-                                </Link>
-                            </Button>
-                        </CardContent>
-                    </Card>
-                )}
+                <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
+                    <CardHeader>
+                        <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
+                            <Shield className="w-5 h-5 me-3 text-primary" />
+                            پنل مدیریت
+                        </CardTitle>
+                        <CardDescription>دسترسی به بخش مدیریت سامانه.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button asChild className="w-full">
+                            <Link href="/admin/dashboard">
+                                ورود به پنل مدیریت
+                            </Link>
+                        </Button>
+                    </CardContent>
+                </Card>
             </div>
         </div>
     );

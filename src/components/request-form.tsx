@@ -30,7 +30,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { CATEGORIES, type FormFieldDefinition } from "@/lib/constants";
-import { useAuth } from "@/hooks/useAuth";
 import { createRequest } from '@/app/actions';
 
 const baseFormSchema = {
@@ -165,7 +164,7 @@ interface RequestFormProps {
 
 export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
   const { toast } = useToast();
-  const { user, loading } = useAuth();
+  const [loading, setLoading] = React.useState(false);
   
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(formSchema),
@@ -225,10 +224,7 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
   }, [selectedCategory, watchedSubCategoryValue, currentSpecificFields]);
 
   async function onSubmit(data: RequestFormValues) {
-    if (!user) {
-        toast({ title: "خطا", description: "برای ثبت آگهی باید وارد شوید.", variant: "destructive" });
-        return;
-    }
+    setLoading(true);
 
     const categoryObj = CATEGORIES.find(c => c.value === data.category);
     const categoryLabel = categoryObj?.label || data.category;
@@ -256,10 +252,6 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
     }
     
     const payload = {
-      userId: user.uid,
-      userName: user.displayName,
-      avatarImage: user.photoURL,
-      avatarFallback: user.displayName?.charAt(0) || 'ک',
       category: fullCategoryPath,
       description: data.description,
       specifics: specifics,
@@ -290,6 +282,8 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
             description: "یک خطای پیش‌بینی نشده رخ داد.",
             variant: "destructive",
         });
+    } finally {
+      setLoading(false);
     }
   }
 

@@ -36,8 +36,6 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { AuthModal } from '@/components/auth-modal';
-import { useAuth } from '@/hooks/useAuth';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { CATEGORIES, FormFieldDefinition } from '@/lib/constants';
 
@@ -47,20 +45,24 @@ interface RequestDetailClientPageProps {
   initialRequest: RequestData;
 }
 
+const MOCK_USER_ID = 'mock-user-id-12345';
+const MOCK_OFFER_USER = {
+  email: 'offer.sender@example.com'
+};
+
 export function RequestDetailClientPage({
   initialRequest,
 }: RequestDetailClientPageProps) {
-  const { user } = useAuth();
   const [request] = useState(initialRequest); // Data is now passed as a prop
   const [formattedTimestamp, setFormattedTimestamp] = useState<string | null>(
     null
   );
   const { toast } = useToast();
   const [offerText, setOfferText] = useState('');
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isOfferDialogOpen, setIsOfferDialogOpen] = useState(false);
 
-  const isOwnRequest = user && request?.userId === user.uid;
+  // Since auth is removed, we can check against a mock ID or just for display.
+  const isOwnRequest = request?.userId === MOCK_USER_ID;
 
   useEffect(() => {
     if (request?.timestamp) {
@@ -123,11 +125,7 @@ export function RequestDetailClientPage({
 
 
   const handleOfferButtonClick = () => {
-    if (!user) {
-      setIsAuthModalOpen(true);
-    } else {
-      setIsOfferDialogOpen(true);
-    }
+    setIsOfferDialogOpen(true);
   };
 
   const handleSendOffer = () => {
@@ -154,7 +152,6 @@ export function RequestDetailClientPage({
 
   return (
     <>
-      <AuthModal open={isAuthModalOpen} onOpenChange={setIsAuthModalOpen} />
       <div
         className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center"
         dir="rtl"
@@ -244,12 +241,11 @@ export function RequestDetailClientPage({
                 <Mail className="w-4 h-4 me-2 text-primary" />
                 اطلاعات تماس شما
               </h4>
-              {user ? (
                 <>
                   <p className="text-sm text-foreground">
                     ایمیل شما:{' '}
                     <span className="font-mono" dir="ltr">
-                      {user.email || 'ثبت نشده'}
+                      {MOCK_OFFER_USER.email}
                     </span>
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
@@ -257,11 +253,6 @@ export function RequestDetailClientPage({
                     می‌شود.
                   </p>
                 </>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  برای مشاهده اطلاعات تماس، ابتدا وارد حساب کاربری خود شوید.
-                </p>
-              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="offer-message">متن پیشنهاد شما</Label>

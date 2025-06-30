@@ -22,7 +22,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Request as RequestData } from '@/lib/mock-requests';
-import type { UserProfile } from '@/hooks/useAuth';
+import type { UserProfile } from '@/lib/mock-requests'; // Changed import
 import { z } from 'zod';
 
 const PAGE_SIZE = 15;
@@ -270,10 +270,6 @@ export async function deleteRequest(id: string): Promise<{ success: boolean, mes
 }
 
 const CreateRequestSchema = z.object({
-    userId: z.string(),
-    userName: z.string().nullable(),
-    avatarImage: z.string().optional().nullable(),
-    avatarFallback: z.string(),
     category: z.string(),
     description: z.string(),
     specifics: z.record(z.any()),
@@ -287,11 +283,21 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
         console.error("Invalid create request data:", validatedData.error);
         return { success: false, message: "اطلاعات ارسال شده نامعتبر است." };
     }
+    
+    const mockUser = {
+      userId: 'mock-user-id-12345',
+      userName: 'کاربر تستی',
+      avatarImage: `https://placehold.co/100x100.png?text=${encodeURIComponent('کاربر')}`,
+      avatarFallback: 'ک',
+    };
 
     try {
         await addDoc(collection(db, 'requests'), {
             ...validatedData.data,
-            userName: validatedData.data.userName || 'کاربر ناشناس',
+            userId: mockUser.userId,
+            userName: mockUser.userName,
+            avatarImage: mockUser.avatarImage,
+            avatarFallback: mockUser.avatarFallback,
             timestamp: serverTimestamp(),
         });
         return { success: true, message: "درخواست شما با موفقیت در سامانه ثبت گردید." };

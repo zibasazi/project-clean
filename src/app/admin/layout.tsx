@@ -1,13 +1,23 @@
 
-import * as React from 'react';
+'use client';
 
-// This layout applies to /admin and everything inside it.
-// The (protected) group has its own layout that will be rendered inside this one,
-// effectively wrapping the protected routes.
-export default function AdminRootLayout({
+import * as React from 'react';
+import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { AdminSidebar } from '@/components/admin-sidebar';
+
+export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return (
+    <SidebarProvider>
+      <AdminSidebar />
+      <SidebarInset>
+        <div className="p-4 sm:p-6 lg:p-8">
+         {children}
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
 }

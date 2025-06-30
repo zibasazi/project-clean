@@ -7,11 +7,8 @@ import { useRouter } from 'next/navigation';
 import type { Request as RequestData } from '@/lib/mock-requests'; 
 import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm } from '@/components/request-form';
-import { AuthModal } from '@/components/auth-modal';
 import { CATEGORIES, SubCategory, Category, FormFieldDefinition } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
-import { useAuth } from '@/hooks/useAuth';
-import { auth, db } from '@/lib/firebase';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -78,7 +75,6 @@ interface RequestFeedProps {
 }
 
 export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore }: RequestFeedProps) {
-  const { user, userProfile, loading: authLoading } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -99,7 +95,6 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
   const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
   const [locationSearchTerm, setLocationSearchTerm] = React.useState('');
   const [isFormModalOpen, setIsFormModalOpen] = React.useState(false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = React.useState(false);
   const [isNotificationModalOpen, setIsNotificationModalOpen] = React.useState(false);
 
   const mainRef = React.useRef<HTMLElement>(null);
@@ -208,22 +203,13 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
     switch (index) {
       case 0: break;
       case 2: 
-        if (!user) setIsAuthModalOpen(true);
-        else setIsFormModalOpen(true); 
+        setIsFormModalOpen(true); 
         break;
       case 4: 
-        if (!user) setIsAuthModalOpen(true);
-        else setIsNotificationModalOpen(true);
+        setIsNotificationModalOpen(true);
         break;
       default: break;
     }
-  };
-  
-  const handleSignOut = () => {
-    auth.signOut();
-    toast({
-      title: "با موفقیت خارج شدید."
-    })
   };
   
   // Client-side search filtering on the paginated results
@@ -267,12 +253,8 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
       .filter(province => province.name.toLowerCase().includes(lowerSearchTerm) || province.cities.length > 0);
   }, [locationSearchTerm]);
 
-  const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'super-admin';
-
   return (
     <>
-      <AuthModal open={isAuthModalOpen} onOpenChange={setIsAuthModalOpen} />
-
       <Dialog open={isFormModalOpen} onOpenChange={setIsFormModalOpen}>
         <DialogContent className="sm:max-w-[600px] max-h-[90vh] flex flex-col p-0">
           <DialogHeader className="p-6 pb-2 shrink-0">
@@ -311,49 +293,32 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
         <header className="p-3 border-b border-border bg-card dark:bg-muted/20 sticky top-0 z-20">
           <div className="flex items-center space-x-2 rtl:space-x-reverse">
             
-            {authLoading ? (
-                <Skeleton className="h-10 w-10 rounded-full" />
-            ) : user ? (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-                            <Avatar className="h-9 w-9 border">
-                                <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} data-ai-hint="person avatar" />
-                                <AvatarFallback>{user.displayName?.charAt(0) || <User className="h-5 w-5" />}</AvatarFallback>
-                            </Avatar>
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-56 mt-2">
-                        <DropdownMenuLabel className="font-normal">
-                            <div className="flex flex-col space-y-1">
-                                <p className="text-sm font-medium leading-none">{user.displayName}</p>
-                                <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
-                            </div>
-                        </DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={() => router.push('/profile')}>
-                            <UserCircle2 className="me-2 h-4 w-4" />
-                            <span>پروفایل من</span>
-                        </DropdownMenuItem>
-                        {isAdmin && (
-                            <DropdownMenuItem onSelect={() => router.push('/admin/dashboard')}>
-                                <Shield className="me-2 h-4 w-4" />
-                                <span>پنل مدیریت</span>
-                            </DropdownMenuItem>
-                        )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={handleSignOut}>
-                            <LogOut className="me-2 h-4 w-4" />
-                            <span>خروج</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            ) : (
-                <Button variant="outline" size="icon" onClick={() => setIsAuthModalOpen(true)}>
-                    <LogIn className="h-5 w-5" />
-                    <span className="sr-only">ورود یا ثبت‌نام</span>
-                </Button>
-            )}
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                        <Avatar className="h-9 w-9 border">
+                            <AvatarImage src={'https://placehold.co/100x100.png'} alt={'User'} data-ai-hint="person avatar" />
+                            <AvatarFallback><User className="h-5 w-5" /></AvatarFallback>
+                        </Avatar>
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-56 mt-2">
+                    <DropdownMenuLabel className="font-normal">
+                        <div className="flex flex-col space-y-1">
+                            <p className="text-sm font-medium leading-none">کاربر مهمان</p>
+                        </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => router.push('/profile')}>
+                        <UserCircle2 className="me-2 h-4 w-4" />
+                        <span>پروفایل من</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => router.push('/admin/dashboard')}>
+                        <Shield className="me-2 h-4 w-4" />
+                        <span>پنل مدیریت</span>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
 
             <div className="flex-1 flex items-center border border-input rounded-md px-2 bg-background dark:bg-muted/30 focus-within:ring-1 focus-within:ring-ring">
               <Dialog open={isLocationModalOpen} onOpenChange={setIsLocationModalOpen}>

@@ -4,8 +4,6 @@
 import * as React from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { useAuth } from '@/hooks/useAuth';
-import { auth } from '@/lib/firebase';
 import {
   Sidebar,
   SidebarHeader,
@@ -16,11 +14,8 @@ import {
   SidebarFooter,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
-import { Button } from '@/components/ui/button';
-import { LayoutDashboard, FileText, Users, Settings, LogOut, Shield } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { LayoutDashboard, FileText, Users, Settings, Shield } from 'lucide-react';
 import { Separator } from './ui/separator';
-import { Skeleton } from './ui/skeleton';
 
 const NAV_ITEMS = [
   { href: '/admin/dashboard', icon: LayoutDashboard, label: 'داشبورد' },
@@ -31,11 +26,6 @@ const NAV_ITEMS = [
 
 export function AdminSidebar() {
   const pathname = usePathname();
-  const { user, loading } = useAuth();
-
-  const handleSignOut = () => {
-    auth.signOut();
-  };
 
   return (
     <Sidebar side="right">
@@ -72,37 +62,10 @@ export function AdminSidebar() {
       <Separator className="my-2" />
       
       <SidebarFooter className="p-2 space-y-2">
-        {loading ? (
-            <div className="flex items-center gap-3 p-2">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-3 w-16" />
-              </div>
-            </div>
-        ) : user ? (
-            <div className="flex items-center gap-3 p-2">
-              <Avatar>
-                  <AvatarImage src={user.photoURL || undefined} alt={user.displayName || 'Admin'} data-ai-hint="person portrait"/>
-                  <AvatarFallback>{user.displayName?.charAt(0) || 'A'}</AvatarFallback>
-              </Avatar>
-              <div className="flex flex-col">
-                  <p className="text-sm font-medium text-sidebar-foreground">{user.displayName}</p>
-                  <p className="text-xs text-sidebar-foreground/70">ادمین</p>
-              </div>
-            </div>
-        ) : (
-             <div className="flex items-center gap-3 p-2">
-                <Avatar>
-                    <AvatarFallback>?</AvatarFallback>
-                </Avatar>
-                <p className="text-sm font-medium text-sidebar-foreground">کاربر مهمان</p>
-            </div>
-        )}
-         <Button onClick={handleSignOut} variant="outline" className="w-full">
-            <LogOut className="ms-2 h-4 w-4" />
-            خروج
-        </Button>
+         {/* Footer can be used for other links later */}
+         <div className="text-center text-xs text-sidebar-foreground/50">
+           حالت توسعه
+         </div>
       </SidebarFooter>
     </Sidebar>
   );

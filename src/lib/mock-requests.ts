@@ -3,7 +3,7 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type Request = {
   id: string; // Document ID from Firestore
-  userId: string; // UID from Firebase Auth
+  userId: string; 
   userName: string;
   avatarFallback: string;
   avatarImage?: string;
@@ -13,9 +13,20 @@ export type Request = {
   timestamp: number; // Changed from Timestamp to number (milliseconds for serialization)
   location: string;
   jumps?: number;
-  isOwnRequest?: boolean; // This will be calculated on the client
   specifics?: { [key: string]: any }; // Structured data for specific fields
 };
+
+// This is a new type definition for user profiles, separate from Firebase Auth User
+export interface UserProfile {
+  uid: string;
+  email: string | null;
+  phoneNumber: string | null;
+  displayName: string | null;
+  photoURL?: string | null;
+  createdAt: number; // Storing as number (milliseconds) for serialization safety
+  role: 'user' | 'business' | 'admin' | 'super-admin';
+}
+
 
 // This file is now only used for type definition.
 // The mock data array is kept empty to prevent breaking imports in other files.

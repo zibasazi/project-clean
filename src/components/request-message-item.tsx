@@ -11,7 +11,6 @@ import { formatDistanceToNow } from 'date-fns';
 import { faIR } from 'date-fns/locale';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useAuth } from '@/hooks/useAuth';
 import { CATEGORIES, FormFieldDefinition } from '@/lib/constants';
 
 interface RequestMessageItemProps {
@@ -25,11 +24,12 @@ const truncateText = (text: string, maxLength: number) => {
   return text.substring(0, maxLength) + '...';
 };
 
+const MOCK_USER_ID = 'mock-user-id-12345';
+
 export function RequestMessageItem({ request }: RequestMessageItemProps) {
-  const { user } = useAuth();
   const [relativeTimestamp, setRelativeTimestamp] = useState<string | null>(null);
 
-  const isOwnRequest = user?.uid === request.userId;
+  const isOwnRequest = request.userId === MOCK_USER_ID;
 
   useEffect(() => {
     if (request.timestamp) {
