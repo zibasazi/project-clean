@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Shield, User, Loader2, MessageSquare } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Shield, User, Loader2, MessageSquare, Home, PlusCircle, Bell } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -49,6 +49,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getRequests, getCategories } from '@/app/actions';
+import { Dock } from '@/components/ui/dock-two';
 
 const RequestItemSkeleton = () => (
     <div className="w-full max-w-2xl shadow-lg rounded-xl overflow-hidden text-right border-border/30 bg-card p-4">
@@ -259,6 +260,34 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
           );
       });
   };
+
+  const dockItems = [
+    { 
+        icon: Home, 
+        label: "خانه", 
+        onClick: () => mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' }) 
+    },
+    { 
+        icon: PlusCircle, 
+        label: "افزودن آگهی", 
+        onClick: () => setIsFormModalOpen(true) 
+    },
+    { 
+        icon: MessageSquare, 
+        label: "چت", 
+        onClick: () => toast({ title: "در حال توسعه", description: "بخش چت به زودی اضافه خواهد شد." }) 
+    },
+    { 
+        icon: User, 
+        label: "پروفایل", 
+        onClick: () => router.push('/profile') 
+    },
+    { 
+        icon: Bell, 
+        label: "اعلانات", 
+        onClick: () => toast({ title: "در حال توسعه", description: "بخش اعلانات به زودی اضافه خواهد شد." })
+    }
+];
 
   return (
     <>
@@ -564,18 +593,8 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
           )}
         </main>
         
-        <footer className="fixed bottom-4 left-4 z-30">
-          <Button 
-              size="icon" 
-              className="rounded-full h-16 w-16 bg-primary hover:bg-primary/90 shadow-lg"
-              aria-label="چت"
-              onClick={() => toast({
-                  title: "قابلیت در حال توسعه",
-                  description: "بخش چت به زودی به سامانه اضافه خواهد شد."
-              })}
-          >
-              <MessageSquare className="h-8 w-8" />
-          </Button>
+        <footer className="fixed bottom-4 left-0 right-0 z-30 flex justify-center">
+          <Dock items={dockItems} />
         </footer>
       </div>
     </>
