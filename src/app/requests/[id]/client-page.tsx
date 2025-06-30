@@ -16,7 +16,7 @@ import {
   CalendarDays,
   Tag,
   MessageSquareText,
-  Phone,
+  Mail,
   Send,
   ListChecks,
 } from 'lucide-react';
@@ -241,15 +241,15 @@ export function RequestDetailClientPage({
           <div className="py-4 space-y-4">
             <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
               <h4 className="font-semibold text-base mb-2 flex items-center">
-                <Phone className="w-4 h-4 me-2 text-primary" />
-                اطلاعات تماس
+                <Mail className="w-4 h-4 me-2 text-primary" />
+                اطلاعات تماس شما
               </h4>
               {user ? (
                 <>
                   <p className="text-sm text-foreground">
-                    شماره تماس شما:{' '}
+                    ایمیل شما:{' '}
                     <span className="font-mono" dir="ltr">
-                      {user.phoneNumber || 'ثبت نشده'}
+                      {user.email || 'ثبت نشده'}
                     </span>
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">

@@ -9,208 +9,75 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogClose,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { auth } from '@/lib/firebase';
 import { 
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
-  type ConfirmationResult,
+  GoogleAuthProvider,
+  signInWithPopup,
 } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
-
-// Extend window type for reCAPTCHA
-declare global {
-  interface Window {
-    recaptchaVerifier?: RecaptchaVerifier;
-  }
-}
 
 interface AuthModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
+    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
+        <title>Google</title>
+        <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.85 3.18-1.73 4.1-1.02 1.02-2.62 1.98-4.48 1.98-3.52 0-6.42-2.82-6.42-6.3s2.9-6.3 6.42-6.3c1.93 0 3.3.79 4.12 1.5l2.74-2.73C18.7.79 15.96 0 12.48 0 5.88 0 .04 5.82.04 12.9s5.84 12.9 12.44 12.9c3.27 0 5.7-1.12 7.58-3.01 1.98-1.98 2.6-4.93 2.6-7.23 0-.82-.1-1.46-.25-2.05H12.48z"/>
+    </svg>
+);
+
+
 export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const { toast } = useToast();
-  const [phoneNumber, setPhoneNumber] = React.useState('');
-  const [otp, setOtp] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [confirmationResult, setConfirmationResult] = React.useState<ConfirmationResult | null>(null);
-  const [isOtpSent, setIsOtpSent] = React.useState(false);
   
-  // This effect ONLY handles cleanup and state reset when the modal is closed.
-  React.useEffect(() => {
-    if (!open) {
-      if (window.recaptchaVerifier) {
-        window.recaptchaVerifier.clear();
-        window.recaptchaVerifier = undefined;
-      }
-      setPhoneNumber('');
-      setOtp('');
-      setIsOtpSent(false);
-      setConfirmationResult(null);
-      setIsSubmitting(false);
-    }
-  }, [open]);
-
-
-  const persianArabicMap: { [key: string]: string } = {
-    '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
-    '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9'
-  };
-
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawValue = e.target.value;
-    let normalizedValue = rawValue.replace(/[۰-۹٠-٩]/g, match => persianArabicMap[match]);
-    normalizedValue = normalizedValue.replace(/\D/g, '');
-    if (normalizedValue.startsWith('0')) {
-        normalizedValue = normalizedValue.substring(1);
-    }
-    setPhoneNumber(normalizedValue);
-  };
-
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGoogleSignIn = async () => {
     setIsSubmitting(true);
-    
-    if (!/^9\d{9}$/.test(phoneNumber)) {
-      toast({ title: "خطا", description: "شماره موبایل معتبر وارد کنید (مثال: 9123456789).", variant: "destructive" });
-      setIsSubmitting(false);
-      return;
-    }
-
-    const fullPhoneNumber = `+98${phoneNumber}`;
-
+    const provider = new GoogleAuthProvider();
     try {
-      // Initialize the verifier "just-in-time" when the button is clicked.
-      // At this point, the 'recaptcha-container' is guaranteed to be in the DOM.
-      const verifier = window.recaptchaVerifier ?? new RecaptchaVerifier(auth, 'recaptcha-container', {
-          'size': 'invisible',
-          'callback': () => {},
+      await signInWithPopup(auth, provider);
+      toast({
+        title: "ورود موفق",
+        description: "با موفقیت وارد حساب کاربری خود شدید.",
       });
-
-      // Store it on the window object so we don't recreate it on subsequent attempts.
-      if (!window.recaptchaVerifier) {
-        window.recaptchaVerifier = verifier;
-      }
-
-      const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
-      setConfirmationResult(result);
-      setIsOtpSent(true);
-      toast({ title: "موفق", description: "کد تایید به شماره شما ارسال شد." });
-    } catch (error: any) {
-      console.error("Error sending OTP:", error);
-      if (error.code === 'auth/operation-not-allowed') {
-        toast({
-            title: "خطا در تنظیمات Firebase",
-            description: "ورود با شماره تلفن در پروژه شما فعال نیست. لطفاً از کنسول Firebase آن را فعال کنید.",
-            variant: "destructive"
-        });
-      } else if (error.code === 'auth/app-check-token-is-invalid' || error.code === 'auth/missing-app-check-token') {
-         toast({
-            title: "خطا در تنظیمات App Check",
-            description: "reCAPTCHA نیازمند فعال‌سازی App Check در Firebase است. لطفاً آن را تنظیم کنید.",
-            variant: "destructive"
-        });
-      } else {
-        toast({ title: "خطا", description: "مشکلی در ارسال کد پیش آمد. لطفا دوباره تلاش کنید.", variant: "destructive" });
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-  
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!confirmationResult || otp.length !== 6) {
-        toast({ title: "خطا", description: "کد تایید باید ۶ رقمی باشد.", variant: "destructive" });
-        return;
-    }
-    setIsSubmitting(true);
-    try {
-      await confirmationResult.confirm(otp);
-      toast({ title: "ورود موفق", description: "با موفقیت وارد حساب کاربری خود شدید." });
       onOpenChange(false); // Close modal on success
-    } catch (error) {
-      console.error("Error verifying OTP:", error);
-      toast({ title: "خطا", description: "کد تایید وارد شده صحیح نیست.", variant: "destructive" });
+    } catch (error: any) {
+        console.error("Google Sign-In Error: ", error);
+        toast({
+            title: "خطا در ورود",
+            description: "مشکلی در فرآیند ورود با گوگل پیش آمد. لطفاً دوباره تلاش کنید.",
+            variant: "destructive",
+        });
     } finally {
-      setIsSubmitting(false);
+        setIsSubmitting(false);
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md p-8" dir="rtl">
-        {/* This container is required for the invisible reCAPTCHA. It MUST be rendered whenever the modal is open. */}
-        <div id="recaptcha-container" style={{ position: 'fixed', bottom: 0, right: 0, zIndex: -1, opacity: 0 }}></div>
         <DialogHeader className="text-center">
-          <DialogTitle className="text-2xl font-bold">ورود به حساب کاربری</DialogTitle>
+          <DialogTitle className="text-2xl font-bold">ورود یا ثبت‌نام</DialogTitle>
+          <DialogDescription className="pt-2">
+            برای ثبت آگهی یا ارسال پیشنهاد، لطفاً وارد حساب کاربری خود شوید.
+          </DialogDescription>
         </DialogHeader>
-
-        {!isOtpSent ? (
-          <form onSubmit={handleSendOtp} className="space-y-4 pt-4">
-            <div className="space-y-2 text-right">
-              <Label htmlFor="phone-number" className="font-semibold">شماره موبایل خود را وارد کنید</Label>
-              <p className="text-sm text-muted-foreground">برای استفاده از امکانات، لطفاً شمارهٔ موبایل خود را وارد کنید. کد تأیید به این شماره پیامک خواهد شد.</p>
-              <div className="flex items-center rounded-md border border-input focus-within:ring-2 focus-within:ring-ring bg-background">
-                <span className="px-3 text-muted-foreground">+98</span>
-                <div className="h-6 w-px bg-border"></div>
-                <Input 
-                  id="phone-number" 
-                  type="tel" 
-                  placeholder="9123456789" 
-                  dir="ltr" 
-                  className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 flex-1 text-left"
-                  value={phoneNumber} 
-                  onChange={handlePhoneChange} 
-                  required 
-                  maxLength={10}
-                />
-              </div>
-            </div>
-            <p className="px-1 text-center text-xs text-muted-foreground">
-              شرایط استفاده از خدمات و <a href="#" className="underline underline-offset-2 hover:text-primary">حریم خصوصی</a> را می‌پذیرم.
-            </p>
-            <Button type="submit" className="w-full h-11 bg-accent hover:bg-accent/90" disabled={isSubmitting}>
-              {isSubmitting ? 'در حال ارسال...' : 'تأیید'}
+        <div className="py-4">
+            <Button 
+                onClick={handleGoogleSignIn} 
+                className="w-full h-12 text-base" 
+                disabled={isSubmitting}
+            >
+                <GoogleIcon className="h-5 w-5 me-2" />
+                {isSubmitting ? 'در حال ورود...' : 'ورود با گوگل'}
             </Button>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp} className="space-y-4 pt-4">
-            <div className="space-y-2 text-right">
-              <Label htmlFor="otp-code" className="font-semibold">کد تایید را وارد کنید</Label>
-              <p className="text-sm text-muted-foreground">کد ۶ رقمی ارسال شده به شماره <span dir="ltr">{`+98${phoneNumber}`}</span> را وارد کنید.</p>
-              <Input 
-                id="otp-code" 
-                type="text" 
-                placeholder="------" 
-                dir="ltr" 
-                className="text-center tracking-[0.5em] font-mono text-lg"
-                value={otp} 
-                onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))} 
-                required 
-                maxLength={6}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-                <Button type="submit" className="h-11 flex-grow bg-accent hover:bg-accent/90" disabled={isSubmitting}>
-                    {isSubmitting ? 'در حال بررسی...' : 'تایید و ورود'}
-                </Button>
-                <DialogClose asChild>
-                   <Button type="button" variant="secondary" className="mr-2">بستن</Button>
-                </DialogClose>
-            </div>
-            <div className="text-center">
-              <Button variant="link" size="sm" onClick={() => setIsOtpSent(false)} className="text-xs">
-                  ویرایش شماره موبایل
-              </Button>
-            </div>
-          </form>
-        )}
+        </div>
+         <p className="px-1 text-center text-xs text-muted-foreground">
+            با ورود، <a href="#" className="underline underline-offset-2 hover:text-primary">شرایط استفاده از خدمات و حریم خصوصی</a> را می‌پذیرید.
+        </p>
       </DialogContent>
     </Dialog>
   );
