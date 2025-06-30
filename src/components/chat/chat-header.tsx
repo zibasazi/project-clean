@@ -27,6 +27,7 @@ export function ChatHeader({ user }: ChatHeaderProps) {
       <div className="flex items-center gap-3">
          <Button variant="ghost" size="icon" className="md:hidden">
             <ArrowLeft className="h-5 w-5" />
+            <span className="sr-only">بازگشت به لیست چت‌ها</span>
         </Button>
         <Avatar className="cursor-pointer">
           <AvatarImage
@@ -41,13 +42,13 @@ export function ChatHeader({ user }: ChatHeaderProps) {
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" onClick={handleFeatureClick}>
+        <Button variant="ghost" size="icon" onClick={handleFeatureClick} aria-label="جستجو در گفتگو">
           <Search className="h-5 w-5 text-zinc-400" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={handleFeatureClick}>
+        <Button variant="ghost" size="icon" onClick={handleFeatureClick} aria-label="تماس صوتی">
           <Phone className="h-5 w-5 text-zinc-400" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={handleFeatureClick}>
+        <Button variant="ghost" size="icon" onClick={handleFeatureClick} aria-label="گزینه‌های بیشتر">
           <MoreVertical className="h-5 w-5 text-zinc-400" />
         </Button>
       </div>

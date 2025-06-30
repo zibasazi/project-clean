@@ -4,8 +4,6 @@ import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 import { Check, Download, Repeat, Send, Shapes, type LucideIcon } from "lucide-react";
 
-type TColorProp = string | string[];
-
 const iconMap: { [key: string]: LucideIcon } = {
   Shapes,
   Send,
