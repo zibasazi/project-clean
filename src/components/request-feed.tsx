@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Shield, User, Loader2 } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Shield, User, Loader2, MessageSquare } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -49,7 +49,6 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getRequests, getCategories } from '@/app/actions';
-import { Textarea } from '@/components/ui/textarea';
 
 const RequestItemSkeleton = () => (
     <div className="w-full max-w-2xl shadow-lg rounded-xl overflow-hidden text-right border-border/30 bg-card p-4">
@@ -565,31 +564,20 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
           )}
         </main>
         
-        <footer className="fixed bottom-0 inset-x-0 z-30 bg-card/80 dark:bg-muted/30 backdrop-blur-md border-t border-border/50">
-            <div className="w-full max-w-3xl mx-auto p-3 sm:p-4">
-                <div 
-                  className="relative cursor-text"
-                  onClick={() => setIsFormModalOpen(true)}
-                >
-                    <Textarea
-                        placeholder="چی لازم داری؟ کامل و دقیق بنویس تا بهترین‌ها پیدات کنن..."
-                        className="w-full rounded-2xl border-2 border-input bg-background/80 pr-4 pl-14 py-3 resize-none focus:border-primary transition-all duration-300 shadow-lg text-sm"
-                        rows={1}
-                        readOnly
-                    />
-                    <Button 
-                        size="icon" 
-                        className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full h-10 w-10 bg-primary hover:bg-primary/90"
-                        aria-label="ثبت درخواست جدید"
-                    >
-                        <Plus className="h-6 w-6" />
-                    </Button>
-                </div>
-            </div>
+        <footer className="fixed bottom-4 left-4 z-30">
+          <Button 
+              size="icon" 
+              className="rounded-full h-16 w-16 bg-primary hover:bg-primary/90 shadow-lg"
+              aria-label="چت"
+              onClick={() => toast({
+                  title: "قابلیت در حال توسعه",
+                  description: "بخش چت به زودی به سامانه اضافه خواهد شد."
+              })}
+          >
+              <MessageSquare className="h-8 w-8" />
+          </Button>
         </footer>
       </div>
     </>
   );
 }
-
-    
