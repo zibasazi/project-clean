@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Transition } from '@headlessui/react';
-import { Rocket } from 'lucide-react';
+import { Rocket, Loader2 } from 'lucide-react';
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,164 +29,51 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { CATEGORIES, type FormFieldDefinition } from "@/lib/constants";
+import type { Category, FormFieldDefinition } from "@/lib/constants";
 import { createRequest } from '@/app/actions';
 
-const baseFormSchema = {
+const formSchema = z.object({
   category: z.string({ required_error: "انتخاب دسته بندی الزامی است." }).min(1, "انتخاب دسته بندی الزامی است."),
   subCategory: z.string().optional(),
-  budget: z.string().optional(),
   description: z.string({ required_error: "توضیحات الزامی است." }).min(10, "توضیحات باید حداقل ۱۰ کاراکتر باشد."),
-  addJumps: z.boolean().optional(),
   location: z.string().optional(),
-  area: z.string().optional(),
-  mortgageAmount: z.string().optional(),
-  rentAmount: z.string().optional(),
-  minAreaSize: z.string().optional(),
-  numberOfRooms: z.string().optional(),
-  minAreaSizeRent: z.string().optional(),
-  numberOfRoomsRent: z.string().optional(),
-  landUsage: z.string().optional(),
-  commercialType: z.string().optional(),
-  desiredBrand: z.string().optional(),
-  desiredModel: z.string().optional(),
-  minimumStorage: z.string().optional(),
-  condition: z.string().optional(),
-  computerType: z.string().optional(),
-  pcBrand: z.string().optional(),
-  minRam: z.string().optional(),
-  processorFamily: z.string().optional(),
-  conditionElectronics: z.string().optional(),
-  itemTypeAudioVideo: z.string().optional(),
-  brandAudioVideo: z.string().optional(),
-  modelAudioVideo: z.string().optional(),
-  conditionElectronicsAV: z.string().optional(),
-  applianceTypeElec: z.string().optional(),
-  brandApplianceElec: z.string().optional(),
-  conditionElectronicsAppliance: z.string().optional(),
-  consoleItemType: z.string().optional(),
-  consoleBrand: z.string().optional(),
-  consoleModel_GameTitle: z.string().optional(),
-  conditionElectronicsConsole: z.string().optional(),
-  desiredCarBrand: z.string().optional(),
-  desiredCarModel: z.string().optional(),
-  maxMileage: z.string().optional(),
-  minManufactureYear: z.string().optional(),
-  carColor: z.string().optional(),
-  motorcycleBrand: z.string().optional(),
-  motorcycleModel: z.string().optional(),
-  maxMileageMotor: z.string().optional(),
-  minManufactureYearMotor: z.string().optional(),
-  motorcycleType: z.string().optional(),
-  partName: z.string().optional(),
-  vehicleBrandForPart: z.string().optional(),
-  vehicleModelForPart: z.string().optional(),
-  partCondition: z.string().optional(),
-  carTypeNeededRental: z.string().optional(),
-  rentalDuration: z.string().optional(),
-  rentalLocation: z.string().optional(),
-  furnitureType: z.string().optional(),
-  materialFurniture: z.string().optional(),
-  styleFurniture: z.string().optional(),
-  kitchenwareType: z.string().optional(),
-  materialKitchenware: z.string().optional(),
-  floorCoveringType: z.string().optional(),
-  dimensionsTextile: z.string().optional(),
-  design_colorTextile: z.string().optional(),
-  decorItemType: z.string().optional(),
-  styleDecor: z.string().optional(),
-  toolOrMaterialNeeded: z.string().optional(),
-  quantityNeeded: z.string().optional(),
-  conditionToolMaterial: z.string().optional(),
-  clothingItemType: z.string().optional(),
-  clothingSize: z.string().optional(),
-  genderClothing: z.string().optional(),
-  clothingCondition: z.string().optional(),
-  jewelryType: z.string().optional(),
-  materialJewelry: z.string().optional(),
-  brandJewelry: z.string().optional(),
-  cosmeticProductType: z.string().optional(),
-  brandCosmetic: z.string().optional(),
-  specificFeatureCosmetic: z.string().optional(),
-  itemTypePersonalArt: z.string().optional(),
-  bookTitle_Author_Subject: z.string().optional(),
-  conditionBookStationery: z.string().optional(),
-  kidsItemType: z.string().optional(),
-  ageRangeKids: z.string().optional(),
-  conditionKidsItem: z.string().optional(),
-  instrumentType: z.string().optional(),
-  brandInstrument: z.string().optional(),
-  conditionInstrument: z.string().optional(),
-  leisureItemType: z.string().optional(),
-  specificDetailsLeisure: z.string().optional(),
-  petRelatedItem: z.string().optional(),
-  petTypeNeeded: z.string().optional(),
-  petBreed: z.string().optional(),
-  petAccessoryNeeded: z.string().optional(),
-  subjectNeeded: z.string().optional(),
-  educationLevel: z.string().optional(),
-  preferredTime: z.string().optional(),
-  teachingMethod: z.string().optional(),
-  serviceTypeTech: z.string().optional(),
-  urgencyTech: z.string().optional(),
-  projectLocationTech: z.string().optional(),
-  serviceTypeCleanGarden: z.string().optional(),
-  propertySizeClean: z.string().optional(),
-  frequencyClean: z.string().optional(),
-  transportServiceType: z.string().optional(),
-  originTransport: z.string().optional(),
-  destinationTransport: z.string().optional(),
-  dateNeededTransport: z.string().optional(),
-  itemToRepairService: z.string().optional(),
-  brandModelRepair: z.string().optional(),
-  problemDescriptionService: z.string().optional(),
-  beautyServiceNeeded: z.string().optional(),
-  preferredLocationBeauty: z.string().optional(),
-  genderPreferenceBeauty: z.string().optional(),
-  eventTypeCatering: z.string().optional(),
-  numberOfGuests: z.string().optional(),
-  dateOfEvent: z.string().optional(),
-  eventLocation: z.string().optional(),
-  jobTitleSought: z.string().optional(),
-  experienceLevelSought: z.string().optional(),
-  employmentTypeSought: z.string().optional(),
-  skillsRequiredSought: z.string().optional(),
-  workLocationSought: z.string().optional(),
-};
+  addJumps: z.boolean().optional(),
+  specifics: z.record(z.any()).optional(), // To hold all dynamic fields
+});
 
-const formSchema = z.object(baseFormSchema);
-
-export type RequestFormValues = z.infer<typeof formSchema>;
+type RequestFormValues = z.infer<typeof formSchema>;
 
 interface RequestFormProps {
   onFormSubmitSuccess: () => void;
+  categories: Category[];
+  categoriesLoading: boolean;
 }
 
-export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
+export function RequestForm({ onFormSubmitSuccess, categories, categoriesLoading }: RequestFormProps) {
   const { toast } = useToast();
   const [loading, setLoading] = React.useState(false);
   
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(formSchema),
-    shouldUnregister: true,
+    shouldUnregister: false, // Keep field values even when hidden
     defaultValues: {
       category: "",
       subCategory: "",
-      budget: "",
       description: "",
       addJumps: false,
-      ...Object.fromEntries(Object.keys(baseFormSchema).filter(k => !['category', 'subCategory', 'budget', 'description', 'addJumps', 'location'].includes(k)).map(key => [key, ""])),
+      location: "",
+      specifics: {}
     },
   });
 
-  const { watch, setValue } = form;
+  const { watch, setValue, control } = form;
 
   const watchedCategoryValue = watch("category");
   const watchedSubCategoryValue = watch("subCategory");
 
   const selectedCategory = React.useMemo(
-    () => CATEGORIES.find((c) => c.value === watchedCategoryValue),
-    [watchedCategoryValue]
+    () => categories.find((c) => c.id === watchedCategoryValue),
+    [watchedCategoryValue, categories]
   );
   
   const subcategories = React.useMemo(
@@ -199,7 +86,7 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
 
     let determinedSpecificFields: FormFieldDefinition[] = [];
     if (watchedSubCategoryValue && subcategories.length > 0) {
-      const subCat = subcategories.find(sc => sc.value === watchedSubCategoryValue);
+      const subCat = subcategories.find(sc => sc.id === watchedSubCategoryValue);
       determinedSpecificFields = subCat?.specificFields || [];
     } else if (subcategories.length === 0 && selectedCategory.specificFields) {
       determinedSpecificFields = selectedCategory.specificFields;
@@ -211,50 +98,22 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
     setValue("subCategory", "");
   }, [watchedCategoryValue, setValue]);
 
-  const shouldShowGeneralBudget = React.useMemo(() => {
-    if (selectedCategory?.value === 'real_estate' && watchedSubCategoryValue === 'mortgage_rent') {
-      return false;
-    }
-    const hasSpecificPriceField = currentSpecificFields.some(field => 
-      field.name === 'mortgageAmount' || field.name === 'rentAmount'
-    );
-    if (hasSpecificPriceField) return false;
-
-    return true;
-  }, [selectedCategory, watchedSubCategoryValue, currentSpecificFields]);
-
   async function onSubmit(data: RequestFormValues) {
     setLoading(true);
 
-    const categoryObj = CATEGORIES.find(c => c.value === data.category);
-    const categoryLabel = categoryObj?.label || data.category;
+    const categoryObj = categories.find(c => c.id === data.category);
+    const categoryLabel = categoryObj?.name || "";
     
     let subCategoryLabel = "";
     if (data.subCategory && categoryObj?.subCategories) {
-      subCategoryLabel = categoryObj.subCategories.find(sc => sc.value === data.subCategory)?.label || "";
+      subCategoryLabel = categoryObj.subCategories.find(sc => sc.id === data.subCategory)?.name || "";
     }
     const fullCategoryPath = subCategoryLabel ? `${categoryLabel} > ${subCategoryLabel}` : categoryLabel;
 
-    const { category, subCategory, description, location, addJumps, budget, ...rest } = data;
-
-    const specifics: { [key: string]: any } = {};
-    const specificFieldNames = currentSpecificFields.map(f => f.name);
-
-    for (const key in rest) {
-        const value = rest[key as keyof typeof rest];
-        if (specificFieldNames.includes(key) && value) {
-            specifics[key] = value;
-        }
-    }
-    
-    if (data.budget && shouldShowGeneralBudget) {
-        specifics.budget = data.budget;
-    }
-    
     const payload = {
       category: fullCategoryPath,
       description: data.description,
-      specifics: specifics,
+      specifics: data.specifics || {},
       location: data.location || 'نامشخص',
       jumps: data.addJumps ? 10 : 0,
     };
@@ -292,21 +151,21 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <FormField
-            control={form.control}
+            control={control}
             name="category"
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-base font-medium">دسته بندی اصلی</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl">
+                <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl" disabled={categoriesLoading}>
                   <FormControl>
                     <SelectTrigger className="text-base h-12">
-                      <SelectValue placeholder="یک دسته بندی انتخاب کنید..." />
+                      <SelectValue placeholder={categoriesLoading ? "در حال بارگذاری..." : "یک دسته بندی انتخاب کنید..."} />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    {CATEGORIES.map((cat) => (
-                      <SelectItem key={cat.value} value={cat.value} className="text-base text-right">
-                        {cat.label}
+                    {categories.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.id} className="text-base text-right">
+                        {cat.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -318,58 +177,45 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
           
           <Transition
             show={subcategories.length > 0}
-            enter="transition-opacity duration-300 ease-out"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="transition-opacity duration-200 ease-in"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
+            enter="transition-opacity duration-300 ease-out" enterFrom="opacity-0" enterTo="opacity-100"
+            leave="transition-opacity duration-200 ease-in" leaveFrom="opacity-100" leaveTo="opacity-0"
           >
-            <div>
-              <FormField
-                control={form.control}
-                name="subCategory"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base font-medium">زیردسته</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl">
-                      <FormControl>
-                        <SelectTrigger className="text-base h-12">
-                          <SelectValue placeholder={`یک زیردسته برای ${selectedCategory?.label} انتخاب کنید...`} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {subcategories.map((subCat) => (
-                          <SelectItem key={subCat.value} value={subCat.value} className="text-base text-right">
-                            {subCat.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <FormField
+              control={control}
+              name="subCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-medium">زیردسته</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl">
+                    <FormControl>
+                      <SelectTrigger className="text-base h-12">
+                        <SelectValue placeholder={`یک زیردسته برای ${selectedCategory?.name} انتخاب کنید...`} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {subcategories.map((subCat) => (
+                        <SelectItem key={subCat.id} value={subCat.id} className="text-base text-right">
+                          {subCat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           </Transition>
           
           <FormField
-              control={form.control}
+              control={control}
               name="location"
               render={({ field }) => (
                   <FormItem>
                       <FormLabel className="text-base font-medium">شهر</FormLabel>
                       <FormControl>
-                          <Input 
-                              placeholder="مثلاً: تهران" {...field} 
-                              className="text-base h-12 text-right" 
-                              dir="rtl"
-                              value={field.value || ''}
-                          />
+                          <Input placeholder="مثلاً: تهران" {...field} className="text-base h-12 text-right" dir="rtl" value={field.value || ''}/>
                       </FormControl>
-                      <FormDescription>
-                          شهری که در آن به دنبال نیاز خود هستید را وارد کنید.
-                      </FormDescription>
+                      <FormDescription>شهری که در آن به دنبال نیاز خود هستید را وارد کنید.</FormDescription>
                       <FormMessage />
                   </FormItem>
               )}
@@ -377,24 +223,20 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
 
           <Transition
             show={currentSpecificFields.length > 0}
-            enter="transition-opacity duration-300 ease-out"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="transition-opacity duration-200 ease-in"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
+            enter="transition-opacity duration-300 ease-out" enterFrom="opacity-0" enterTo="opacity-100"
+            leave="transition-opacity duration-200 ease-in" leaveFrom="opacity-100" leaveTo="opacity-0"
           >
             <div className="space-y-6 mt-6">
               {currentSpecificFields.map((sField) => (
                 <FormField
                   key={sField.name}
-                  control={form.control}
-                  name={sField.name as keyof RequestFormValues}
-                  render={({ field: formHookField }) => (
+                  control={control}
+                  name={`specifics.${sField.name}` as any}
+                  render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-base font-medium">{sField.label}</FormLabel>
                       {sField.type === 'select' && sField.options ? (
-                         <Select onValueChange={formHookField.onChange} value={formHookField.value || ""} dir="rtl">
+                         <Select onValueChange={field.onChange} value={field.value || ""} dir="rtl">
                            <FormControl>
                              <SelectTrigger className="text-base h-12">
                                <SelectValue placeholder={sField.placeholder || `انتخاب ${sField.label}...`} />
@@ -410,24 +252,11 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
                          </Select>
                       ) : sField.type === 'textarea' ? (
                          <FormControl>
-                          <Textarea
-                            placeholder={sField.placeholder || ''}
-                            {...formHookField}
-                            className="text-base min-h-[100px] text-right"
-                            dir="rtl"
-                            value={formHookField.value || ''}
-                          />
+                          <Textarea placeholder={sField.placeholder || ''} {...field} className="text-base min-h-[100px] text-right" dir="rtl" value={field.value || ''}/>
                         </FormControl>
                       ) : (
                         <FormControl>
-                          <Input
-                            placeholder={sField.placeholder || ''}
-                            {...formHookField}
-                            className="text-base h-12 text-right"
-                            dir="rtl"
-                            type={sField.type === 'number' ? 'number' : 'text'}
-                            value={formHookField.value || ''}
-                          />
+                          <Input placeholder={sField.placeholder || ''} {...field} className="text-base h-12 text-right" dir="rtl" type={sField.type === 'number' ? 'number' : 'text'} value={field.value || ''}/>
                         </FormControl>
                       )}
                       <FormMessage />
@@ -438,66 +267,23 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
             </div>
           </Transition>
 
-          <Transition
-            show={shouldShowGeneralBudget}
-            enter="transition-opacity duration-300 ease-out"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="transition-opacity duration-200 ease-in"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div>
-              {shouldShowGeneralBudget && (
-                  <FormField
-                  control={form.control}
-                  name="budget"
-                  render={({ field }) => (
-                      <FormItem>
-                      <FormLabel className="text-base font-medium">بودجه مدنظر (تومان - اختیاری)</FormLabel>
-                      <FormControl>
-                          <Input 
-                          placeholder="مثلاً: ۵۰,۰۰۰,۰۰۰ یا توافقی" {...field} 
-                          className="text-base h-12 text-right" 
-                          dir="rtl"
-                          value={field.value || ''}
-                          />
-                      </FormControl>
-                      <FormDescription>
-                          در صورت تمایل، بودجه کلی مورد نظر خود را وارد کنید.
-                      </FormDescription>
-                      <FormMessage />
-                      </FormItem>
-                  )}
-                  />
-              )}
-            </div>
-          </Transition>
-
           <FormField
-            control={form.control}
+            control={control}
             name="description"
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-base font-medium">توضیحات کامل و مشخصات</FormLabel>
                 <FormControl>
-                  <Textarea
-                    placeholder="جزئیات کامل درخواست خود را اینجا بنویسید. هرچه دقیق‌تر، بهتر..."
-                    className="min-h-[150px] text-base leading-relaxed p-4"
-                    {...field}
-                    value={field.value || ''}
-                  />
+                  <Textarea placeholder="جزئیات کامل درخواست خود را اینجا بنویسید. هرچه دقیق‌تر، بهتر..." className="min-h-[150px] text-base leading-relaxed p-4" {...field} value={field.value || ''}/>
                 </FormControl>
-                 <FormDescription>
-                  حداقل ۱۰ کاراکتر مورد نیاز است.
-                </FormDescription>
+                 <FormDescription>حداقل ۱۰ کاراکتر مورد نیاز است.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
 
           <FormField
-            control={form.control}
+            control={control}
             name="addJumps"
             render={({ field }) => (
               <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm bg-primary/5 dark:bg-primary/10 mt-6">
@@ -506,16 +292,10 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
                     <Rocket className="w-5 h-5 me-2 text-primary" />
                     پرش آگهی
                   </FormLabel>
-                  <FormDescription>
-                    با فعال کردن پرش، آگهی شما بالاتر از آگهی‌های عادی نمایش داده می‌شود. (این قابلیت به زودی فعال خواهد شد)
-                  </FormDescription>
+                  <FormDescription>با فعال کردن پرش، آگهی شما بالاتر از آگهی‌های عادی نمایش داده می‌شود. (این قابلیت به زودی فعال خواهد شد)</FormDescription>
                 </div>
                 <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    disabled 
-                  />
+                  <Switch checked={field.value} onCheckedChange={field.onChange} disabled />
                 </FormControl>
               </FormItem>
             )}
@@ -526,7 +306,7 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
             className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-accent-foreground shadow-md hover:shadow-lg transition-all duration-300 ease-in-out transform hover:scale-105"
             disabled={loading}
           >
-            {loading ? "در حال ارسال..." : "ثبت و ارسال درخواست"}
+            {loading ? <Loader2 className="animate-spin" /> : "ثبت و ارسال درخواست"}
           </Button>
         </form>
       </Form>

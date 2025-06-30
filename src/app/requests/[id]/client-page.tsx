@@ -27,8 +27,6 @@ import 'dayjs/locale/fa';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogClose,
@@ -37,7 +35,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import type { Request as RequestData } from '@/lib/mock-requests';
-import { CATEGORIES, FormFieldDefinition } from '@/lib/constants';
+import type { Category, FormFieldDefinition } from '@/lib/constants';
+import { getCategories } from '@/app/actions';
 
 dayjs.extend(jalaliday);
 
@@ -54,6 +53,7 @@ export function RequestDetailClientPage({
   initialRequest,
 }: RequestDetailClientPageProps) {
   const [request] = useState(initialRequest); // Data is now passed as a prop
+  const [categories, setCategories] = useState<Category[]>([]);
   const [formattedTimestamp, setFormattedTimestamp] = useState<string | null>(
     null
   );
@@ -63,6 +63,14 @@ export function RequestDetailClientPage({
 
   // Since auth is removed, we can check against a mock ID or just for display.
   const isOwnRequest = request?.userId === MOCK_USER_ID;
+
+  useEffect(() => {
+    async function fetchCats() {
+        const cats = await getCategories();
+        setCategories(cats);
+    }
+    fetchCats();
+  }, []);
 
   useEffect(() => {
     if (request?.timestamp) {
@@ -80,26 +88,27 @@ export function RequestDetailClientPage({
   }, [request]);
 
   const allSpecifics = useMemo(() => {
-    if (!request.specifics) return [];
+    if (!request.specifics || categories.length === 0) return [];
 
     const path = request.category.split(' > ');
-    const mainCat = CATEGORIES.find(c => c.label === path[0]);
-    if (!mainCat) return [];
-
-    let fields: FormFieldDefinition[] = [];
-    if (path.length > 1) {
-        const subCat = mainCat.subCategories?.find(sc => sc.label === path[1]);
-        fields = subCat?.specificFields || [];
-    } else {
-        fields = mainCat.specificFields || [];
+    
+    let finalCategory: Category | undefined;
+    let currentCategories: Category[] | undefined = categories;
+      
+    for (const name of path) {
+        finalCategory = currentCategories?.find(c => c.name === name);
+        if (!finalCategory) break;
+        currentCategories = finalCategory.subCategories;
     }
     
+    let fields: FormFieldDefinition[] = finalCategory?.specificFields ? [...finalCategory.specificFields] : [];
+
     // Also consider general budget field if it exists
     if (request.specifics.budget) {
       fields.push({ name: 'budget', label: 'بودجه مدنظر', type: 'text' });
     }
 
-    if (!fields) return [];
+    if (fields.length === 0) return [];
     
     const fieldMap = new Map(fields.map(f => [f.name, {label: f.label, options: f.options}]));
 
@@ -121,7 +130,7 @@ export function RequestDetailClientPage({
             };
         })
         .filter(Boolean) as { label: string, value: string }[];
-  }, [request.specifics, request.category]);
+  }, [request.specifics, request.category, categories]);
 
 
   const handleOfferButtonClick = () => {

@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import type { Request as RequestData } from '@/lib/mock-requests'; 
 import { RequestMessageItem } from '@/components/request-message-item';
 import { RequestForm } from '@/components/request-form';
-import { CATEGORIES, SubCategory, Category, FormFieldDefinition } from '@/lib/constants';
+import type { Category } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Search, MapPin, ArrowLeft, LogIn, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bell, Shield, LogOut, User } from 'lucide-react';
+import { Search, MapPin, ArrowLeft, LogIn, ListFilter, ListChecks, X, SlidersHorizontal, Plus, ChevronDown, UserCircle2, Home, Bell, Shield, LogOut, User, Loader2 } from 'lucide-react';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -49,7 +49,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { ExpandableTabs } from '@/components/ui/expandable-tabs';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getRequests } from '@/app/actions';
+import { getRequests, getCategories } from '@/app/actions';
 
 const RequestItemSkeleton = () => (
     <div className="w-full max-w-2xl shadow-lg rounded-xl overflow-hidden text-right border-border/30 bg-card p-4">
@@ -80,9 +80,13 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
 
   // Feed State
   const [requests, setRequests] = React.useState<RequestData[]>(initialRequests);
-  const [loading, setLoading] = React.useState(false); // For subsequent loads only
+  const [loading, setLoading] = React.useState(false);
   const [nextCursor, setNextCursor] = React.useState<string | null>(initialNextCursor);
   const [hasMore, setHasMore] = React.useState(initialHasMore);
+  
+  // Category State
+  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = React.useState(true);
 
   // Filter State
   const [searchTerm, setSearchTerm] = React.useState('');
@@ -107,6 +111,21 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
     { type: "separator" as const },
     { title: "نوتیف", icon: Bell },
   ];
+  
+  React.useEffect(() => {
+    async function fetchInitialCategories() {
+        setCategoriesLoading(true);
+        try {
+            const fetchedCategories = await getCategories();
+            setCategories(fetchedCategories);
+        } catch (error) {
+            toast({ title: "خطا", description: "امکان بارگذاری دسته‌بندی‌ها وجود ندارد.", variant: "destructive" });
+        } finally {
+            setCategoriesLoading(false);
+        }
+    }
+    fetchInitialCategories();
+  }, [toast]);
 
   const handleFetchRequests = React.useCallback(async (fetchMore = false) => {
     if (loading) return;
@@ -141,37 +160,27 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
   }, [nextCursor, activeCategoryFilter, selectedLocation, currentSort, specificFilters, toast, loading]);
   
   const currentSpecificFields = React.useMemo(() => {
-    if (!activeCategoryFilter) return [];
+    if (!activeCategoryFilter || categories.length === 0) return [];
 
-    const findFields = (): FormFieldDefinition[] => {
-        const parts = activeCategoryFilter.split(' > ');
-        const mainCatLabel = parts[0];
-        const subCatLabel = parts[1];
+    let currentCategory: Category | undefined;
+    const path = activeCategoryFilter.split(' > ');
 
-        const category = CATEGORIES.find(c => c.label === mainCatLabel);
-        if (!category) return [];
-
-        if (subCatLabel) {
-            const subCategory = category.subCategories?.find(sc => sc.label === subCatLabel);
-            return subCategory?.specificFields || [];
-        }
-        
-        // Return no fields if only a main category with subcategories is selected
-        if (category.subCategories && category.subCategories.length > 0) {
-            return [];
-        }
-
-        // Return fields if a main category with no subcategories is selected
-        return category.specificFields || [];
+    const findCategory = (cats: Category[], depth: number): Category | undefined => {
+        if (depth >= path.length) return undefined;
+        const cat = cats.find(c => c.name === path[depth]);
+        if (!cat) return undefined;
+        if (depth === path.length - 1) return cat;
+        return findCategory(cat.subCategories || [], depth + 1);
     };
-    return findFields();
-  }, [activeCategoryFilter]);
+    
+    currentCategory = findCategory(categories, 0);
+    return currentCategory?.specificFields || [];
+  }, [activeCategoryFilter, categories]);
   
   React.useEffect(() => {
       setSpecificFilters({});
   }, [activeCategoryFilter]);
 
-  // Effect for re-fetching on filter changes (with debounce)
   React.useEffect(() => {
     if (isInitialRender.current) {
         isInitialRender.current = false;
@@ -181,12 +190,9 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
         handleFetchRequests(false);
     }, 500);
 
-    return () => {
-        clearTimeout(handler);
-    };
+    return () => clearTimeout(handler);
   }, [activeCategoryFilter, selectedLocation, currentSort, specificFilters, handleFetchRequests]);
   
-  // Effect for infinite scroll
   React.useEffect(() => {
     const mainEl = mainRef.current;
     if (!mainEl) return;
@@ -202,17 +208,12 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
   const handleTabChange = (index: number | null) => {
     switch (index) {
       case 0: break;
-      case 2: 
-        setIsFormModalOpen(true); 
-        break;
-      case 4: 
-        setIsNotificationModalOpen(true);
-        break;
+      case 2: setIsFormModalOpen(true); break;
+      case 4: setIsNotificationModalOpen(true); break;
       default: break;
     }
   };
   
-  // Client-side search filtering on the paginated results
   const filteredRequests = React.useMemo(() => {
     const lowerSearchTerm = searchTerm.toLowerCase();
     if (!lowerSearchTerm) return requests;
@@ -231,19 +232,14 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
   const handleSpecificFilterChange = (name: string, value: string) => {
       setSpecificFilters(prev => {
           const newFilters = { ...prev };
-          if (!value || value === 'all') {
-              delete newFilters[name];
-          } else {
-              newFilters[name] = value;
-          }
+          if (!value || value === 'all') delete newFilters[name];
+          else newFilters[name] = value;
           return newFilters;
       });
   };
 
   const filteredLocations = React.useMemo(() => {
-    if (!locationSearchTerm.trim()) {
-      return IRAN_PROVINCES_CITIES;
-    }
+    if (!locationSearchTerm.trim()) return IRAN_PROVINCES_CITIES;
     const lowerSearchTerm = locationSearchTerm.toLowerCase();
     return IRAN_PROVINCES_CITIES
       .map(province => ({
@@ -252,6 +248,35 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
       }))
       .filter(province => province.name.toLowerCase().includes(lowerSearchTerm) || province.cities.length > 0);
   }, [locationSearchTerm]);
+
+  const renderCategoryMenuItems = (categoriesToRender: Category[], parentName = ''): React.ReactNode[] => {
+      return categoriesToRender.map((category) => {
+          const fullName = parentName ? `${parentName} > ${category.name}` : category.name;
+          if (category.subCategories && category.subCategories.length > 0) {
+              return (
+                  <DropdownMenuSub key={category.id}>
+                      <DropdownMenuSubTrigger>
+                          <span>{category.name}</span>
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuPortal>
+                          <DropdownMenuSubContent>
+                              <DropdownMenuItem onSelect={() => setActiveCategoryFilter(fullName)}>
+                                  همه موارد {category.name}
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              {renderCategoryMenuItems(category.subCategories, fullName)}
+                          </DropdownMenuSubContent>
+                      </DropdownMenuPortal>
+                  </DropdownMenuSub>
+              );
+          }
+          return (
+              <DropdownMenuItem key={category.id} onSelect={() => setActiveCategoryFilter(fullName)}>
+                  {category.name}
+              </DropdownMenuItem>
+          );
+      });
+  };
 
   return (
     <>
@@ -265,8 +290,10 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
                 <RequestForm 
                   onFormSubmitSuccess={() => {
                     setIsFormModalOpen(false);
-                    handleFetchRequests(false); // Re-fetch on new submission
+                    handleFetchRequests(false);
                   }}
+                  categories={categories}
+                  categoriesLoading={categoriesLoading}
                 />
             </div>
           </div>
@@ -447,43 +474,15 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
             ) : (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
-                            <ListChecks className="ms-1.5 h-4 w-4" />
+                        <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto" disabled={categoriesLoading}>
+                           {categoriesLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ListChecks className="ms-1.5 h-4 w-4" />}
                             انتخاب دسته
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="max-h-96 overflow-y-auto">
                         <DropdownMenuLabel>انتخاب دسته‌بندی</DropdownMenuLabel>
                         <DropdownMenuSeparator />
-                        {CATEGORIES.map((category) =>
-                            category.subCategories && category.subCategories.length > 0 ? (
-                            <DropdownMenuSub key={category.value}>
-                                <DropdownMenuSubTrigger>
-                                <span>{category.label}</span>
-                                </DropdownMenuSubTrigger>
-                                <DropdownMenuPortal>
-                                <DropdownMenuSubContent>
-                                    <DropdownMenuItem onSelect={() => setActiveCategoryFilter(category.label)}>
-                                    همه موارد {category.label}
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    {category.subCategories.map((subCat) => (
-                                    <DropdownMenuItem
-                                        key={subCat.value}
-                                        onSelect={() => setActiveCategoryFilter(`${category.label} > ${subCat.label}`)}
-                                    >
-                                        {subCat.label}
-                                    </DropdownMenuItem>
-                                    ))}
-                                </DropdownMenuSubContent>
-                                </DropdownMenuPortal>
-                            </DropdownMenuSub>
-                            ) : (
-                            <DropdownMenuItem key={category.value} onSelect={() => setActiveCategoryFilter(category.label)}>
-                                {category.label}
-                            </DropdownMenuItem>
-                            )
-                        )}
+                        {renderCategoryMenuItems(categories)}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={() => setActiveCategoryFilter(null)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
                             پاک کردن فیلتر
@@ -494,56 +493,53 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto">
+                <Button variant="outline" className="rounded-full border-border hover:bg-muted/50 text-muted-foreground text-xs sm:text-sm px-3 py-1 h-auto" disabled={currentSpecificFields.length === 0}>
                   <SlidersHorizontal className="ms-1.5 h-4 w-4" />
-                  {activeCategoryFilter ? `1 فیلتر` : "فیلترها"}
+                   فیلترها
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem disabled>فیلترهای بیشتر به زودی...</DropdownMenuItem>
+              <DropdownMenuContent align="start" className="p-4 w-64 space-y-4">
+                 <p className="font-semibold">فیلترهای پیشرفته</p>
+                 {currentSpecificFields.length > 0 ? (
+                    currentSpecificFields.map(field => (
+                      <div key={field.name}>
+                        <Label htmlFor={`filter-${field.name}`} className="text-xs mb-1 block">{field.label}</Label>
+                        {field.type === 'select' && field.options ? (
+                          <Select
+                            value={specificFilters[field.name] || ''}
+                            onValueChange={value => handleSpecificFilterChange(field.name, value)}
+                          >
+                            <SelectTrigger id={`filter-${field.name}`} className="h-9 text-xs">
+                              <SelectValue placeholder={field.placeholder || 'انتخاب کنید...'} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">همه موارد</SelectItem>
+                              {field.options.map(option => (
+                                <SelectItem key={option.value} value={option.value} className="text-xs">
+                                  {option.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Input
+                            id={`filter-${field.name}`}
+                            type={field.type}
+                            placeholder={field.placeholder || ''}
+                            value={specificFilters[field.name] || ''}
+                            onChange={e => handleSpecificFilterChange(field.name, e.target.value)}
+                            className="h-9 text-xs"
+                          />
+                        )}
+                      </div>
+                    ))
+                 ) : (
+                    <p className="text-xs text-muted-foreground">برای این دسته فیلتر پیشرفته‌ای وجود ندارد.</p>
+                 )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
-
-        {currentSpecificFields.length > 0 && (
-          <div className="p-4 border-b border-border bg-muted/30">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {currentSpecificFields.map(field => (
-                <div key={field.name}>
-                  <Label htmlFor={`filter-${field.name}`} className="text-xs mb-1 block">{field.label}</Label>
-                  {field.type === 'select' && field.options ? (
-                    <Select
-                      value={specificFilters[field.name] || ''}
-                      onValueChange={value => handleSpecificFilterChange(field.name, value)}
-                    >
-                      <SelectTrigger id={`filter-${field.name}`} className="h-9 text-xs">
-                        <SelectValue placeholder={field.placeholder || 'انتخاب کنید...'} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">همه موارد</SelectItem>
-                        {field.options.map(option => (
-                          <SelectItem key={option.value} value={option.value} className="text-xs">
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Input
-                      id={`filter-${field.name}`}
-                      type={field.type}
-                      placeholder={field.placeholder || ''}
-                      value={specificFilters[field.name] || ''}
-                      onChange={e => handleSpecificFilterChange(field.name, e.target.value)}
-                      className="h-9 text-xs"
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 pb-28">
             {requests.length === 0 && !loading ? (
@@ -562,7 +558,7 @@ export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore
              <>
                 <div className="space-y-4">
                   {filteredRequests.map((req) => (
-                    <RequestMessageItem key={req.id} request={req} />
+                    <RequestMessageItem key={req.id} request={req} categories={categories} />
                   ))}
                 </div>
                 {loading && (

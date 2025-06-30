@@ -11,10 +11,11 @@ import { formatDistanceToNow } from 'date-fns';
 import { faIR } from 'date-fns/locale';
 import Link from 'next/link';
 import Image from 'next/image';
-import { CATEGORIES, FormFieldDefinition } from '@/lib/constants';
+import type { Category, FormFieldDefinition } from '@/lib/constants';
 
 interface RequestMessageItemProps {
   request: RequestData;
+  categories: Category[];
 }
 
 const truncateText = (text: string, maxLength: number) => {
@@ -26,7 +27,7 @@ const truncateText = (text: string, maxLength: number) => {
 
 const MOCK_USER_ID = 'mock-user-id-12345';
 
-export function RequestMessageItem({ request }: RequestMessageItemProps) {
+export function RequestMessageItem({ request, categories }: RequestMessageItemProps) {
   const [relativeTimestamp, setRelativeTimestamp] = useState<string | null>(null);
 
   const isOwnRequest = request.userId === MOCK_USER_ID;
@@ -44,21 +45,22 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
   }, [request.timestamp]);
 
   const specificsForDisplay = useMemo(() => {
-      if (!request.specifics) return [];
+      if (!request.specifics || !categories || categories.length === 0) return [];
 
       const path = request.category.split(' > ');
-      const mainCat = CATEGORIES.find(c => c.label === path[0]);
-      if (!mainCat) return [];
-
-      let fields: FormFieldDefinition[] = [];
-      if (path.length > 1) {
-          const subCat = mainCat.subCategories?.find(sc => sc.label === path[1]);
-          fields = subCat?.specificFields || [];
-      } else {
-          fields = mainCat.specificFields || [];
+      
+      let finalCategory: Category | undefined;
+      let currentCategories: Category[] | undefined = categories;
+      
+      for (const name of path) {
+          finalCategory = currentCategories?.find(c => c.name === name);
+          if (!finalCategory) break;
+          currentCategories = finalCategory.subCategories;
       }
 
-      if (!fields) return [];
+      const fields = finalCategory?.specificFields || [];
+
+      if (fields.length === 0) return [];
       
       const fieldMap = new Map(fields.map(f => [f.name, {label: f.label, options: f.options}]));
 
@@ -81,7 +83,7 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
           })
           .filter(Boolean)
           .slice(0, 3) as { label: string, value: string }[];
-  }, [request.specifics, request.category]);
+  }, [request.specifics, request.category, categories]);
 
   const categoryPath = request.category;
   const title = truncateText(request.description.split('\n')[0], 60);

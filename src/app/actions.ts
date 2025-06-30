@@ -24,6 +24,7 @@ import { db } from '@/lib/firebase';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import type { UserProfile } from '@/lib/mock-requests'; // Changed import
 import { z } from 'zod';
+import type { Category } from '@/lib/constants';
 
 const PAGE_SIZE = 15;
 
@@ -311,4 +312,123 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
         console.error("Error adding document: ", error);
         return { success: false, message: "مشکلی در هنگام ثبت درخواست شما پیش آمد. لطفاً دوباره تلاش کنید." };
     }
+}
+
+// --- CATEGORY ACTIONS ---
+const categoryCollection = collection(db, 'categories');
+
+export async function getCategories(): Promise<Category[]> {
+  try {
+    const querySnapshot = await getDocs(query(categoryCollection, orderBy('name', 'asc')));
+    const allCategories: Category[] = querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data(),
+    } as Category));
+
+    const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as Category[] }]));
+    const nestedCategories: Category[] = [];
+
+    allCategories.forEach(cat => {
+      const catWithSubcategories = categoryMap.get(cat.id)!;
+      if (cat.parentId && categoryMap.has(cat.parentId)) {
+        categoryMap.get(cat.parentId)?.subCategories.push(catWithSubcategories);
+      } else {
+        nestedCategories.push(catWithSubcategories);
+      }
+    });
+
+    return nestedCategories;
+  } catch (error) {
+    console.error("Error fetching categories:", error);
+    return [];
+  }
+}
+
+const CreateCategorySchema = z.object({
+  name: z.string().min(1, 'نام الزامی است.'),
+  slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
+  parentId: z.string().nullable().optional(),
+  description: z.string().optional(),
+  // For now, we are not managing specificFields via UI, so it is omitted from schema.
+});
+
+export async function createCategory(data: z.infer<typeof CreateCategorySchema>): Promise<{ success: boolean; message: string }> {
+  const validatedData = CreateCategorySchema.safeParse(data);
+  if (!validatedData.success) {
+    return { success: false, message: validatedData.error.errors.map(e => e.message).join('\n') };
+  }
+  
+  const slugQuery = query(categoryCollection, where('slug', '==', validatedData.data.slug));
+  const slugSnapshot = await getDocs(slugQuery);
+  if (!slugSnapshot.empty) {
+    return { success: false, message: 'این نامک قبلاً استفاده شده است.' };
+  }
+  
+  try {
+    await addDoc(categoryCollection, {
+      name: validatedData.data.name,
+      label: validatedData.data.name, // For compatibility
+      value: validatedData.data.slug, // For compatibility
+      slug: validatedData.data.slug,
+      parentId: validatedData.data.parentId || null,
+      description: validatedData.data.description || null,
+      specificFields: [], // Default to empty array
+      subCategories: [], // Default to empty array
+    });
+    return { success: true, message: 'دسته‌بندی با موفقیت ایجاد شد.' };
+  } catch (error) {
+    console.error("Error creating category:", error);
+    return { success: false, message: 'خطایی در ایجاد دسته‌بندی رخ داد.' };
+  }
+}
+
+const UpdateCategorySchema = CreateCategorySchema.extend({
+  id: z.string()
+});
+
+export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>): Promise<{ success: boolean; message: string }> {
+  const validatedData = UpdateCategorySchema.safeParse(data);
+  if (!validatedData.success) {
+    return { success: false, message: validatedData.error.errors.map(e => e.message).join('\n') };
+  }
+  
+  const { id, ...updateData } = validatedData.data;
+  
+  const slugQuery = query(categoryCollection, where('slug', '==', updateData.slug));
+  const slugSnapshot = await getDocs(slugQuery);
+  if (!slugSnapshot.empty && slugSnapshot.docs[0].id !== id) {
+    return { success: false, message: 'این نامک قبلاً استفاده شده است.' };
+  }
+  
+  try {
+    const docRef = doc(db, 'categories', id);
+    await updateDoc(docRef, {
+      name: updateData.name,
+      label: updateData.name,
+      value: updateData.slug,
+      slug: updateData.slug,
+      parentId: updateData.parentId || null,
+      description: updateData.description || null,
+    });
+    return { success: true, message: 'دسته‌بندی با موفقیت به‌روزرسانی شد.' };
+  } catch (error) {
+    console.error("Error updating category:", error);
+    return { success: false, message: 'خطایی در به‌روزرسانی دسته‌بندی رخ داد.' };
+  }
+}
+
+export async function deleteCategory(id: string): Promise<{ success: boolean; message: string }> {
+  try {
+    const childrenQuery = query(categoryCollection, where('parentId', '==', id));
+    const childrenSnapshot = await getDocs(childrenQuery);
+    if (!childrenSnapshot.empty) {
+      return { success: false, message: 'نمی‌توانید دسته‌بندی‌ای که دارای فرزند است را حذف کنید.' };
+    }
+    
+    await deleteDoc(doc(db, 'categories', id));
+    return { success: true, message: "دسته‌بندی با موفقیت حذف شد." };
+  } catch (error) {
+    console.error("Error deleting category:", error);
+    return { success: false, message: "مشکلی در حذف دسته‌بندی پیش آمد." };
+  }
 }
