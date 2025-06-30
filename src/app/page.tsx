@@ -156,6 +156,11 @@ export default function HomePage() {
         const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore, error: fetchError } = await getRequests(params);
         if (fetchError) {
             setError(fetchError);
+            toast({
+              title: "ارتباط با پایگاه داده ناموفق بود",
+              description: "در حال نمایش داده‌های نمونه آفلاین هستیم. لطفاً تنظیمات Firebase خود را بررسی کنید.",
+              variant: "destructive",
+            });
         }
 
         setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
@@ -167,7 +172,7 @@ export default function HomePage() {
     } finally {
         setLoading(false);
     }
-  }, [loading, filters]);
+  }, [loading, filters, toast]);
   
   // Effect for initial data load
   React.useEffect(() => {
@@ -442,7 +447,7 @@ export default function HomePage() {
             </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {loading && requests.length === 0 && Array.from({ length: 6 }).map((_, i) => (
             <RequestCardSkeleton key={`skeleton-${i}`} />
           ))}
