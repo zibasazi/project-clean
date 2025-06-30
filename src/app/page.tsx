@@ -358,44 +358,8 @@ export default function HomePage() {
                     </PopoverTrigger>
                     <PopoverContent className="w-[90vw] max-w-5xl p-0" dir="rtl" align="start">
                         <div className="flex">
-                            {/* Subcategories Panel (Left side in RTL) */}
-                            <div className="flex-1 p-6">
-                                {activeCategory ? (
-                                    <ScrollArea className="h-[60vh]">
-                                    <div className="columns-2 md:columns-3 lg:columns-4 gap-x-8 p-1">
-                                        {activeCategory.subCategories?.map((subCatL2) => (
-                                            <div key={subCatL2.id} className="mb-6 break-inside-avoid">
-                                                <button
-                                                    onClick={() => handleFilterChange('category', subCatL2.value)}
-                                                    className="font-semibold text-foreground hover:text-primary transition-colors text-right w-full mb-3 text-base"
-                                                >
-                                                    {subCatL2.name}
-                                                </button>
-                                                <ul className="space-y-2.5">
-                                                    {subCatL2.subCategories?.map((subCatL3) => (
-                                                        <li key={subCatL3.id}>
-                                                            <button
-                                                                onClick={() => handleFilterChange('category', subCatL3.value)}
-                                                                className="text-sm text-muted-foreground hover:text-primary transition-colors w-full text-right"
-                                                            >
-                                                                {subCatL3.name}
-                                                            </button>
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        ))}
-                                    </div>
-                                    </ScrollArea>
-                                ) : (
-                                    <div className="flex h-full items-center justify-center text-muted-foreground">
-                                        <p>برای مشاهده زیردسته‌ها، موس را روی یک دسته نگه دارید.</p>
-                                    </div>
-                                )}
-                            </div>
-
                             {/* Main Categories List (Right side in RTL) */}
-                             <div className="w-1/3 max-w-xs border-l border-border/50">
+                            <div className="w-1/3 max-w-xs border-l border-border/50">
                                 <ScrollArea className="h-[calc(60vh+48px)] p-4">
                                 <ul className="space-y-1">
                                     <li>
@@ -432,6 +396,42 @@ export default function HomePage() {
                                     })}
                                 </ul>
                                 </ScrollArea>
+                            </div>
+
+                            {/* Subcategories Panel (Left side in RTL) */}
+                            <div className="flex-1 p-6">
+                                {activeCategory ? (
+                                    <ScrollArea className="h-[60vh]">
+                                    <div className="columns-2 md:columns-3 lg:columns-4 gap-x-8 p-1">
+                                        {activeCategory.subCategories?.map((subCatL2) => (
+                                            <div key={subCatL2.id} className="mb-6 break-inside-avoid">
+                                                <button
+                                                    onClick={() => handleFilterChange('category', subCatL2.value)}
+                                                    className="font-semibold text-foreground hover:text-primary transition-colors text-right w-full mb-3 text-base"
+                                                >
+                                                    {subCatL2.name}
+                                                </button>
+                                                <ul className="space-y-2.5">
+                                                    {subCatL2.subCategories?.map((subCatL3) => (
+                                                        <li key={subCatL3.id}>
+                                                            <button
+                                                                onClick={() => handleFilterChange('category', subCatL3.value)}
+                                                                className="text-sm text-muted-foreground hover:text-primary transition-colors w-full text-right"
+                                                            >
+                                                                {subCatL3.name}
+                                                            </button>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    </ScrollArea>
+                                ) : (
+                                    <div className="flex h-full items-center justify-center text-muted-foreground">
+                                        <p>برای مشاهده زیردسته‌ها، موس را روی یک دسته نگه دارید.</p>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </PopoverContent>
@@ -492,3 +492,4 @@ export default function HomePage() {
   );
 
     
+
