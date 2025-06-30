@@ -59,7 +59,14 @@ export default function ProfilePage() {
     
     const myRequests = React.useMemo(() => {
         if (!myRequestsSnapshot) return [];
-        return myRequestsSnapshot.docs.map(doc => ({...doc.data(), id: doc.id})) as RequestData[];
+        return myRequestsSnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                ...data,
+                id: doc.id,
+                timestamp: data.timestamp?.toMillis() || Date.now(),
+            } as RequestData
+        });
     }, [myRequestsSnapshot]);
 
     const [selectedRequestId, setSelectedRequestId] = useState<string>('');

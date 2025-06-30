@@ -10,7 +10,7 @@ export type Request = {
   dataAiHint?: string;
   category: string;
   description: string;
-  timestamp: Timestamp; // Firestore Timestamp object
+  timestamp: number; // Changed from Timestamp to number (milliseconds for serialization)
   location: string;
   jumps?: number;
   isOwnRequest?: boolean; // This will be calculated on the client

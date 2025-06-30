@@ -12,7 +12,6 @@ import { CATEGORIES } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import { useUserRole } from '@/hooks/useUserRole';
 import { auth, db } from '@/lib/firebase';
-import { collection, query, orderBy, where, getDocs, limit, startAfter, type QueryDocumentSnapshot, type Query } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -41,6 +40,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { ExpandableTabs } from '@/components/ui/expandable-tabs';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getRequests } from '@/app/actions';
 
 const RequestItemSkeleton = () => (
     <div className="w-full max-w-2xl shadow-lg rounded-xl overflow-hidden text-right border-border/30 bg-card p-4">
@@ -59,18 +59,22 @@ const RequestItemSkeleton = () => (
     </div>
 );
 
-const PAGE_SIZE = 15;
+interface RequestFeedProps {
+    initialRequests: RequestData[];
+    initialNextCursor: string | null;
+    initialHasMore: boolean;
+}
 
-export function RequestFeed() {
+export function RequestFeed({ initialRequests, initialNextCursor, initialHasMore }: RequestFeedProps) {
   const { user, userProfile, loading: authLoading } = useUserRole();
   const router = useRouter();
   const { toast } = useToast();
 
   // Feed State
-  const [requests, setRequests] = React.useState<RequestData[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [lastDoc, setLastDoc] = React.useState<QueryDocumentSnapshot | null>(null);
-  const [hasMore, setHasMore] = React.useState(true);
+  const [requests, setRequests] = React.useState<RequestData[]>(initialRequests);
+  const [loading, setLoading] = React.useState(false); // For subsequent loads only
+  const [nextCursor, setNextCursor] = React.useState<string | null>(initialNextCursor);
+  const [hasMore, setHasMore] = React.useState(initialHasMore);
 
   // Filter State
   const [searchTerm, setSearchTerm] = React.useState('');
@@ -86,6 +90,7 @@ export function RequestFeed() {
   const [isNotificationModalOpen, setIsNotificationModalOpen] = React.useState(false);
 
   const mainRef = React.useRef<HTMLElement>(null);
+  const isInitialRender = React.useRef(true);
   
   const navTabs = [
     { title: "آگهی‌ها", icon: Home },
@@ -95,60 +100,45 @@ export function RequestFeed() {
     { title: "نوتیف", icon: Bell },
   ];
 
-  const fetchRequests = React.useCallback(async (fetchMore = false) => {
+  const handleFetchRequests = React.useCallback(async (fetchMore = false) => {
+    if (loading) return;
     setLoading(true);
+    
+    const cursor = fetchMore ? nextCursor : null;
+
     try {
-      const requestsCollection = collection(db, 'requests');
-      let q: Query = query(requestsCollection);
+        const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests({
+            lastDocId: cursor,
+            category: activeCategoryFilter,
+            location: selectedLocation,
+            sort: currentSort === 'قدیمی‌ترین' ? 'oldest' : 'newest'
+        });
 
-      // --- Build Query ---
-      if (activeCategoryFilter) {
-          // This allows searching for categories that start with the filter
-          q = query(q, where('category', '>=', activeCategoryFilter), where('category', '<=', activeCategoryFilter + '\uf8ff'));
-      }
-      if (selectedLocation !== "همه ایران") {
-          q = query(q, where('location', '==', selectedLocation));
-      }
-
-      const sortOrder = currentSort === 'قدیمی‌ترین' ? 'asc' : 'desc';
-      q = query(q, orderBy('timestamp', sortOrder));
-
-      if (fetchMore && lastDoc) {
-          q = query(q, startAfter(lastDoc));
-      }
-      
-      q = query(q, limit(PAGE_SIZE));
-      // --- End Build Query ---
-
-      const querySnapshot = await getDocs(q);
-      const newRequests = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })) as RequestData[];
-      
-      setHasMore(newRequests.length === PAGE_SIZE);
-      setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
-
-      if (fetchMore) {
-        setRequests(prev => [...prev, ...newRequests]);
-      } else {
-        setRequests(newRequests);
-        mainRef.current?.scrollTo(0, 0);
-      }
+        if (fetchMore) {
+            setRequests(prev => [...prev, ...newRequests]);
+        } else {
+            setRequests(newRequests);
+            mainRef.current?.scrollTo(0, 0);
+        }
+        setNextCursor(newNextCursor);
+        setHasMore(newHasMore);
 
     } catch (error) {
-      console.error("Error fetching requests:", error);
-      toast({ title: "خطا", description: "مشکلی در دریافت اطلاعات پیش آمد.", variant: "destructive" });
+        console.error("Error fetching requests:", error);
+        toast({ title: "خطا", description: "مشکلی در دریافت اطلاعات پیش آمد.", variant: "destructive" });
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
-  }, [activeCategoryFilter, selectedLocation, currentSort, lastDoc, toast]);
-
-  // Effect for initial fetch and re-fetching on filter changes
+  }, [nextCursor, activeCategoryFilter, selectedLocation, currentSort, toast, loading]);
+  
+  // Effect for re-fetching on filter changes
   React.useEffect(() => {
-    // Reset pagination state before fetching
-    setLastDoc(null);
-    setHasMore(true);
-    fetchRequests(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeCategoryFilter, selectedLocation, currentSort]); // fetchRequests is memoized
+    if (isInitialRender.current) {
+        isInitialRender.current = false;
+        return;
+    }
+    handleFetchRequests(false);
+  }, [activeCategoryFilter, selectedLocation, currentSort, handleFetchRequests]);
   
   // Effect for infinite scroll
   React.useEffect(() => {
@@ -156,13 +146,12 @@ export function RequestFeed() {
     if (!mainEl) return;
     const handleScroll = () => {
       if (mainEl.scrollTop + mainEl.clientHeight >= mainEl.scrollHeight - 300 && hasMore && !loading) {
-        fetchRequests(true);
+        handleFetchRequests(true);
       }
     };
     mainEl.addEventListener('scroll', handleScroll);
     return () => mainEl.removeEventListener('scroll', handleScroll);
-  }, [loading, hasMore, fetchRequests]);
-
+  }, [loading, hasMore, handleFetchRequests]);
 
   const handleTabChange = (index: number | null) => {
     switch (index) {
@@ -231,7 +220,7 @@ export function RequestFeed() {
                 <RequestForm 
                   onFormSubmitSuccess={() => {
                     setIsFormModalOpen(false);
-                    fetchRequests(false); // Re-fetch on new submission
+                    handleFetchRequests(false); // Re-fetch on new submission
                   }}
                 />
             </div>
@@ -457,13 +446,18 @@ export function RequestFeed() {
         </div>
 
         <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 pb-28">
-            {loading && requests.length === 0 ? (
-                <div className="space-y-4">
-                    <RequestItemSkeleton />
-                    <RequestItemSkeleton />
-                    <RequestItemSkeleton />
-                    <RequestItemSkeleton />
-                </div>
+            {requests.length === 0 && !loading ? (
+                <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
+                  <CardHeader>
+                    <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                    <CardTitle className="text-xl font-semibold text-foreground">
+                      نیازی یافت نشد
+                    </CardTitle>
+                    <CardDescription className="text-muted-foreground mt-1">
+                      عبارت جستجو یا فیلترهای خود را تغییر دهید یا یک آگهی جدید ثبت کنید.
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
             ) : filteredRequests.length > 0 ? (
              <>
                 <div className="space-y-4">
@@ -478,7 +472,7 @@ export function RequestFeed() {
                 )}
               </>
           ) : (
-            <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
+             <Card className="mt-10 text-center p-6 bg-card border-border/50 rounded-xl shadow-sm">
               <CardHeader>
                 <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
                 <CardTitle className="text-xl font-semibold text-foreground">
@@ -499,5 +493,3 @@ export function RequestFeed() {
     </>
   );
 }
-
-    

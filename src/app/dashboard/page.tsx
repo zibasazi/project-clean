@@ -60,7 +60,7 @@ const DashboardPage = () => {
                 {userProfile.email ? `ایمیل: ${userProfile.email}` : userProfile.phoneNumber ? `شماره موبایل: ${userProfile.phoneNumber}` : "اطلاعات تماس ثبت نشده"}
             </li>
             <li>نقش: {userProfile.role}</li>
-            <li>تاریخ عضویت: {new Date(userProfile.createdAt?.toDate()).toLocaleDateString('fa-IR')}</li>
+            <li>تاریخ عضویت: {new Date(userProfile.createdAt).toLocaleDateString('fa-IR')}</li>
           </ul>
           
           {userProfile.role === 'user' && (

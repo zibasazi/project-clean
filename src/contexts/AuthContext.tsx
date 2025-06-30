@@ -17,7 +17,7 @@ export interface UserProfile {
   phoneNumber: string | null;
   displayName: string | null;
   photoURL?: string | null;
-  createdAt: Timestamp;
+  createdAt: number; // Changed to number for serialization
   role: 'user' | 'business' | 'admin' | 'super-admin';
 }
 
@@ -47,7 +47,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // Listen for real-time updates to the user's profile
         const unsubSnapshot = onSnapshot(userDocRef, async (docSnap) => {
           if (docSnap.exists()) {
-            setUserProfile(docSnap.data() as UserProfile);
+             const data = docSnap.data();
+             // Convert timestamp to number before setting state for serialization safety
+             const profile: UserProfile = {
+               ...(data as any),
+               createdAt: data.createdAt?.toMillis() || Date.now(),
+             };
+            setUserProfile(profile);
           } else {
             // First time login, create user document
             let defaultDisplayName = 'کاربر جدید';

@@ -34,7 +34,7 @@ export function RequestMessageItem({ request }: RequestMessageItemProps) {
   useEffect(() => {
     if (request.timestamp) {
       try {
-        const date = request.timestamp.toDate();
+        const date = new Date(request.timestamp); // Use number timestamp directly
         setRelativeTimestamp(formatDistanceToNow(date, { addSuffix: true, locale: faIR }));
       } catch (error) {
         console.error("Error formatting date:", error);
