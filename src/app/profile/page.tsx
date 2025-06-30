@@ -23,21 +23,13 @@ import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// Helper function to truncate text
-const getTruncatedTitle = (description: string, length = 40) => {
-    if (!description) return '';
-    const title = description.split('\n')[0];
-    return title.length > length ? `${title.substring(0, length)}...` : title;
-}
-
 // Sub-component for a single request item in the list
 function ProfileRequestItem({ request }: { request: RequestData }) {
-    const title = getTruncatedTitle(request.description, 50);
     return (
         <Link href={`/requests/${request.id}`} className="block w-full">
             <div className="p-3 rounded-lg hover:bg-muted/50 transition-colors border border-border/30 flex justify-between items-center">
                 <div>
-                    <p className="font-semibold text-sm text-foreground truncate">{title}</p>
+                    <p className="font-semibold text-sm text-foreground truncate">{request.title}</p>
                     <p className="text-xs text-muted-foreground mt-1">{request.category}</p>
                 </div>
                 {request.jumps && request.jumps > 0 && (
@@ -223,7 +215,7 @@ export default function ProfilePage() {
                                 <SelectContent>
                                     {myRequests.map(req => (
                                         <SelectItem key={req.id} value={req.id}>
-                                            {getTruncatedTitle(req.description)}
+                                            {req.title}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>

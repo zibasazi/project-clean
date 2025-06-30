@@ -42,14 +42,14 @@ export async function generateMetadata(
     }
   }
   
-  const title = `نیاز به: ${request.description.substring(0, 50)}...`;
+  const title = `نیاز به: ${request.title}`;
   const description = `درخواست ثبت شده توسط ${request.userName} در دسته ${request.category} و شهر ${request.location}. ${request.description.substring(0, 160)}...`;
 
   const requestSchema = {
     "@context": "https://schema.org",
     "@type": "Demand",
     "sku": request.id,
-    "name": title,
+    "name": request.title,
     "description": request.description,
     "category": request.category,
     "areaServed": {

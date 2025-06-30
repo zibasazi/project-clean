@@ -3,6 +3,7 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type Request = {
   id: string; // Document ID from Firestore
+  title: string;
   userId: string; 
   userName: string;
   avatarFallback: string;

@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, MessageSquare, Loader2 } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Loader2, User, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import dayjs from 'dayjs';
@@ -77,20 +77,22 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                 </div>
                 <Card className="shadow-lg">
                     <CardHeader className="p-6">
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-4 mb-4">
                             <Avatar className="w-16 h-16 border">
                                 <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
                                 <AvatarFallback>{request.avatarFallback}</AvatarFallback>
                             </Avatar>
                             <div className="flex-1">
-                                <CardTitle className="text-2xl mb-1">{request.userName}</CardTitle>
-                                <CardDescription>
-                                    ثبت شده {formattedDate} در دسته <Badge variant="secondary">{request.category}</Badge>
+                                <CardTitle className="text-2xl mb-1">{request.title}</CardTitle>
+                                <CardDescription className="flex items-center gap-4 text-xs">
+                                    <span className="flex items-center gap-1"><User className="w-3 h-3"/>{request.userName}</span>
+                                    <span className="flex items-center gap-1"><Clock className="w-3 h-3"/>ثبت شده {formattedDate}</span>
                                 </CardDescription>
                             </div>
-                            <div className="text-left">
-                                 <Badge variant="outline" className="text-lg py-1 px-3">{request.location}</Badge>
-                            </div>
+                             <Badge variant="outline" className="text-base py-1 px-3 self-start">{request.location}</Badge>
+                        </div>
+                         <div className="text-sm text-muted-foreground">
+                            دسته بندی: <Badge variant="secondary">{request.category}</Badge>
                         </div>
                     </CardHeader>
                     <CardContent className="p-6">
@@ -102,10 +104,11 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                             <>
                                 <Separator className="my-6" />
                                 <h3 className="text-xl font-semibold mb-4">جزئیات بیشتر</h3>
-                                <ul className="list-disc list-inside space-y-2 rounded-md bg-muted/50 p-4">
+                                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 rounded-md bg-muted/50 p-4">
                                     {Object.entries(request.specifics).map(([key, value]) => (
-                                        <li key={key}>
-                                            <span className="font-semibold">{key}:</span> {value}
+                                        <li key={key} className="flex justify-between border-b border-border/50 pb-2">
+                                            <span className="font-semibold">{key}:</span> 
+                                            <span>{value}</span>
                                         </li>
                                     ))}
                                 </ul>

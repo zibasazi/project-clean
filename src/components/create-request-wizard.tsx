@@ -3,7 +3,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Loader2, ListTree, FileText, MapPin, CheckCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Loader2, ListTree, FileText, MapPin, CheckCircle, MessageSquare, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from '@/components/ui/sheet';
@@ -14,6 +14,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { ScrollArea } from './ui/scroll-area';
 
 // Props definition
 interface CreateRequestWizardProps {
@@ -25,9 +26,10 @@ interface CreateRequestWizardProps {
 
 // Initial form data structure
 const initialFormData = {
+  title: '',
+  description: '',
   categoryPath: '',
   specifics: {} as Record<string, any>,
-  description: '',
   location: '',
 };
 
@@ -38,16 +40,14 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
 
-  const totalSteps = useMemo(() => {
-    // Step 0: Category, Step 1: Specifics, Step 2: Details, Step 3: Confirm
-    const hasSpecificFields = selectedCategory?.specificFields && selectedCategory.specificFields.length > 0;
-    return hasSpecificFields ? 4 : 3;
-  }, [selectedCategory]);
-  
-  const progress = useMemo(() => ((step + 1) / totalSteps) * 100, [step, totalSteps]);
-
   const handleNext = () => setStep(prev => prev + 1);
   const handleBack = () => setStep(prev => prev - 1);
+
+  const handleClear = () => {
+    if (step === 0) {
+      setFormData(prev => ({ ...prev, title: '', description: '' }));
+    }
+  }
 
   const handleClose = () => {
     onOpenChange(false);
@@ -61,7 +61,7 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
 
   const handleCategorySelect = (category: Category) => {
     setSelectedCategory(category);
-    // Let's find the full path for the category
+    
     const path: string[] = [category.name];
     let current: Category | undefined = category;
     const allCategories: Category[] = [];
@@ -83,7 +83,7 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
         }
     }
 
-    setFormData(prev => ({ ...prev, categoryPath: path.join(' / ') }));
+    setFormData(prev => ({ ...prev, categoryPath: path.join(' / '), specifics: {} }));
     handleNext();
   };
 
@@ -105,9 +105,10 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
         return;
     }
     const result = await createRequest({
+        title: formData.title,
+        description: formData.description,
         category: formData.categoryPath,
         specifics: formData.specifics,
-        description: formData.description,
         location: formData.location,
         jumps: 0,
     });
@@ -129,13 +130,13 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
           <div key={cat.id}>
             <Button
               variant="ghost"
-              className="w-full justify-start text-right h-auto py-2"
+              className="w-full justify-between text-right h-auto py-3 px-2"
               onClick={() => onSelect(cat)}
               disabled={!!(cat.subCategories && cat.subCategories.length > 0)}
             >
-              {cat.name}
+              <span className="font-normal">{cat.name}</span>
               {!!(cat.subCategories && cat.subCategories.length > 0) && (
-                  <span className="text-xs mr-auto text-muted-foreground">(دارای زیرمجموعه)</span>
+                  <ArrowLeft className="h-4 w-4 text-muted-foreground"/>
               )}
             </Button>
             {cat.subCategories && (
@@ -149,22 +150,51 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
     );
   };
   
-  const stepsContent = [
-    // Step 1: Category
-    {
-      icon: ListTree,
-      title: "انتخاب دسته‌بندی",
-      description: "نیازمندی شما در کدام دسته قرار می‌گیرد؟ تنها دسته‌های نهایی قابل انتخاب هستند.",
+  const stepDefs = {
+    TITLE_DESC: {
+      icon: MessageSquare,
+      title: 'عنوان و توضیحات آگهی',
+      description: 'اطلاعات اصلی نیازمندی خود را وارد کنید.',
       content: (
-        <div className="max-h-[60vh] overflow-y-auto p-1 -mr-1">
-          {renderCategorySelector(categories, handleCategorySelect)}
+        <div className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="title">عنوان آگهی *</Label>
+            <Input 
+              id="title" 
+              placeholder="مثال: خریدار پژو ۲۰۶ تیپ ۵ مدل ۹۸" 
+              value={formData.title}
+              onChange={(e) => setFormData(p => ({...p, title: e.target.value}))}
+            />
+            <p className="text-xs text-muted-foreground">ویرایش عنوان فقط تا ۳ روز پس از انتشار آگهی ممکن است.</p>
+          </div>
+           <div className="space-y-2">
+            <Label htmlFor="description">توضیحات آگهی *</Label>
+            <Textarea 
+              id="description" 
+              placeholder="جزئیات کامل نیازمندی خود را بنویسید. مثلا: رنگ سفید، کارکرد زیر ۱۰۰ هزار..." 
+              rows={6}
+              value={formData.description}
+              onChange={(e) => setFormData(p => ({...p, description: e.target.value}))}
+            />
+          </div>
         </div>
-      )
+      ),
+      isNextDisabled: !formData.title || !formData.description,
     },
-    // Step 2: Specific Fields (Dynamic)
-    {
+    CATEGORY: {
+      icon: ListTree,
+      title: 'انتخاب دسته‌بندی',
+      description: 'نیازمندی شما در کدام دسته قرار می‌گیرد؟ تنها دسته‌های نهایی قابل انتخاب هستند.',
+      content: (
+         <ScrollArea className="max-h-[60vh] p-1 -mr-1">
+          {renderCategorySelector(categories, handleCategorySelect)}
+         </ScrollArea>
+      ),
+      isNextDisabled: !selectedCategory,
+    },
+    SPECIFICS: {
       icon: FileText,
-      title: "جزئیات تخصصی",
+      title: `جزئیات تخصصی برای "${selectedCategory?.name}"`,
       description: `لطفاً مشخصات مربوط به "${selectedCategory?.name}" را وارد کنید.`,
       content: (
         <div className="space-y-4">
@@ -172,7 +202,7 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
             <div key={field.name} className="space-y-2">
               <Label htmlFor={field.name}>{field.label}</Label>
               {field.type === 'select' ? (
-                <Select dir="rtl" onValueChange={(value) => handleSpecificsChange(field.name, value)}>
+                <Select dir="rtl" onValueChange={(value) => handleSpecificsChange(field.name, value)} value={formData.specifics[field.name] || ''}>
                   <SelectTrigger id={field.name}>
                     <SelectValue placeholder={field.placeholder || "انتخاب کنید..."} />
                   </SelectTrigger>
@@ -201,27 +231,16 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
             </div>
           ))}
         </div>
-      )
+      ),
+      isNextDisabled: false,
     },
-    // Step 3: General Details
-    {
+    LOCATION: {
       icon: MapPin,
-      title: "اطلاعات تکمیلی",
-      description: "توضیحات کامل و موقعیت خود را وارد کنید.",
+      title: 'موقعیت مکانی',
+      description: 'موقعیت مورد نظر خود برای این نیازمندی را وارد کنید.',
       content: (
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="description">توضیحات کامل</Label>
-            <Textarea 
-              id="description" 
-              placeholder="مثال: به یک توسعه‌دهنده React برای یک پروژه سه ماهه نیازمندم..." 
-              rows={5}
-              value={formData.description}
-              onChange={(e) => setFormData(p => ({...p, description: e.target.value}))}
-            />
-          </div>
-           <div className="space-y-2">
-            <Label htmlFor="location">موقعیت</Label>
+         <div className="space-y-2">
+            <Label htmlFor="location">موقعیت *</Label>
             <Input 
               id="location" 
               placeholder="مثال: تهران، سعادت‌آباد" 
@@ -229,16 +248,16 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
               onChange={(e) => setFormData(p => ({...p, location: e.target.value}))}
             />
           </div>
-        </div>
-      )
+      ),
+      isNextDisabled: !formData.location,
     },
-     // Step 4: Confirmation
-    {
+    CONFIRM: {
       icon: CheckCircle,
-      title: "تایید و ثبت نهایی",
-      description: "اطلاعات زیر را بررسی و در صورت صحت، ثبت نهایی کنید.",
+      title: 'تایید و ثبت نهایی',
+      description: 'اطلاعات زیر را بررسی و در صورت صحت، ثبت نهایی کنید.',
       content: (
         <div className="space-y-3 rounded-md border p-4 bg-muted/50 text-sm">
+           <p><strong>عنوان:</strong> {formData.title}</p>
            <p><strong>دسته بندی:</strong> {formData.categoryPath}</p>
            {Object.keys(formData.specifics).length > 0 && <hr className="my-2"/>}
            {Object.entries(formData.specifics).map(([key, value]) => (
@@ -249,18 +268,26 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
            <p><strong>توضیحات:</strong></p>
            <p className="whitespace-pre-wrap">{formData.description}</p>
         </div>
-      )
+      ),
+      isNextDisabled: false,
     }
-  ];
+  };
+
+  const steps = useMemo(() => {
+    const activeSteps = [stepDefs.TITLE_DESC, stepDefs.CATEGORY];
+    const hasSpecifics = selectedCategory?.specificFields && selectedCategory.specificFields.length > 0;
+    if (hasSpecifics) {
+        activeSteps.push(stepDefs.SPECIFICS);
+    }
+    activeSteps.push(stepDefs.LOCATION);
+    activeSteps.push(stepDefs.CONFIRM);
+    return activeSteps;
+  }, [selectedCategory, formData]); // formData dependency for dynamic titles/descriptions
   
-  // Adjust steps if there are no specific fields
-  const hasSpecifics = selectedCategory?.specificFields && selectedCategory.specificFields.length > 0;
-  const activeSteps = hasSpecifics
-    ? stepsContent
-    : [stepsContent[0], stepsContent[2], stepsContent[3]];
-  
-  const currentStepData = activeSteps[step];
-  
+  const totalSteps = steps.length;
+  const currentStepData = steps[step];
+  const progress = ((step + 1) / totalSteps) * 100;
+
   return (
     <Sheet open={open} onOpenChange={handleClose}>
       <SheetContent side="bottom" className="rounded-t-2xl p-0 h-[90vh] flex flex-col" dir="rtl">
@@ -273,7 +300,7 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
           <Progress value={progress} className="mt-2 w-full" />
         </SheetHeader>
         
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex-1 overflow-y-auto p-6">
           <AnimatePresence mode="wait">
             <motion.div
               key={step}
@@ -288,22 +315,32 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
         </div>
 
         <SheetFooter className="p-4 border-t gap-2 sm:justify-between flex-row">
-          <Button variant="outline" onClick={handleBack} disabled={step === 0}>
-            <ArrowLeft className="ms-2 h-4 w-4" />
-            قبلی
-          </Button>
+            <div>
+              {step === 0 && (
+                <Button variant="outline" onClick={handleClear}>
+                    <Trash2 className="ms-2 h-4 w-4" />
+                    پاک کردن اطلاعات
+                </Button>
+              )}
+            </div>
+            <div className="flex gap-2">
+                <Button variant="outline" onClick={handleBack} disabled={step === 0}>
+                    <ArrowLeft className="ms-2 h-4 w-4" />
+                    قبلی
+                </Button>
 
-          {step < totalSteps - 1 ? (
-            <Button onClick={handleNext}>
-              بعدی
-              <ArrowRight className="me-2 h-4 w-4" />
-            </Button>
-          ) : (
-            <Button onClick={handleSubmit} disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="animate-spin me-2 h-4 w-4" />}
-              {isSubmitting ? 'در حال ثبت...' : 'ثبت نهایی درخواست'}
-            </Button>
-          )}
+                {step < totalSteps - 1 ? (
+                    <Button onClick={handleNext} disabled={currentStepData.isNextDisabled}>
+                    بعدی
+                    <ArrowRight className="me-2 h-4 w-4" />
+                    </Button>
+                ) : (
+                    <Button onClick={handleSubmit} disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="animate-spin me-2 h-4 w-4" />}
+                    {isSubmitting ? 'در حال ثبت...' : 'ثبت نهایی درخواست'}
+                    </Button>
+                )}
+            </div>
         </SheetFooter>
       </SheetContent>
     </Sheet>

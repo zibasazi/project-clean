@@ -52,7 +52,7 @@ const RequestTableRow = ({
 }) => {
   return (
     <TableRow>
-      <TableCell className="font-medium">{getTruncatedText(request.description.split('\n')[0])}</TableCell>
+      <TableCell className="font-medium">{getTruncatedText(request.title)}</TableCell>
       <TableCell>{request.userName}</TableCell>
       <TableCell>
         <Badge variant="outline">{getTruncatedText(request.category, 25)}</Badge>
