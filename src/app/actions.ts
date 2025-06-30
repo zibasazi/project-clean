@@ -43,67 +43,74 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   nextCursor: string | null;
   hasMore: boolean;
 }> {
-  const validatedParams = FilterSchema.safeParse(params);
-  if (!validatedParams.success) {
-    throw new Error('Invalid request parameters');
-  }
-  const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
+  try {
+    const validatedParams = FilterSchema.safeParse(params);
+    if (!validatedParams.success) {
+      throw new Error('Invalid request parameters');
+    }
+    const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
 
-  const requestsCollection = collection(db, 'requests');
-  let q: Query = query(requestsCollection);
+    const requestsCollection = collection(db, 'requests');
+    let q: Query = query(requestsCollection);
 
-  if (category) {
-    q = query(
-      q,
-      where('category', '>=', category),
-      where('category', '<=', category + '\uf8ff')
-    );
-  }
-  if (location && location !== 'همه ایران') {
-    q = query(q, where('location', '==', location));
-  }
+    if (category) {
+      q = query(
+        q,
+        where('category', '>=', category),
+        where('category', '<=', category + '\uf8ff')
+      );
+    }
+    if (location && location !== 'همه ایران') {
+      q = query(q, where('location', '==', location));
+    }
 
-  if (specificFilters) {
-    for (const key in specificFilters) {
-      const value = specificFilters[key];
-      if (value && typeof value === 'string' && value.trim() !== '') {
-        q = query(q, where(`specifics.${key}`, '==', value));
+    if (specificFilters) {
+      for (const key in specificFilters) {
+        const value = specificFilters[key];
+        if (value && typeof value === 'string' && value.trim() !== '') {
+          q = query(q, where(`specifics.${key}`, '==', value));
+        }
       }
     }
-  }
 
-  const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
-  q = query(q, orderBy('timestamp', sortOrder));
+    const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
+    q = query(q, orderBy('timestamp', sortOrder));
 
-  if (lastDocId) {
-    const lastDocRef = doc(db, 'requests', lastDocId);
-    const lastDocSnapshot = await getDoc(lastDocRef);
-    if (lastDocSnapshot.exists()) {
-      q = query(q, startAfter(lastDocSnapshot));
+    if (lastDocId) {
+      const lastDocRef = doc(db, 'requests', lastDocId);
+      const lastDocSnapshot = await getDoc(lastDocRef);
+      if (lastDocSnapshot.exists()) {
+        q = query(q, startAfter(lastDocSnapshot));
+      }
     }
+
+    q = query(q, limit(PAGE_SIZE));
+
+    const querySnapshot = await getDocs(q);
+
+    const requests = querySnapshot.docs.map((docSnapshot) => {
+      const data = docSnapshot.data();
+      return {
+        ...data,
+        id: docSnapshot.id,
+        timestamp: data.timestamp.toMillis(),
+        specifics: data.specifics || {},
+      } as RequestData;
+    });
+
+    const nextCursor =
+      querySnapshot.docs.length > 0
+        ? querySnapshot.docs[querySnapshot.docs.length - 1].id
+        : null;
+    const hasMore = requests.length === PAGE_SIZE;
+
+    return { requests, nextCursor, hasMore };
+  } catch (error) {
+    console.error("Error fetching requests (likely Firestore API not enabled):", error);
+    // Return an empty state to prevent the page from crashing.
+    // This is a common issue during initial setup.
+    return { requests: [], nextCursor: null, hasMore: false };
   }
-
-  q = query(q, limit(PAGE_SIZE));
-
-  const querySnapshot = await getDocs(q);
-
-  const requests = querySnapshot.docs.map((docSnapshot) => {
-    const data = docSnapshot.data();
-    return {
-      ...data,
-      id: docSnapshot.id,
-      timestamp: data.timestamp.toMillis(),
-      specifics: data.specifics || {},
-    } as RequestData;
-  });
-
-  const nextCursor =
-    querySnapshot.docs.length > 0
-      ? querySnapshot.docs[querySnapshot.docs.length - 1].id
-      : null;
-  const hasMore = requests.length === PAGE_SIZE;
-
-  return { requests, nextCursor, hasMore };
 }
 
 export async function getUserRequests(userId: string): Promise<RequestData[]> {
