@@ -30,14 +30,12 @@ export function Footer() {
             ثبت نیازمندی در کمتر از یک دقیقه. اولین پیشنهادها را به سرعت دریافت کنید و بهترین گزینه را انتخاب نمایید.
           </p>
           <div className="my-8">
-            <LiquidButton asChild size="xl">
-                <Link
-                href="/" // This can be changed to point to the create request modal later
-                >
+             <Link href="/" className="group">
+              <LiquidButton size="xl">
                 <ChevronRight className="mr-1 size-5 transition-all duration-300 ease-out group-hover:translate-x-1" />
                 شروع کنید
-                </Link>
-            </LiquidButton>
+              </LiquidButton>
+            </Link>
           </div>
         </div>
         <div className="absolute inset-0 -z-10 rounded-full bg-background opacity-40 blur-xl" />
