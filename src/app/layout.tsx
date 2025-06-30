@@ -6,6 +6,8 @@ import { Vazirmatn, Space_Grotesk as SpaceGroteskFont } from 'next/font/google';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { FilterProvider } from '@/contexts/FilterContext';
 import { Header } from '@/components/header';
+import { AuthModalProvider } from '@/contexts/AuthModalContext';
+import { AuthModal } from '@/components/auth-modal';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -76,13 +78,16 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <AuthProvider>
-          <FilterProvider>
-            <div className="relative flex min-h-screen flex-col">
-              <Header />
-              <main className="flex-1">{children}</main>
-            </div>
-            <Toaster />
-          </FilterProvider>
+          <AuthModalProvider>
+            <FilterProvider>
+              <div className="relative flex min-h-screen flex-col">
+                <Header />
+                <main className="flex-1">{children}</main>
+              </div>
+              <Toaster />
+              <AuthModal />
+            </FilterProvider>
+          </AuthModalProvider>
         </AuthProvider>
       </body>
     </html>

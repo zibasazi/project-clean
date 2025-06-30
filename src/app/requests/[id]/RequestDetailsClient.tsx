@@ -1,0 +1,129 @@
+
+'use client';
+
+import type { Request as RequestData } from '@/lib/mock-requests';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ArrowLeft, MessageSquare, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { Separator } from '@/components/ui/separator';
+import dayjs from 'dayjs';
+import jalaliday from 'jalaliday';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import 'dayjs/locale/fa';
+import { useAuth } from '@/hooks/useAuth';
+import { useAuthModal } from '@/hooks/useAuthModal';
+import { useRouter } from 'next/navigation';
+import { getOrCreateChat } from '@/app/actions';
+import * as React from 'react';
+import { useToast } from '@/hooks/use-toast';
+
+dayjs.extend(jalaliday);
+dayjs.extend(relativeTime);
+dayjs.locale('fa');
+
+
+export default function RequestDetailsClient({ request }: { request: RequestData }) {
+    const { userProfile } = useAuth();
+    const { openAuthModal } = useAuthModal();
+    const router = useRouter();
+    const { toast } = useToast();
+    const [isRedirecting, setIsRedirecting] = React.useState(false);
+
+    const formattedDate = dayjs(request.timestamp).fromNow();
+
+    const handleStartChat = async () => {
+        if (!userProfile) {
+            openAuthModal();
+            return;
+        }
+
+        if (userProfile.uid === request.userId) {
+            toast({
+                title: "خطا",
+                description: "شما نمی‌توانید با خودتان چت کنید.",
+                variant: "destructive"
+            });
+            return;
+        }
+        
+        setIsRedirecting(true);
+        try {
+            const chatId = await getOrCreateChat(userProfile.uid, request.userId);
+            router.push(`/chat?id=${chatId}`);
+        } catch (error) {
+            console.error("Failed to start chat:", error);
+            toast({
+                title: "خطا",
+                description: "مشکلی در شروع گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
+                variant: "destructive"
+            });
+            setIsRedirecting(false);
+        }
+    }
+
+    return (
+        <div className="bg-muted/30 min-h-screen py-8" dir="rtl">
+            <div className="container mx-auto max-w-3xl">
+                <div className="mb-4">
+                     <Button asChild variant="ghost">
+                        <Link href="/">
+                            <ArrowLeft className="h-4 w-4 me-2" />
+                            بازگشت به لیست
+                        </Link>
+                    </Button>
+                </div>
+                <Card className="shadow-lg">
+                    <CardHeader className="p-6">
+                        <div className="flex items-center gap-4">
+                            <Avatar className="w-16 h-16 border">
+                                <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
+                                <AvatarFallback>{request.avatarFallback}</AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1">
+                                <CardTitle className="text-2xl mb-1">{request.userName}</CardTitle>
+                                <CardDescription>
+                                    ثبت شده {formattedDate} در دسته <Badge variant="secondary">{request.category}</Badge>
+                                </CardDescription>
+                            </div>
+                            <div className="text-left">
+                                 <Badge variant="outline" className="text-lg py-1 px-3">{request.location}</Badge>
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                        <div className="prose prose-lg dark:prose-invert max-w-none whitespace-pre-line">
+                            <p>{request.description}</p>
+                        </div>
+
+                        {request.specifics && Object.keys(request.specifics).length > 0 && (
+                            <>
+                                <Separator className="my-6" />
+                                <h3 className="text-xl font-semibold mb-4">جزئیات بیشتر</h3>
+                                <ul className="list-disc list-inside space-y-2 rounded-md bg-muted/50 p-4">
+                                    {Object.entries(request.specifics).map(([key, value]) => (
+                                        <li key={key}>
+                                            <span className="font-semibold">{key}:</span> {value}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
+                        )}
+                    </CardContent>
+                    <CardFooter className="p-6 bg-muted/30">
+                        <Button size="lg" className="w-full text-base" onClick={handleStartChat} disabled={isRedirecting}>
+                            {isRedirecting ? (
+                                <Loader2 className="w-5 h-5 ms-2 animate-spin" />
+                            ) : (
+                                <MessageSquare className="w-5 h-5 ms-2" />
+                            )}
+                            {isRedirecting ? 'در حال انتقال...' : 'ارسال پیشنهاد'}
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </div>
+        </div>
+    );
+}

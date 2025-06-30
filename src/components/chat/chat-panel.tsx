@@ -2,8 +2,9 @@
 'use client';
 
 import * as React from 'react';
-import type { Chat, Message, MockUser } from '@/lib/chat-types';
-import { getOrCreateChat, sendMessage } from '@/app/actions';
+import type { Chat, Message } from '@/lib/chat-types';
+import type { UserProfile } from '@/lib/mock-requests';
+import { sendMessage } from '@/app/actions';
 import { ChatHeader } from './chat-header';
 import { ChatMessagesList } from './chat-messages-list';
 import { ChatInput } from './chat-input';
@@ -14,73 +15,55 @@ import { db } from '@/lib/firebase';
 
 interface ChatPanelProps {
   chat: Chat;
-  currentUser: MockUser;
+  currentUser: UserProfile;
 }
 
 export function ChatPanel({ chat, currentUser }: ChatPanelProps) {
-  const [chatId, setChatId] = React.useState<string | null>(null);
   const [messages, setMessages] = React.useState<Message[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [replyTo, setReplyTo] = React.useState<Message | null>(null);
   const { toast } = useToast();
 
   React.useEffect(() => {
-    let unsubscribe: () => void = () => {};
+    if (!chat.id) {
+      setLoading(false);
+      return;
+    };
+
+    setLoading(true);
+    const messagesQuery = query(collection(db, `chats/${chat.id}/messages`), orderBy('timestamp', 'asc'));
     
-    const initChat = async () => {
-        setLoading(true);
-        try {
-            // Get or create the chat session to get a stable ID
-            const id = await getOrCreateChat(currentUser.uid, chat.companion.uid);
-            setChatId(id);
-
-            // Set up a real-time listener for messages
-            const messagesQuery = query(collection(db, `chats/${id}/messages`), orderBy('timestamp', 'asc'));
-            
-            unsubscribe = onSnapshot(messagesQuery, (querySnapshot) => {
-                const fetchedMessages = querySnapshot.docs.map(docSnap => {
-                    const data = docSnap.data();
-                    return {
-                        id: docSnap.id,
-                        senderId: data.senderId,
-                        text: data.text,
-                        timestamp: (data.timestamp as Timestamp)?.toDate() || new Date(),
-                        type: data.type,
-                        replyTo: data.replyTo,
-                        mediaUrl: data.mediaUrl,
-                        status: 'sent' // Assume sent once received from Firestore
-                    } as Message;
-                });
-                setMessages(fetchedMessages);
-                setLoading(false);
-            }, (error) => {
-                console.error("Chat snapshot error:", error);
-                toast({ title: "خطا", description: "ارتباط با سرور چت قطع شد.", variant: "destructive" });
-                setLoading(false);
-            });
-
-        } catch(e) {
-            console.error(e);
-            toast({
-                title: "خطا در بارگذاری چت",
-                description: "امکان برقراری ارتباط با سرور چت وجود ندارد.",
-                variant: 'destructive'
-            })
-            setLoading(false);
-        }
-    }
-
-    initChat();
+    const unsubscribe = onSnapshot(messagesQuery, (querySnapshot) => {
+        const fetchedMessages = querySnapshot.docs.map(docSnap => {
+            const data = docSnap.data();
+            return {
+                id: docSnap.id,
+                senderId: data.senderId,
+                text: data.text,
+                timestamp: (data.timestamp as Timestamp)?.toDate() || new Date(),
+                type: data.type,
+                replyTo: data.replyTo,
+                mediaUrl: data.mediaUrl,
+                status: 'sent' // Assume sent once received from Firestore
+            } as Message;
+        });
+        setMessages(fetchedMessages);
+        setLoading(false);
+    }, (error) => {
+        console.error("Chat snapshot error:", error);
+        toast({ title: "خطا", description: "ارتباط با سرور چت قطع شد.", variant: "destructive" });
+        setLoading(false);
+    });
 
     // Cleanup the listener when the component unmounts or dependencies change
     return () => {
       unsubscribe();
     };
-  }, [currentUser.uid, chat.companion.uid, toast]);
+  }, [chat.id, toast]);
 
 
   const handleSendMessage = async (text: string) => {
-    if (!text.trim() || !chatId) return;
+    if (!text.trim() || !chat.id) return;
 
     const optimisticMessage: Message = {
       id: `temp-${Date.now()}`,
@@ -97,13 +80,13 @@ export function ChatPanel({ chat, currentUser }: ChatPanelProps) {
     setReplyTo(null);
 
     const result = await sendMessage({
-      chatId,
+      chatId: chat.id,
       senderId: currentUser.uid,
       text,
       replyTo: currentReplyTo ? {
           messageId: currentReplyTo.id,
           text: currentReplyTo.text,
-          senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.name : chat.companion.name
+          senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : chat.companion.displayName || 'کاربر'
       } : null,
     });
 
@@ -118,7 +101,7 @@ export function ChatPanel({ chat, currentUser }: ChatPanelProps) {
     }
   };
 
-  if(loading && !chatId) {
+  if(loading && messages.length === 0) {
      return (
       <div className="flex flex-col h-full items-center justify-center bg-zinc-800">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
@@ -133,7 +116,7 @@ export function ChatPanel({ chat, currentUser }: ChatPanelProps) {
       <ChatMessagesList
         messages={messages}
         currentUser={currentUser}
-        loading={loading}
+        loading={loading && messages.length === 0}
         onReply={setReplyTo}
       />
       <ChatInput

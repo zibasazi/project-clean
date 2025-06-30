@@ -1,4 +1,5 @@
-import type { Timestamp } from 'firebase/firestore';
+
+import type { UserProfile } from './mock-requests';
 
 export interface Message {
   id: string;
@@ -15,24 +16,15 @@ export interface Message {
   status?: 'sending' | 'sent' | 'read'; // For UI feedback
 }
 
-export interface MockUser {
-  uid: string;
-  name: string;
-  avatar: string;
-  status?: string; 
-}
-
 export interface Chat {
   id: string; // Firestore document ID
-  companion: MockUser; // The other user in the chat
+  companion: UserProfile; // The other user in the chat
   lastMessage: {
     text: string;
-    time: string;
-    isPhoto?: boolean;
-  };
+    senderId: string;
+    timestamp: Date;
+  } | null;
   unreadCount?: number;
   isPinned?: boolean;
   isMuted?: boolean;
-  sentByMe?: boolean;
-  status?: 'sent' | 'read';
 }

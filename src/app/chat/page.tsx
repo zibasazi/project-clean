@@ -2,123 +2,104 @@
 'use client';
 
 import * as React from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { collection, query, where, orderBy, onSnapshot, getDoc, doc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/useAuth';
 import ChatLayout from '@/components/chat/chat-layout';
-import type { Chat, MockUser } from '@/lib/chat-types';
+import type { Chat } from '@/lib/chat-types';
+import type { UserProfile } from '@/lib/mock-requests';
 import { Toaster } from '@/components/ui/toaster';
-
-const MOCK_CURRENT_USER: MockUser = {
-  uid: 'user_1_niazfinder',
-  name: 'کاربر شما',
-  avatar: 'https://placehold.co/100x100/6495ED/FFFFFF.png?text=Me',
-  status: 'online',
-};
-
-// This user will be the chat partner for the first chat in the list.
-const MOCK_COMPANION_USER: MockUser = {
-    uid: 'user_ghazal',
-    name: 'غزل',
-    avatar: 'https://placehold.co/100x100/f87171/FFFFFF.png?text=G',
-    status: 'آنلاین',
-};
-
-// The ID is generated dynamically to ensure it's always correct.
-const REAL_CHAT_ID = [MOCK_CURRENT_USER.uid, MOCK_COMPANION_USER.uid].sort().join('_');
-
-const MOCK_CHATS: Chat[] = [
-  {
-    id: REAL_CHAT_ID,
-    companion: MOCK_COMPANION_USER,
-    lastMessage: { text: 'برای شروع گفتگو کلیک کنید...', time: 'همین الان' },
-    isPinned: true,
-  },
-  {
-    id: 'chat_2',
-    companion: {
-      uid: 'user_zibasazi',
-      name: 'zibasazi',
-      avatar: 'https://placehold.co/100x100/fb923c/FFFFFF.png?text=Z',
-    },
-    lastMessage: { text: 'img.png', time: '5/16/25', isPhoto: true },
-    isPinned: true,
-    status: 'read',
-    sentByMe: true,
-  },
-    {
-    id: 'chat_3',
-    companion: {
-      uid: 'user_start',
-      name: 'Zibasazi',
-      avatar: 'https://placehold.co/100x100/fb923c/FFFFFF.png?text=Z',
-    },
-    lastMessage: { text: '/start', time: '5/16/25'},
-    isPinned: true,
-    status: 'read',
-    sentByMe: true,
-  },
-  {
-    id: 'chat_4',
-    companion: {
-      uid: 'user_organic',
-      name: 'بدلیجات اورجینال | تیزخرید',
-      avatar: 'https://placehold.co/100x100/a3a3a3/FFFFFF.png',
-    },
-    lastMessage: { text: 'بدلیجات اورجینال | تیزخرید', time: '4/29/25' },
-    isPinned: true,
-  },
-  {
-    id: 'chat_5',
-    companion: {
-      uid: 'user_tandis',
-      name: 'Tandis Jewelry - Mashhad',
-      avatar: 'https://placehold.co/100x100/eab308/FFFFFF.png?text=T',
-    },
-    lastMessage: { text: 'Photo', time: '6/13/25', isPhoto: true },
-  },
-  {
-    id: 'chat_6',
-    companion: {
-      uid: 'user_mehdi',
-      name: 'مهدی زمانی | درآمد دلاری',
-      avatar: 'https://placehold.co/100x100/38bdf8/FFFFFF.png?text=M',
-    },
-    lastMessage: { text: 'بریم بالا🚀', time: '9:36 PM' },
-    unreadCount: 7
-  },
-   {
-    id: 'chat_7',
-    companion: {
-      uid: 'user_lemofilm',
-      name: 'لیمو فیلم | lemofilm',
-      avatar: 'https://placehold.co/100x100/a3e635/172717.png?text=L',
-    },
-    lastMessage: { text: 'مای، فیک بزار با واقعی مو نمیزنه لامصب !!', time: '9:36 PM' },
-    unreadCount: 3
-  },
-  {
-    id: 'chat_8',
-    companion: {
-        uid: 'user_playlist',
-        name: 'Playlist',
-        avatar: 'https://placehold.co/100x100/78716c/FFFFFF.png?text=P'
-    },
-    lastMessage: {text: 'Khune - Sogand', time: '9:35 PM'},
-    unreadCount: 373,
-    isMuted: true,
-  },
-  {
-    id: 'chat_9',
-    companion: {
-        uid: 'user_akhbar',
-        name: 'اخبار مشهد',
-        avatar: 'https://placehold.co/100x100/facc15/FFFFFF.png?text=A'
-    },
-    lastMessage: {text: '۸تاچیزی که رنگ ماشینتو ازبین میبره⚠️', time: '9:30 PM'},
-    unreadCount: 60
-  }
-];
+import { Loader2 } from 'lucide-react';
 
 export default function ChatPage() {
-  const [selectedChat, setSelectedChat] = React.useState<Chat | null>(MOCK_CHATS[0]);
+  const { userProfile, loading: authLoading } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [chats, setChats] = React.useState<Chat[]>([]);
+  const [selectedChat, setSelectedChat] = React.useState<Chat | null>(null);
+  const [loadingChats, setLoadingChats] = React.useState(true);
+
+  React.useEffect(() => {
+    if (authLoading) return;
+    if (!userProfile) {
+      router.replace('/login');
+      return;
+    }
+
+    setLoadingChats(true);
+    const q = query(
+      collection(db, 'chats'),
+      where('users', 'array-contains', userProfile.uid),
+      orderBy('lastMessage.timestamp', 'desc')
+    );
+
+    const unsubscribe = onSnapshot(q, async (querySnapshot) => {
+      const chatsDataPromises = querySnapshot.docs.map(async (docSnap) => {
+        const chatData = docSnap.data();
+        const companionUid = chatData.users.find((uid: string) => uid !== userProfile.uid);
+        if (!companionUid) return null;
+
+        const userDocRef = doc(db, 'users', companionUid);
+        const userSnap = await getDoc(userDocRef);
+        if (!userSnap.exists()) return null;
+
+        const companionProfile = {
+          ...(userSnap.data()),
+          uid: userSnap.id,
+          createdAt: userSnap.data().createdAt?.toMillis() || Date.now(),
+        } as UserProfile;
+
+        const lastMessageData = chatData.lastMessage;
+        
+        return {
+          id: docSnap.id,
+          companion: companionProfile,
+          lastMessage: lastMessageData ? {
+            text: lastMessageData.text,
+            senderId: lastMessageData.senderId,
+            timestamp: lastMessageData.timestamp?.toDate() || new Date(),
+          } : null,
+        } as Chat;
+      });
+
+      const resolvedChats = (await Promise.all(chatsDataPromises)).filter(Boolean) as Chat[];
+      setChats(resolvedChats);
+      setLoadingChats(false);
+    }, (error) => {
+      console.error("Error fetching chats:", error);
+      setLoadingChats(false);
+    });
+
+    return () => unsubscribe();
+  }, [userProfile, authLoading, router]);
+
+  React.useEffect(() => {
+    const chatIdFromUrl = searchParams.get('id');
+    if (chatIdFromUrl && chats.length > 0) {
+      const chatToSelect = chats.find(c => c.id === chatIdFromUrl);
+      if (chatToSelect) {
+        setSelectedChat(chatToSelect);
+      }
+    } else if (!selectedChat && chats.length > 0 && !chatIdFromUrl) {
+      // Auto-select first chat if none is selected and no URL param
+      setSelectedChat(chats[0]);
+    }
+  }, [searchParams, chats, selectedChat]);
+
+
+  if (authLoading || (loadingChats && chats.length === 0)) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-muted/20 dark:bg-zinc-900">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!userProfile) {
+    return null; // or a login prompt
+  }
 
   return (
     <main
@@ -127,10 +108,11 @@ export default function ChatPage() {
     >
       <Toaster />
       <ChatLayout
-        currentUser={MOCK_CURRENT_USER}
-        chats={MOCK_CHATS}
+        currentUser={userProfile}
+        chats={chats}
         selectedChat={selectedChat}
         onChatSelect={setSelectedChat}
+        isLoading={loadingChats}
       />
     </main>
   );

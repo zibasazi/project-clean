@@ -23,11 +23,10 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Request as RequestData } from '@/lib/mock-requests';
-import type { UserProfile } from '@/lib/mock-requests'; // Changed import
+import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
 import { z } from 'zod';
 import type { Category } from '@/lib/constants';
-import type { Message } from '@/lib/chat-types';
+import type { Message, Chat } from '@/lib/chat-types';
 
 const PAGE_SIZE = 15;
 
@@ -688,6 +687,14 @@ export async function getOrCreateChat(uid1: string, uid2: string): Promise<strin
                 createdAt: serverTimestamp(),
                 lastMessage: null,
             });
+            // Also add chat references to both users subcollections for easier querying
+            const user1ChatRef = doc(db, `users/${uid1}/chats`, chatId);
+            const user2ChatRef = doc(db, `users/${uid2}/chats`, chatId);
+            const batch = writeBatch(db);
+            batch.set(user1ChatRef, { companionId: uid2 });
+            batch.set(user2ChatRef, { companionId: uid1 });
+            await batch.commit();
+
             return chatId;
         }
     } catch (error) {
@@ -726,9 +733,10 @@ export async function sendMessage(data: SendMessageData): Promise<{ success: boo
     const chatDocRef = doc(db, 'chats', chatId);
 
     try {
+        const timestamp = serverTimestamp();
         const docRef = await addDoc(messagesColRef, {
             ...messageData,
-            timestamp: serverTimestamp(),
+            timestamp,
         });
 
         // Update last message on chat document for previews
@@ -736,7 +744,7 @@ export async function sendMessage(data: SendMessageData): Promise<{ success: boo
             lastMessage: {
                 text: messageData.text,
                 senderId: messageData.senderId,
-                timestamp: serverTimestamp(),
+                timestamp,
             },
         });
 
@@ -744,34 +752,5 @@ export async function sendMessage(data: SendMessageData): Promise<{ success: boo
     } catch (error) {
         console.error("Error sending message:", error);
         return { success: false, error: "Failed to send message." };
-    }
-}
-
-/**
- * Fetches messages for a given chat ID.
- */
-export async function getChatMessages(chatId: string): Promise<Message[]> {
-    if (!chatId) return [];
-    
-    const messagesColRef = collection(db, `chats/${chatId}/messages`);
-    const q = query(messagesColRef, orderBy('timestamp', 'asc'), limit(50));
-    
-    try {
-        const querySnapshot = await getDocs(q);
-        return querySnapshot.docs.map(docSnap => {
-            const data = docSnap.data();
-            return {
-                id: docSnap.id,
-                senderId: data.senderId,
-                text: data.text,
-                timestamp: (data.timestamp as Timestamp)?.toDate() || new Date(),
-                type: data.type,
-                replyTo: data.replyTo,
-                mediaUrl: data.mediaUrl,
-            } as Message;
-        });
-    } catch (error) {
-        console.error("Error fetching chat messages:", error);
-        return [];
     }
 }

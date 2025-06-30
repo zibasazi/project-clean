@@ -5,11 +5,11 @@ import * as React from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { MoreVertical, Phone, Video, Search, ArrowLeft } from 'lucide-react';
-import type { MockUser } from '@/lib/chat-types';
+import type { UserProfile } from '@/lib/mock-requests';
 import { useToast } from '@/hooks/use-toast';
 
 interface ChatHeaderProps {
-  user: MockUser;
+  user: UserProfile;
 }
 
 export function ChatHeader({ user }: ChatHeaderProps) {
@@ -30,14 +30,14 @@ export function ChatHeader({ user }: ChatHeaderProps) {
         </Button>
         <Avatar className="cursor-pointer">
           <AvatarImage
-            src={user.avatar ?? undefined}
-            alt={user.name ?? 'User'}
+            src={user.photoURL ?? undefined}
+            alt={user.displayName ?? 'User'}
           />
-          <AvatarFallback>{user.name?.charAt(0)}</AvatarFallback>
+          <AvatarFallback>{user.displayName?.charAt(0) ?? 'U'}</AvatarFallback>
         </Avatar>
         <div>
-          <h2 className="font-semibold text-base">{user.name}</h2>
-          <p className="text-xs text-zinc-400">{user.status}</p>
+          <h2 className="font-semibold text-base">{user.displayName}</h2>
+          <p className="text-xs text-zinc-400">آنلاین</p>
         </div>
       </div>
       <div className="flex items-center gap-1">

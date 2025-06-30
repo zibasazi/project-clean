@@ -16,11 +16,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
-
-interface AuthModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
+import { useAuthModal } from '@/hooks/useAuthModal';
 
 const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -30,9 +26,10 @@ const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
 );
 
 
-export function AuthModal({ open, onOpenChange }: AuthModalProps) {
+export function AuthModal() {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const { isAuthModalOpen, closeAuthModal } = useAuthModal();
   
   const handleGoogleSignIn = async () => {
     setIsSubmitting(true);
@@ -43,7 +40,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
         title: "ورود موفق",
         description: "با موفقیت وارد حساب کاربری خود شدید.",
       });
-      onOpenChange(false); // Close modal on success
+      closeAuthModal(); // Close modal on success
     } catch (error: any) {
         console.error("Google Sign-In Error: ", error);
         toast({
@@ -56,8 +53,14 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     }
   };
 
+  const onOpenChange = (open: boolean) => {
+    if (!open) {
+      closeAuthModal();
+    }
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={isAuthModalOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md p-8" dir="rtl">
         <DialogHeader className="text-center">
           <DialogTitle className="text-2xl font-bold">ورود یا ثبت‌نام</DialogTitle>

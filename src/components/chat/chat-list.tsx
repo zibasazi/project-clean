@@ -2,20 +2,28 @@
 'use client';
 
 import * as React from 'react';
-import { Search, FolderClock, VolumeX, Pin, CheckCheck } from 'lucide-react';
-import type { Chat, MockUser } from '@/lib/chat-types';
+import { FolderClock, Pin, CheckCheck, Loader2 } from 'lucide-react';
+import type { Chat } from '@/lib/chat-types';
+import type { UserProfile } from '@/lib/mock-requests';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import 'dayjs/locale/fa';
+
+dayjs.extend(relativeTime);
+dayjs.locale('fa');
 
 interface ChatListProps {
   chats: Chat[];
   selectedChatId?: string | null;
   onChatSelect: (chat: Chat) => void;
-  currentUser: MockUser;
+  currentUser: UserProfile;
+  isLoading: boolean;
 }
 
 const ChatStatusIcon = ({ sentByMe, status }: { sentByMe?: boolean; status?: 'sent' | 'read' }) => {
@@ -32,8 +40,12 @@ const ChatListItem = ({
   chat: Chat;
   isSelected: boolean;
   onSelect: () => void;
-  currentUser: MockUser;
+  currentUser: UserProfile;
 }) => {
+  const lastMessageText = chat.lastMessage?.text ?? 'هنوز پیامی ارسال نشده...';
+  const lastMessageTime = chat.lastMessage?.timestamp ? dayjs(chat.lastMessage.timestamp).fromNow(true) : '';
+  const sentByMe = chat.lastMessage?.senderId === currentUser.uid;
+
   return (
     <div
       onClick={onSelect}
@@ -43,31 +55,21 @@ const ChatListItem = ({
       )}
     >
       <Avatar>
-        <AvatarImage src={chat.companion.avatar} alt={chat.companion.name} />
-        <AvatarFallback>{chat.companion.name.charAt(0)}</AvatarFallback>
+        <AvatarImage src={chat.companion.photoURL || undefined} alt={chat.companion.displayName || 'User'} />
+        <AvatarFallback>{chat.companion.displayName?.charAt(0) || 'U'}</AvatarFallback>
       </Avatar>
       <div className="flex-1 overflow-hidden">
         <div className="flex justify-between items-center">
-          <h3 className={cn("font-semibold truncate", isSelected ? 'text-white' : 'text-zinc-100')}>{chat.companion.name}</h3>
-          <p className={cn("text-xs shrink-0", isSelected ? 'text-blue-200' : 'text-zinc-400')}>{chat.lastMessage.time}</p>
+          <h3 className={cn("font-semibold truncate", isSelected ? 'text-white' : 'text-zinc-100')}>{chat.companion.displayName}</h3>
+          <p className={cn("text-xs shrink-0", isSelected ? 'text-blue-200' : 'text-zinc-400')}>{lastMessageTime}</p>
         </div>
         <div className="flex justify-between items-center mt-1">
           <p className={cn("text-xs truncate", isSelected ? 'text-blue-200' : 'text-zinc-400')}>
-            {chat.sentByMe && 'شما: '}{chat.lastMessage.text}
+            {sentByMe && 'شما: '}{lastMessageText}
           </p>
           <div className="flex items-center gap-1 shrink-0">
-             <ChatStatusIcon sentByMe={chat.sentByMe} status={chat.status} />
-            {chat.isPinned && <Pin className={cn("h-3.5 w-3.5", isSelected ? 'text-blue-200' : 'text-zinc-500')} />}
-            {chat.unreadCount && (
-                <Badge className={cn(
-                    "rounded-full h-5 min-w-[20px] px-1.5 flex items-center justify-center",
-                    isSelected || chat.isMuted ? 'bg-zinc-500' : 'bg-blue-600',
-                    isSelected && 'text-white'
-                )}>
-                    {chat.isMuted && <VolumeX className="h-3 w-3 me-1" />}
-                    {chat.unreadCount}
-                </Badge>
-            )}
+             <ChatStatusIcon sentByMe={sentByMe} status={'read'} />
+             {/* Pin & Unread count logic to be added later */}
           </div>
         </div>
       </div>
@@ -75,7 +77,7 @@ const ChatListItem = ({
   );
 };
 
-export function ChatList({ chats, selectedChatId, onChatSelect, currentUser }: ChatListProps) {
+export function ChatList({ chats, selectedChatId, onChatSelect, currentUser, isLoading }: ChatListProps) {
   return (
     <div className="hidden md:flex h-full w-full max-w-xs flex-col border-l border-zinc-700 bg-zinc-900 text-white">
       <div className="p-3">
@@ -91,6 +93,16 @@ export function ChatList({ chats, selectedChatId, onChatSelect, currentUser }: C
         <span>چت‌های بایگانی شده</span>
       </div>
       <ScrollArea className="flex-1">
+        {isLoading && (
+          <div className="flex justify-center items-center py-10">
+            <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
+          </div>
+        )}
+        {!isLoading && chats.length === 0 && (
+          <div className="text-center text-zinc-400 p-4 text-sm">
+            هیچ گفتگویی برای نمایش وجود ندارد.
+          </div>
+        )}
         {chats.map((chat) => (
           <ChatListItem
             key={chat.id}

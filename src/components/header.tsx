@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { AuthModal } from './auth-modal';
+import { useAuthModal } from '@/hooks/useAuthModal';
 import { auth } from '@/lib/firebase';
 import { LayoutDashboard, LogOut, User } from 'lucide-react';
 import { LocationSelector } from './location-selector';
@@ -23,7 +23,7 @@ import { Separator } from './ui/separator';
 
 export function Header() {
   const { userProfile, loading } = useAuth();
-  const [isAuthModalOpen, setIsAuthModalOpen] = React.useState(false);
+  const { openAuthModal } = useAuthModal();
 
   const handleLogout = async () => {
     await auth.signOut();
@@ -97,14 +97,13 @@ export function Header() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Button onClick={() => setIsAuthModalOpen(true)}>
+              <Button onClick={openAuthModal}>
                 ورود / ثبت‌نام
               </Button>
             )}
           </div>
         </div>
       </header>
-      <AuthModal open={isAuthModalOpen} onOpenChange={setIsAuthModalOpen} />
     </>
   );
 }
