@@ -8,6 +8,7 @@ import { FilterProvider } from '@/contexts/FilterContext';
 import { Header } from '@/components/header';
 import { AuthModalProvider } from '@/contexts/AuthModalContext';
 import { AuthModal } from '@/components/auth-modal';
+import { ThemeProvider } from '@/contexts/theme-provider';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -54,41 +55,30 @@ export default function RootLayout({
     <html lang="fa" dir="rtl" className={`${vazirmatn.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
       <head>
         <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                const mql = window.matchMedia('(prefers-color-scheme: dark)');
-                function applyTheme(e) {
-                  if (e.matches) {
-                    document.documentElement.classList.add('dark');
-                  } else {
-                    document.documentElement.classList.remove('dark');
-                  }
-                }
-                applyTheme(mql);
-                mql.addEventListener('change', applyTheme);
-              })();
-            `,
-          }}
-        />
-        <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
         />
       </head>
       <body className="font-body antialiased">
-        <AuthProvider>
-          <AuthModalProvider>
-            <FilterProvider>
-              <div className="relative flex min-h-screen flex-col">
-                <Header />
-                <main className="flex-1">{children}</main>
-              </div>
-              <Toaster />
-              <AuthModal />
-            </FilterProvider>
-          </AuthModalProvider>
-        </AuthProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <AuthProvider>
+            <AuthModalProvider>
+              <FilterProvider>
+                <div className="relative flex min-h-screen flex-col">
+                  <Header />
+                  <main className="flex-1">{children}</main>
+                </div>
+                <Toaster />
+                <AuthModal />
+              </FilterProvider>
+            </AuthModalProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

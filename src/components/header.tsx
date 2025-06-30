@@ -16,10 +16,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuthModal } from '@/hooks/useAuthModal';
 import { auth } from '@/lib/firebase';
-import { LayoutDashboard, LogOut, User } from 'lucide-react';
+import { LayoutDashboard, LogOut, User, Moon, Sun } from 'lucide-react';
 import { LocationSelector } from './location-selector';
 import { Separator } from './ui/separator';
-
+import { ThemeToggle } from './ui/theme-toggle';
 
 export function Header() {
   const { userProfile, loading } = useAuth();
@@ -88,6 +88,17 @@ export function Header() {
                         <User className="me-2 h-4 w-4" />
                         <span>پروفایل من</span>
                     </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                    <div className="flex w-full items-center justify-between">
+                       <span className="flex items-center gap-2">
+                           <Sun className="h-4 w-4 dark:hidden" />
+                           <Moon className="h-4 w-4 hidden dark:inline-block" />
+                           <span>حالت نمایش</span>
+                       </span>
+                      <ThemeToggle />
+                    </div>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout}>
