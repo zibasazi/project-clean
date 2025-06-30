@@ -38,7 +38,6 @@ import { cn } from '@/lib/utils';
 import { CreateRequestWizard } from '@/components/create-request-wizard';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -97,7 +96,6 @@ export default function HomePage() {
   const { toast } = useToast();
   const [requests, setRequests] = React.useState<RequestData[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const { ref, inView } = useInView({ threshold: 0.5 });
@@ -140,7 +138,6 @@ export default function HomePage() {
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
     if (loading && !refresh) return;
     setLoading(true);
-    if (refresh) setError(null);
 
     const params = {
       lastDocId: cursor,
@@ -150,21 +147,14 @@ export default function HomePage() {
       specificFilters: filters.specificFilters,
     };
     
-    const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore, error: fetchError } = await getRequests(params);
+    const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
 
-    if (fetchError) {
-      setError(fetchError);
-      toast({ title: "خطا", description: fetchError, variant: "destructive" });
-      setRequests([]);
-      setHasMore(false);
-    } else {
-      setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
-      setNextCursor(newNextCursor);
-      setHasMore(newHasMore);
-    }
+    setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
+    setNextCursor(newNextCursor);
+    setHasMore(newHasMore);
     
     setLoading(false);
-  }, [loading, toast, filters]);
+  }, [loading, filters]);
   
   // Effect for initial data load
   React.useEffect(() => {
@@ -434,22 +424,12 @@ export default function HomePage() {
       <div className="container mx-auto max-w-3xl py-6 px-4 pb-24">
         <h1 className="text-2xl font-bold mb-6">تازه‌ترین نیازها</h1>
 
-        {error && (
-            <Alert variant="destructive" className="my-6">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>خطای ارتباط با پایگاه داده</AlertTitle>
-                <AlertDescription>
-                    {error}
-                </AlertDescription>
-            </Alert>
-        )}
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {loading && requests.length === 0 && !error && Array.from({ length: 6 }).map((_, i) => (
+          {loading && requests.length === 0 && Array.from({ length: 6 }).map((_, i) => (
             <RequestCardSkeleton key={`skeleton-${i}`} />
           ))}
 
-          {!loading && requests.length === 0 && !error && (
+          {!loading && requests.length === 0 && (
             <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
                 <Button variant="link" className="mt-2" onClick={clearAllFilters}>

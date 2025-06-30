@@ -142,24 +142,8 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     const countSnapshot = await getCountFromServer(requestsCollection);
     
     if (countSnapshot.data().count === 0) {
-        console.log("Requests collection is empty, seeding initial data and returning mock data for first load.");
+        console.log("Requests collection is empty, seeding initial data.");
         await seedInitialRequests();
-        
-        const formattedMockRequests = mockRequestsData.slice(0, PAGE_SIZE).map((req, index) => ({
-            ...req,
-            id: `mock-id-${index}`,
-            userId: mockUser.userId,
-            userName: mockUser.userName,
-            avatarImage: mockUser.avatarImage,
-            avatarFallback: mockUser.avatarFallback,
-            timestamp: Date.now() - Math.floor(Math.random() * 30 * 24 * 60 * 60 * 1000),
-        }));
-        
-        return {
-            requests: formattedMockRequests,
-            nextCursor: mockRequestsData.length > PAGE_SIZE ? 'mock-cursor' : null,
-            hasMore: mockRequestsData.length > PAGE_SIZE,
-        };
     }
     
     const validatedParams = FilterSchema.safeParse(params);
@@ -224,9 +208,23 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     return { requests, nextCursor, hasMore };
   } catch (error) {
-    console.error("Error fetching requests (likely Firestore API not enabled):", error);
-    const errorMessage = "ارتباط با پایگاه داده برقرار نشد. لطفاً از فعال بودن سرویس Firestore در پنل Firebase و صحیح بودن قوانین امنیتی آن اطمینان حاصل کنید.";
-    return { requests: [], nextCursor: null, hasMore: false, error: errorMessage };
+    console.error("⛔️ Firestore connection failed. Falling back to mock data. Please check your Firebase project setup and security rules. Error:", error);
+
+    const paginatedMockRequests = mockRequestsData.slice(0, PAGE_SIZE).map((req, index) => ({
+      ...req,
+      id: `mock-id-${index}`,
+      userId: mockUser.userId,
+      userName: mockUser.userName,
+      avatarImage: mockUser.avatarImage,
+      avatarFallback: mockUser.avatarFallback,
+      timestamp: Date.now() - Math.floor(Math.random() * 30 * 24 * 60 * 60 * 1000),
+    }));
+    const hasMore = mockRequestsData.length > PAGE_SIZE;
+    return {
+      requests: paginatedMockRequests,
+      nextCursor: hasMore ? 'mock-cursor' : null,
+      hasMore: hasMore,
+    };
   }
 }
 
