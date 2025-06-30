@@ -132,8 +132,6 @@ export default function HomePage() {
   const [isCategoryPopoverOpen, setCategoryPopoverOpen] = React.useState(false);
   const [activeCategoryId, setActiveCategoryId] = React.useState<string | null>(null);
   
-  const [error, setError] = React.useState<string | null>(null);
-
   const activeCategory = activeCategoryId
     ? nestedCategories.find((c) => c.id === activeCategoryId)
     : null;
@@ -164,7 +162,6 @@ export default function HomePage() {
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
     if (loading && !refresh) return;
     setLoading(true);
-    setError(null);
 
     const params = {
       lastDocId: cursor,
@@ -175,22 +172,13 @@ export default function HomePage() {
     };
     
     try {
-        const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore, error: fetchError } = await getRequests(params);
-        if (fetchError) {
-            setError(fetchError);
-            toast({
-              title: "ارتباط با پایگاه داده ناموفق بود",
-              description: "در حال نمایش داده‌های نمونه آفلاین هستیم. لطفاً تنظیمات Firebase خود را بررسی کنید.",
-              variant: "destructive",
-            });
-        }
-
+        const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
         setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
         setNextCursor(newNextCursor);
         setHasMore(newHasMore);
     } catch (err) {
         console.error("Error fetching requests in component:", err);
-        setError("یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.");
+        toast({ title: "خطا", description: "یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.", variant: "destructive" });
     } finally {
         setLoading(false);
     }
@@ -462,19 +450,12 @@ export default function HomePage() {
       <div className="container mx-auto max-w-3xl py-6 px-4 pb-24">
         <h1 className="text-2xl font-bold mb-6">تازه‌ترین نیازها</h1>
         
-        {error && (
-            <div className="bg-destructive/10 border border-destructive/20 text-destructive p-4 rounded-lg mb-6">
-                <h3 className="font-bold flex items-center gap-2"><AlertCircle className="w-5 h-5" /> خطای ارتباط با پایگاه داده</h3>
-                <p className="text-sm mt-2">{error}</p>
-            </div>
-        )}
-
         <div className="grid grid-cols-1 gap-4">
           {loading && requests.length === 0 && Array.from({ length: 6 }).map((_, i) => (
             <RequestCardSkeleton key={`skeleton-${i}`} />
           ))}
 
-          {!loading && requests.length === 0 && !error && (
+          {!loading && requests.length === 0 && (
             <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
                 <Button variant="link" className="mt-2" onClick={clearAllFilters}>

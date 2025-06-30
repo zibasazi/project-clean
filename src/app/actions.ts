@@ -145,7 +145,6 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   requests: RequestData[];
   nextCursor: string | null;
   hasMore: boolean;
-  error?: string;
 }> {
   try {
     const requestsCollection = collection(db, 'requests');
@@ -250,7 +249,6 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       requests: paginatedMockRequests,
       nextCursor: hasMore ? 'mock-cursor' : null,
       hasMore: hasMore,
-      error: "ارتباط با پایگاه داده برقرار نشد. لطفاً از فعال بودن سرویس Firestore در پنل Firebase و صحیح بودن قوانین امنیتی آن اطمینان حاصل کنید.",
     };
   }
 }
