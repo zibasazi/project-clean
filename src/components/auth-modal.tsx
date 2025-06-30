@@ -75,9 +75,17 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
       setConfirmationResult(result);
       setIsOtpSent(true);
       toast({ title: "موفق", description: "کد تایید به شماره شما ارسال شد." });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error sending OTP:", error);
-      toast({ title: "خطا", description: "مشکلی در ارسال کد پیش آمد. لطفا دوباره تلاش کنید.", variant: "destructive" });
+      if (error.code === 'auth/operation-not-allowed') {
+        toast({
+            title: "خطا در تنظیمات Firebase",
+            description: "ورود با شماره تلفن در پروژه شما فعال نیست. لطفاً از کنسول Firebase آن را فعال کنید.",
+            variant: "destructive"
+        });
+      } else {
+        toast({ title: "خطا", description: "مشکلی در ارسال کد پیش آمد. لطفا دوباره تلاش کنید.", variant: "destructive" });
+      }
     } finally {
       setIsSubmitting(false);
     }
