@@ -66,20 +66,25 @@ export default function RequestDetailPage() {
   if (requestLoading || authLoading) {
     return (
         <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
-            <Card className="w-full max-w-3xl shadow-xl rounded-xl overflow-hidden border-border/50">
-                <CardHeader className="p-5 sm:p-6 border-b">
-                    <Skeleton className="h-6 w-48 mb-4" />
-                    <Skeleton className="h-5 w-32 mb-2" />
-                    <Skeleton className="h-8 w-3/4 mb-3" />
-                    <Skeleton className="h-5 w-40" />
-                </CardHeader>
-                <CardContent className="p-5 sm:p-6 space-y-4">
-                    <Skeleton className="h-6 w-1/3 mb-3" />
-                    <Skeleton className="h-5 w-full" />
-                    <Skeleton className="h-5 w-full" />
-                    <Skeleton className="h-5 w-2/3" />
-                </CardContent>
-            </Card>
+            <div className="w-full max-w-3xl">
+                <Skeleton className="h-6 w-48 mb-6" />
+                <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
+                    <CardHeader className="bg-card dark:bg-muted/20 p-5 sm:p-6 border-b space-y-3">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-8 w-3/4" />
+                        <Skeleton className="h-4 w-48" />
+                    </CardHeader>
+                    <CardContent className="p-5 sm:p-6 space-y-4">
+                        <Skeleton className="h-6 w-1/3 mb-3" />
+                        <Skeleton className="h-5 w-full" />
+                        <Skeleton className="h-5 w-full" />
+                        <Skeleton className="h-5 w-2/3" />
+                    </CardContent>
+                    <CardFooter className="p-5 sm:p-6 bg-muted/10 dark:bg-muted/20 border-t">
+                        <Skeleton className="h-11 w-full" />
+                    </CardFooter>
+                </Card>
+            </div>
         </div>
     );
   }

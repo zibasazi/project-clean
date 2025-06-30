@@ -96,21 +96,19 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
       toast({ title: "ورود موفق", description: "خوش آمدید!" });
 
     } catch (error: any) {
-      // If login fails, check the reason.
+      // If login fails because user is not found, try to create an account.
       if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
-        // User does not exist, so let's try to create a new account.
         try {
           const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
           await createUserDocument(newUserCredential.user);
           onOpenChange(false);
           toast({ title: "ثبت‌نام موفق", description: "حساب کاربری شما با موفقیت ایجاد شد." });
         } catch (creationError: any) {
-          // If account creation fails...
+          // This case handles when a user exists (e.g., via Google) but tries to sign up again.
           if (creationError.code === 'auth/email-already-in-use') {
-            // This is the key case: user exists, but not with email/password. Most likely Google.
             toast({
               title: "حساب کاربری موجود است",
-              description: "این ایمیل قبلاً از طریق گوگل ثبت شده. لطفاً با گوگل وارد شوید.",
+              description: "این ایمیل قبلاً ثبت شده. لطفاً با روش دیگری (مانند گوگل) وارد شوید یا رمز عبور خود را بازیابی کنید.",
               variant: "destructive",
               duration: 8000
             });

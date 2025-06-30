@@ -105,16 +105,34 @@ export default function ProfilePage() {
         return (
             <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
                 <div className="w-full max-w-2xl space-y-6">
-                    <Skeleton className="h-8 w-48" />
-                    <Card className="w-full">
-                        <CardHeader className="text-center p-6">
-                            <Skeleton className="w-32 h-32 rounded-full mx-auto" />
+                    <div className="flex justify-between items-center mb-2">
+                        <Skeleton className="h-6 w-48" />
+                        <Skeleton className="h-9 w-20" />
+                    </div>
+                    <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
+                        <CardHeader className="bg-card dark:bg-muted/20 p-5 sm:p-6 border-b text-center">
+                            <Skeleton className="w-24 h-24 sm:w-32 sm:h-32 rounded-full mx-auto" />
                             <Skeleton className="h-8 w-40 mt-4 mx-auto" />
                             <Skeleton className="h-4 w-56 mt-2 mx-auto" />
                         </CardHeader>
-                        <CardContent className="p-6">
-                            <Skeleton className="h-10 w-full mb-4" />
-                            <Skeleton className="h-24 w-full" />
+                        <CardContent className="p-5 sm:p-6">
+                            <Skeleton className="h-6 w-32 mb-4" />
+                            <Separator className="mb-4 bg-border/50" />
+                            <div className="space-y-3">
+                                <Skeleton className="h-16 w-full" />
+                                <Skeleton className="h-16 w-full" />
+                             </div>
+                        </CardContent>
+                    </Card>
+                     <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
+                        <CardHeader className="p-5 sm:p-6">
+                            <Skeleton className="h-7 w-48" />
+                            <Skeleton className="h-4 w-64 mt-2" />
+                        </CardHeader>
+                        <CardContent className="p-5 sm:p-6 pt-0 space-y-6">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-12 w-full" />
+                            <Skeleton className="h-11 w-full" />
                         </CardContent>
                     </Card>
                 </div>
@@ -162,12 +180,7 @@ export default function ProfilePage() {
                            درخواست‌های من
                         </h3>
                         <Separator className="mb-4 bg-border/50" />
-                        {myRequestsLoading ? (
-                             <div className="space-y-3">
-                                <Skeleton className="h-16 w-full" />
-                                <Skeleton className="h-16 w-full" />
-                             </div>
-                        ) : myRequests.length > 0 ? (
+                        {myRequests.length > 0 ? (
                             <div className="space-y-3 max-h-[40vh] overflow-y-auto px-1">
                                 {myRequests.map(req => (
                                     <ProfileRequestItem key={req.id} request={req} />

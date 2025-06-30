@@ -216,7 +216,6 @@ export function RequestFeed() {
   }, [locationSearchTerm]);
 
   const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'super-admin';
-  const { auth } = require('@/lib/firebase');
 
   return (
     <>
@@ -460,6 +459,7 @@ export function RequestFeed() {
         <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 pb-28">
             {loading && requests.length === 0 ? (
                 <div className="space-y-4">
+                    <RequestItemSkeleton />
                     <RequestItemSkeleton />
                     <RequestItemSkeleton />
                     <RequestItemSkeleton />

@@ -56,7 +56,8 @@ export default function AdminLoginPage() {
                     toast({ title: "دسترسی غیرمجاز", description: "شما اجازه ورود به این بخش را ندارید.", variant: "destructive" });
                 }
             } else {
-                 // If auth is successful but no profile exists (edge case for super-admin)
+                 // This case should ideally not happen for regular admins, but it is the
+                 // entry point for the super-admin's first-ever login.
                 if (user.email === SUPER_ADMIN_EMAIL) {
                     await setDoc(doc(db, "users", user.uid), {
                         uid: user.uid,
@@ -68,6 +69,7 @@ export default function AdminLoginPage() {
                     });
                      toast({ title: "ورود موفق", description: "پروفایل ادمین شما ایجاد شد." });
                 } else {
+                    // An admin user who is authenticated but has no user document.
                     await auth.signOut();
                     toast({ title: "خطا", description: "پروفایل کاربری شما یافت نشد.", variant: "destructive" });
                 }
@@ -89,7 +91,7 @@ export default function AdminLoginPage() {
                     });
                     toast({ title: "حساب مدیر اصلی ایجاد شد", description: "خوش آمدید! در حال انتقال به داشبورد..." });
                 } catch (creationError: any) {
-                    toast({ title: "خطا در ایجاد حساب", description: "مشکلی پیش آمد. اگر قبلا با گوگل وارد شده‌اید، آن حساب را از کنسول فایربیس حذف کنید.", variant: "destructive", duration: 10000 });
+                     toast({ title: "خطا در ایجاد حساب", description: "مشکلی در ایجاد حساب مدیر پیش آمد.", variant: "destructive" });
                 }
             } else {
                 toast({ title: "خطا در ورود", description: "ایمیل یا رمز عبور اشتباه است یا دسترسی ندارید.", variant: "destructive" });

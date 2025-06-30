@@ -184,16 +184,16 @@ export default function AdminRequestsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading && requests.length === 0 && (
-                <>
-                  <TableRow>
-                    <TableCell colSpan={6}><Skeleton className="h-8 w-full" /></TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell colSpan={6}><Skeleton className="h-8 w-full" /></TableCell>
-                  </TableRow>
-                </>
-              )}
+              {loading && requests.length === 0 && Array.from({ length: 5 }).map((_, i) => (
+                <TableRow key={i}>
+                    <TableCell><Skeleton className="h-4 w-[250px]" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
+                    <TableCell><Skeleton className="h-6 w-[120px] rounded-full" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
+                    <TableCell><Skeleton className="h-6 w-[70px] rounded-full" /></TableCell>
+                    <TableCell><Skeleton className="h-8 w-8" /></TableCell>
+                </TableRow>
+              ))}
               {requests.map((request) => (
                 <RequestTableRow 
                   key={request.id} 
