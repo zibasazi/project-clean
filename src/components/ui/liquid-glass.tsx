@@ -32,7 +32,7 @@ const initialSettings = {
 };
 
 export const LiquidGlass = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">>(
-    ({ className, children, ...props }, ref) => {
+    ({ className, ...props }, ref) => {
         const containerRef = useRef<HTMLDivElement>(null);
         const [width, setWidth] = useState(1);
         const [height, setHeight] = useState(1);
@@ -224,7 +224,6 @@ export const LiquidGlass = React.forwardRef<HTMLDivElement, React.ComponentProps
                     )}
                     {...props}
                 >
-                    {children}
                 </div>
         
                 <canvas
