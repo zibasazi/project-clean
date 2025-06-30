@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInView } from 'react-intersection-observer';
-import { Home, PlusCircle, MessageSquare, User, Bell, Loader2, ListFilter, ArrowUpDown, X } from 'lucide-react';
+import { Home, PlusCircle, MessageSquare, User, Bell, Loader2, ListFilter, ArrowUpDown, X, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { Dock } from '@/components/ui/dock-two';
 import { useToast } from '@/hooks/use-toast';
@@ -181,15 +181,10 @@ export default function HomePage() {
 
   const [categories, setCategories] = React.useState<Category[]>([]);
   const { filters, setFilters } = useFilters();
-  const initialFilters = {
-    location: 'کل ایران',
-    category: 'all',
-    sort: 'newest' as 'newest' | 'oldest',
-  };
-
+  
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
     if (loading && !refresh) return;
-    if (refresh) setLoading(true);
+    setLoading(true);
 
     try {
       const params = {
@@ -257,14 +252,9 @@ export default function HomePage() {
   const handleFilterChange = (key: keyof typeof filters, value: string) => {
     setFilters(prev => ({ ...prev, [key]: value as any }));
   };
-
-  const handleResetFilters = () => {
-    if (JSON.stringify(filters) === JSON.stringify(initialFilters)) return;
-    setFilters(initialFilters);
-  }
   
   const isFilterActive = filters.category !== 'all' || filters.location !== 'کل ایران';
-
+  const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + (filters.location !== 'کل ایران' ? 1 : 0);
 
   const handleToast = (feature: string) => {
     toast({
@@ -283,79 +273,84 @@ export default function HomePage() {
 
   return (
     <div className="bg-muted/30" dir="rtl">
+      {/* Filter Bar */}
+      <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
+        <div className="container mx-auto flex h-16 max-w-7xl items-center gap-2 px-4">
+            <div className="flex items-center gap-2 overflow-x-auto py-2">
+                <Button className="bg-primary/90 text-primary-foreground hover:bg-primary shrink-0 rounded-full">
+                    <SlidersHorizontal className="ms-2 h-4 w-4" />
+                    همه فیلترها
+                    {activeFilterCount > 0 && (
+                        <Badge className="bg-background text-primary -me-1 ms-2">{activeFilterCount}</Badge>
+                    )}
+                </Button>
+                
+                <Separator orientation="vertical" className="h-8 mx-1" />
+
+                {filters.category !== 'all' && (
+                    <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
+                        دسته: {categories.find(c => c.value === filters.category)?.name}
+                        <button onClick={() => handleFilterChange('category', 'all')} className="rounded-full hover:bg-foreground/10 p-0.5">
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    </Badge>
+                )}
+                {filters.location !== 'کل ایران' && (
+                    <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
+                        {filters.location}
+                        <button onClick={() => handleFilterChange('location', 'کل ایران')} className="rounded-full hover:bg-foreground/10 p-0.5">
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    </Badge>
+                )}
+
+                {isFilterActive && <Separator orientation="vertical" className="h-8 mx-1" />}
+
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" className="rounded-full shrink-0">دسته‌بندی</Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-64 p-0" dir="rtl">
+                        <ScrollArea className="h-72">
+                            <div className="p-1">
+                                <Button
+                                    variant="ghost"
+                                    className="w-full justify-start font-normal"
+                                    onClick={() => handleFilterChange('category', 'all')}
+                                >
+                                    همه دسته‌بندی‌ها
+                                </Button>
+                                {categories.map((c) => (
+                                    <Button
+                                        key={c.id}
+                                        variant="ghost"
+                                        className="w-full justify-start font-normal"
+                                        onClick={() => handleFilterChange('category', c.value)}
+                                    >
+                                        {c.name}
+                                    </Button>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    </PopoverContent>
+                </Popover>
+
+                <Button
+                    variant="outline"
+                    className="rounded-full shrink-0"
+                    onClick={() => handleFilterChange('sort', filters.sort === 'newest' ? 'oldest' : 'newest')}
+                >
+                    {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
+                </Button>
+            </div>
+        </div>
+      </div>
+
+
       <div className="container mx-auto max-w-4xl py-6 px-4 pb-24">
-        <div className="flex items-center justify-between mb-4">
-            <h1 className="text-2xl font-bold">تازه‌ترین نیازها</h1>
-        </div>
+        <h1 className="text-2xl font-bold">تازه‌ترین نیازها</h1>
 
-        {/* Filter Bar */}
-        <div className="flex items-center gap-2 mb-6 overflow-x-auto pb-2 -mx-4 px-4">
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" className="shrink-0">
-                <ListFilter className="w-4 h-4 ml-2" />
-                دسته‌بندی
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-64 p-0" dir="rtl">
-              <ScrollArea className="h-72">
-                <div className="p-1">
-                  <Button
-                    variant="ghost"
-                    className="w-full justify-start font-normal"
-                    onClick={() => handleFilterChange('category', 'all')}
-                  >
-                    همه دسته‌بندی‌ها
-                  </Button>
-                  {categories.map((c) => (
-                    <Button
-                      key={c.id}
-                      variant="ghost"
-                      className="w-full justify-start font-normal"
-                      onClick={() => handleFilterChange('category', c.value)}
-                    >
-                      {c.name}
-                    </Button>
-                  ))}
-                </div>
-              </ScrollArea>
-            </PopoverContent>
-          </Popover>
-
-          <Button
-            variant="outline"
-            className="shrink-0"
-            onClick={() => handleFilterChange('sort', filters.sort === 'newest' ? 'oldest' : 'newest')}
-          >
-            <ArrowUpDown className="w-4 h-4 ml-2" />
-            {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
-          </Button>
-
-          {isFilterActive && (
-              <>
-                 <Separator orientation="vertical" className="h-6 mx-1" />
-                  {filters.category !== 'all' && (
-                    <Badge variant="secondary" className="py-1.5 px-3 flex items-center gap-2 text-sm">
-                      {categories.find(c => c.value === filters.category)?.name}
-                      <button onClick={() => handleFilterChange('category', 'all')} className="rounded-full hover:bg-muted-foreground/20 transition-colors">
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </Badge>
-                  )}
-                  {filters.location !== 'کل ایران' && (
-                    <Badge variant="secondary" className="py-1.5 px-3 flex items-center gap-2 text-sm">
-                      {filters.location}
-                      <button onClick={() => handleFilterChange('location', 'کل ایران')} className="rounded-full hover:bg-muted-foreground/20 transition-colors">
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </Badge>
-                  )}
-                  <Button variant="ghost" size="sm" onClick={handleResetFilters} className="text-destructive hover:text-destructive text-xs pr-1">پاک کردن</Button>
-              </>
-          )}
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
           {loading && requests.length === 0 && Array.from({ length: 6 }).map((_, i) => (
             <RequestCardSkeleton key={`skeleton-${i}`} />
           ))}
@@ -363,7 +358,7 @@ export default function HomePage() {
           {!loading && requests.length === 0 && (
             <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
-                <Button variant="link" className="mt-2" onClick={handleResetFilters}>
+                <Button variant="link" className="mt-2" onClick={() => setFilters({location: 'کل ایران', category: 'all', sort: 'newest'})}>
                     تلاش مجدد با حذف فیلترها
                 </Button>
             </div>
@@ -393,3 +388,4 @@ export default function HomePage() {
     </div>
   );
 }
+
