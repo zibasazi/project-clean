@@ -8,7 +8,7 @@ import {
   ReactNode
 } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp, onSnapshot, type Timestamp, type FieldValue } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, onSnapshot, type Timestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 
 export interface UserProfile {
@@ -16,6 +16,7 @@ export interface UserProfile {
   email: string | null;
   phoneNumber: string | null;
   displayName: string | null;
+  photoURL?: string | null;
   createdAt: Timestamp;
   role: 'user' | 'business' | 'admin' | 'super-admin';
 }
@@ -63,8 +64,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               email: authUser.email,
               phoneNumber: authUser.phoneNumber,
               displayName: defaultDisplayName,
+              photoURL: authUser.photoURL,
               createdAt: serverTimestamp(),
-              role: 'user', // Default role for all new sign-ups
+              // Assign role based on email for the super-admin
+              role: authUser.email === 'zibasazi.com@gmail.com' ? 'super-admin' : 'user',
             };
             await setDoc(userDocRef, newUserProfileData);
             // The snapshot listener will automatically pick up the new doc,
