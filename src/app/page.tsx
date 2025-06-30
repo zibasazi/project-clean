@@ -18,7 +18,9 @@ import {
   Shirt,
   Ticket,
   Users,
-  Briefcase
+  Briefcase,
+  ChevronLeft,
+  ArrowLeft
 } from 'lucide-react';
 import Link from 'next/link';
 import { Dock } from '@/components/ui/dock-two';
@@ -46,6 +48,7 @@ import { useFilters } from '@/contexts/FilterContext';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -192,7 +195,21 @@ export default function HomePage() {
   const [nestedCategories, setNestedCategories] = React.useState<Category[]>([]);
   const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
   const { filters, setFilters } = useFilters();
+
+  // State for Mega Menu
   const [isCategoryPopoverOpen, setCategoryPopoverOpen] = React.useState(false);
+  const [activeCategoryId, setActiveCategoryId] = React.useState<string | null>(null);
+
+  const activeCategory = activeCategoryId
+    ? nestedCategories.find((c) => c.id === activeCategoryId)
+    : null;
+
+  React.useEffect(() => {
+    if (!isCategoryPopoverOpen) {
+      setActiveCategoryId(null);
+    }
+  }, [isCategoryPopoverOpen]);
+
 
   const categoryIcons: { [key: string]: React.ElementType } = {
     'املاک': Home,
@@ -339,46 +356,84 @@ export default function HomePage() {
                     <PopoverTrigger asChild>
                         <Button variant="outline" className="rounded-full shrink-0">دسته‌بندی</Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-screen max-w-4xl p-0" dir="rtl" align="start">
-                        <ScrollArea className="max-h-[70vh]">
-                            <div className="p-4">
-                                <Button
-                                    variant="ghost"
-                                    className="w-full justify-start text-base font-semibold mb-4"
-                                    onClick={() => handleFilterChange('category', 'all')}
-                                >
-                                    همه دسته‌بندی‌ها
-                                </Button>
-                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-8">
-                                    {nestedCategories.map((category) => {
-                                        const Icon = categoryIcons[category.slug] || SlidersHorizontal;
-                                        return (
-                                            <div key={category.id}>
+                    <PopoverContent className="w-[90vw] max-w-5xl p-0" dir="rtl" align="start">
+                        <div className="flex">
+                            {/* Subcategories Panel (Left side in RTL) */}
+                            <div className="flex-1 p-6">
+                                {activeCategory ? (
+                                    <ScrollArea className="h-[60vh]">
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6 p-1">
+                                        {activeCategory.subCategories?.map((subCatL2) => (
+                                            <div key={subCatL2.id}>
                                                 <button
-                                                    onClick={() => handleFilterChange('category', category.value)}
-                                                    className="flex items-center gap-2 w-full text-right font-semibold text-md mb-3 hover:text-primary transition-colors"
+                                                    onClick={() => handleFilterChange('category', subCatL2.value)}
+                                                    className="font-semibold text-foreground hover:text-primary transition-colors text-right w-full mb-3"
                                                 >
-                                                    <Icon className="h-5 w-5 text-primary flex-shrink-0" />
-                                                    <span>{category.name}</span>
+                                                    {subCatL2.name}
                                                 </button>
-                                                <ul className="space-y-1.5 ps-2">
-                                                    {category.subCategories?.map(subCat => (
-                                                        <li key={subCat.id}>
+                                                <ul className="space-y-2">
+                                                    {subCatL2.subCategories?.map((subCatL3) => (
+                                                        <li key={subCatL3.id}>
                                                             <button
-                                                                onClick={() => handleFilterChange('category', subCat.value)}
+                                                                onClick={() => handleFilterChange('category', subCatL3.value)}
                                                                 className="text-sm text-muted-foreground hover:text-foreground transition-colors w-full text-right"
                                                             >
-                                                                {subCat.name}
+                                                                {subCatL3.name}
                                                             </button>
                                                         </li>
                                                     ))}
                                                 </ul>
                                             </div>
+                                        ))}
+                                    </div>
+                                    </ScrollArea>
+                                ) : (
+                                    <div className="flex h-full items-center justify-center text-muted-foreground">
+                                        <p>برای مشاهده زیردسته‌ها، موس را روی یک دسته نگه دارید.</p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Main Categories List (Right side in RTL) */}
+                             <div className="w-1/3 max-w-xs border-l border-border/50">
+                                <ScrollArea className="h-[calc(60vh+48px)] p-4">
+                                <ul className="space-y-1">
+                                    <li>
+                                        <button
+                                            onClick={() => handleFilterChange('category', 'all')}
+                                            className="flex items-center justify-between w-full p-3 rounded-md font-semibold hover:bg-muted"
+                                        >
+                                            <span>همه دسته‌ها</span>
+                                            <ArrowLeft className="h-4 w-4" />
+                                        </button>
+                                    </li>
+                                    <Separator className="my-2" />
+                                    {nestedCategories.map((category) => {
+                                        const Icon = categoryIcons[category.slug] || SlidersHorizontal;
+                                        const isActive = category.id === activeCategoryId;
+                                        return (
+                                            <li key={category.id}>
+                                                <button
+                                                    onMouseEnter={() => setActiveCategoryId(category.id)}
+                                                    onClick={() => handleFilterChange('category', category.value)}
+                                                    className={cn(
+                                                        "flex items-center justify-between w-full p-3 rounded-md text-sm transition-colors",
+                                                        isActive ? "bg-muted text-primary font-semibold" : "hover:bg-muted"
+                                                    )}
+                                                >
+                                                    <div className="flex items-center gap-3">
+                                                        <Icon className="h-5 w-5" />
+                                                        <span>{category.name}</span>
+                                                    </div>
+                                                    <ChevronLeft className="h-4 w-4 text-muted-foreground" />
+                                                </button>
+                                            </li>
                                         )
                                     })}
-                                </div>
+                                </ul>
+                                </ScrollArea>
                             </div>
-                        </ScrollArea>
+                        </div>
                     </PopoverContent>
                 </Popover>
 
@@ -435,4 +490,5 @@ export default function HomePage() {
       />
     </div>
   );
-}
+
+    
