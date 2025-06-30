@@ -71,7 +71,7 @@ export default function RootLayout({
             <AuthModalProvider>
               <FilterProvider>
                 <div className="relative flex min-h-screen flex-col">
-                  <BGPattern variant="dots" size={40} fill="hsl(var(--border))" mask="fade-y" className="opacity-50" />
+                  <BGPattern variant="dots" size={40} fill="hsl(var(--border))" mask="fade-y" className="opacity-50 fixed" />
                   <Header />
                   <main className="flex-1">{children}</main>
                 </div>
