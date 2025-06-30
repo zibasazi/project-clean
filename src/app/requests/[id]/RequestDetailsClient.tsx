@@ -77,21 +77,21 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                 </div>
                 <Card className="shadow-lg">
                     <CardHeader className="p-6">
-                        <div className="flex items-center gap-4 mb-4">
+                        <div className="flex items-start gap-4 mb-4">
                             <Avatar className="w-16 h-16 border">
                                 <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
                                 <AvatarFallback>{request.avatarFallback}</AvatarFallback>
                             </Avatar>
                             <div className="flex-1">
                                 <CardTitle className="text-2xl mb-1">{request.title}</CardTitle>
-                                <CardDescription className="flex items-center gap-4 text-xs">
+                                <CardDescription className="flex items-center gap-4 text-xs flex-wrap">
                                     <span className="flex items-center gap-1"><User className="w-3 h-3"/>{request.userName}</span>
                                     <span className="flex items-center gap-1"><Clock className="w-3 h-3"/>ثبت شده {formattedDate}</span>
+                                    <span className="flex items-center gap-1"><Badge variant="outline">{request.location}</Badge></span>
                                 </CardDescription>
                             </div>
-                             <Badge variant="outline" className="text-base py-1 px-3 self-start">{request.location}</Badge>
                         </div>
-                         <div className="text-sm text-muted-foreground">
+                         <div className="text-sm text-muted-foreground mt-2">
                             دسته بندی: <Badge variant="secondary">{request.category}</Badge>
                         </div>
                     </CardHeader>
@@ -107,8 +107,8 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 rounded-md bg-muted/50 p-4">
                                     {Object.entries(request.specifics).map(([key, value]) => (
                                         <li key={key} className="flex justify-between border-b border-border/50 pb-2">
-                                            <span className="font-semibold">{key}:</span> 
-                                            <span>{value}</span>
+                                            <span className="font-semibold capitalize">{key.replace(/([A-Z])/g, ' $1')}:</span> 
+                                            <span>{String(value)}</span>
                                         </li>
                                     ))}
                                 </ul>

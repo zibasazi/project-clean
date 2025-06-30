@@ -135,6 +135,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   requests: RequestData[];
   nextCursor: string | null;
   hasMore: boolean;
+  error?: string;
 }> {
   try {
     const requestsCollection = collection(db, 'requests');
@@ -144,20 +145,19 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         console.log("Requests collection is empty, seeding initial data and returning mock data for first load.");
         await seedInitialRequests();
         
-        // Return the mock data directly on first load to avoid race condition
         const formattedMockRequests = mockRequestsData.slice(0, PAGE_SIZE).map((req, index) => ({
             ...req,
-            id: `mock-id-${index}`, // Assign a temporary mock ID
+            id: `mock-id-${index}`,
             userId: mockUser.userId,
             userName: mockUser.userName,
             avatarImage: mockUser.avatarImage,
             avatarFallback: mockUser.avatarFallback,
-            timestamp: Date.now() - Math.floor(Math.random() * 30 * 24 * 60 * 60 * 1000), // Random timestamp
+            timestamp: Date.now() - Math.floor(Math.random() * 30 * 24 * 60 * 60 * 1000),
         }));
         
         return {
             requests: formattedMockRequests,
-            nextCursor: mockRequestsData.length > PAGE_SIZE ? 'mock-cursor' : null, // Mock cursor for hasMore
+            nextCursor: mockRequestsData.length > PAGE_SIZE ? 'mock-cursor' : null,
             hasMore: mockRequestsData.length > PAGE_SIZE,
         };
     }
@@ -225,9 +225,8 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     return { requests, nextCursor, hasMore };
   } catch (error) {
     console.error("Error fetching requests (likely Firestore API not enabled):", error);
-    // Return an empty state to prevent the page from crashing.
-    // This is a common issue during initial setup.
-    return { requests: [], nextCursor: null, hasMore: false };
+    const errorMessage = "ارتباط با پایگاه داده برقرار نشد. لطفاً از فعال بودن سرویس Firestore در پنل Firebase و صحیح بودن قوانین امنیتی آن اطمینان حاصل کنید.";
+    return { requests: [], nextCursor: null, hasMore: false, error: errorMessage };
   }
 }
 

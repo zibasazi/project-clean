@@ -20,6 +20,7 @@ import {
   Users,
   Briefcase,
   ChevronLeft,
+  AlertCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Dock } from '@/components/ui/dock-two';
@@ -37,6 +38,7 @@ import { cn } from '@/lib/utils';
 import { CreateRequestWizard } from '@/components/create-request-wizard';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -58,6 +60,7 @@ function RequestCard({ request }: { request: RequestData }) {
         <Badge variant="outline">{request.location}</Badge>
       </CardHeader>
       <CardContent className="p-4 pt-0">
+        <p className="font-semibold text-base mb-2">{request.title}</p>
         <p className="text-sm leading-relaxed whitespace-pre-line">
           {request.description}
         </p>
@@ -94,6 +97,7 @@ export default function HomePage() {
   const { toast } = useToast();
   const [requests, setRequests] = React.useState<RequestData[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const { ref, inView } = useInView({ threshold: 0.5 });
@@ -136,28 +140,30 @@ export default function HomePage() {
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
     if (loading && !refresh) return;
     setLoading(true);
+    if (refresh) setError(null);
 
-    try {
-      const params = {
-        lastDocId: cursor,
-        sort: filters.sort,
-        location: filters.location === 'همه ایران' ? null : filters.location,
-        category: filters.category === 'all' ? null : filters.category,
-        specificFilters: filters.specificFilters,
-      };
-      
-      const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
+    const params = {
+      lastDocId: cursor,
+      sort: filters.sort,
+      location: filters.location === 'همه ایران' ? null : filters.location,
+      category: filters.category === 'all' ? null : filters.category,
+      specificFilters: filters.specificFilters,
+    };
+    
+    const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore, error: fetchError } = await getRequests(params);
 
+    if (fetchError) {
+      setError(fetchError);
+      toast({ title: "خطا", description: fetchError, variant: "destructive" });
+      setRequests([]);
+      setHasMore(false);
+    } else {
       setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
       setNextCursor(newNextCursor);
       setHasMore(newHasMore);
-
-    } catch (err) {
-      console.error("Error fetching requests: ", err);
-      toast({ title: "خطا", description: "مشکلی در دریافت درخواست‌ها پیش آمد.", variant: "destructive" });
-    } finally {
-      if (refresh) setLoading(false);
     }
+    
+    setLoading(false);
   }, [loading, toast, filters]);
   
   // Effect for initial data load
@@ -425,15 +431,25 @@ export default function HomePage() {
       </div>
 
 
-      <div className="container mx-auto max-w-4xl py-6 px-4 pb-24">
-        <h1 className="text-2xl font-bold">تازه‌ترین نیازها</h1>
+      <div className="container mx-auto max-w-3xl py-6 px-4 pb-24">
+        <h1 className="text-2xl font-bold mb-6">تازه‌ترین نیازها</h1>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
-          {loading && requests.length === 0 && Array.from({ length: 6 }).map((_, i) => (
+        {error && (
+            <Alert variant="destructive" className="my-6">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>خطای ارتباط با پایگاه داده</AlertTitle>
+                <AlertDescription>
+                    {error}
+                </AlertDescription>
+            </Alert>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {loading && requests.length === 0 && !error && Array.from({ length: 6 }).map((_, i) => (
             <RequestCardSkeleton key={`skeleton-${i}`} />
           ))}
 
-          {!loading && requests.length === 0 && (
+          {!loading && requests.length === 0 && !error && (
             <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
                 <Button variant="link" className="mt-2" onClick={clearAllFilters}>
@@ -446,7 +462,7 @@ export default function HomePage() {
             <RequestCard key={req.id} request={req} />
           ))}
 
-          {loading && requests.length > 0 && Array.from({ length: 3 }).map((_, i) => (
+          {loading && requests.length > 0 && Array.from({ length: 2 }).map((_, i) => (
             <RequestCardSkeleton key={`loading-more-${i}`} />
           ))}
         </div>
