@@ -11,7 +11,7 @@ import { AuthModal } from '@/components/auth-modal';
 import { CATEGORIES } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import { useUserRole } from '@/hooks/useUserRole';
-import { db } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { collection, query, orderBy, where, getDocs, limit, startAfter, type QueryDocumentSnapshot, type Query } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -499,3 +499,5 @@ export function RequestFeed() {
     </>
   );
 }
+
+    
