@@ -224,11 +224,11 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-muted/30" dir="rtl">
-      <main className="container mx-auto max-w-2xl py-6 px-4 pb-24">
-        <header className="flex items-center justify-between mb-6">
+    <div className="bg-muted/30" dir="rtl">
+      <div className="container mx-auto max-w-2xl py-6 px-4 pb-24">
+        <div className="flex items-center justify-between mb-6">
             <h1 className="text-2xl font-bold">تازه‌ترین نیازها</h1>
-        </header>
+        </div>
         
         <div className="space-y-4">
           {requests.map((req) => (
@@ -250,7 +250,7 @@ export default function HomePage() {
         </div>
         
         {hasMore && !loading && <div ref={ref} className="h-10" />}
-      </main>
+      </div>
 
        <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center">
          <Dock items={dockItems} />

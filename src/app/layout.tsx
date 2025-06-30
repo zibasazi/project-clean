@@ -3,6 +3,8 @@ import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { Vazirmatn, Space_Grotesk as SpaceGroteskFont } from 'next/font/google';
+import { AuthProvider } from '@/contexts/AuthContext';
+import { Header } from '@/components/header';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -72,8 +74,13 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body antialiased">
-          {children}
+        <AuthProvider>
+          <div className="relative flex min-h-screen flex-col">
+            <Header />
+            <main className="flex-1">{children}</main>
+          </div>
           <Toaster />
+        </AuthProvider>
       </body>
     </html>
   );
