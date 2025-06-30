@@ -7,7 +7,7 @@ import { useCollection } from 'react-firebase-hooks/firestore';
 import { useRouter } from 'next/navigation';
 import { auth, db } from '@/lib/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
-import { ArrowLeft, User, Package, Rocket, Shield, LogOut } from 'lucide-react';
+import { ArrowLeft, User, Package, Rocket, Shield, LogOut, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -140,7 +140,7 @@ export default function ProfilePage() {
         );
     }
     
-    if (!user) return null;
+    if (!user || !userProfile) return null;
 
     return (
         <div className="min-h-screen bg-muted/20 dark:bg-background py-6 sm:py-8 px-4 flex flex-col items-center" dir="rtl">
@@ -162,16 +162,18 @@ export default function ProfilePage() {
                             <Avatar className="w-full h-full border-4 border-background shadow-lg">
                                 <AvatarImage src={user.photoURL || undefined} alt={user.displayName || 'User'} data-ai-hint="person portrait" />
                                 <AvatarFallback>
-                                    {user.displayName?.charAt(0) || <User className="h-1/2 w-1/2" />}
+                                    {userProfile.displayName?.charAt(0) || <User className="h-1/2 w-1/2" />}
                                 </AvatarFallback>
                             </Avatar>
                         </div>
 
                         <div className="mt-4">
                             <CardTitle className="text-xl sm:text-2xl font-bold text-foreground">
-                                {user.displayName}
+                                {userProfile.displayName}
                             </CardTitle>
-                            <CardDescription className="mt-1 text-sm">{user.email}</CardDescription>
+                            <CardDescription className="mt-1 text-sm">
+                               {userProfile.email || userProfile.phoneNumber}
+                            </CardDescription>
                         </div>
                     </CardHeader>
                     <CardContent className="p-5 sm:p-6">

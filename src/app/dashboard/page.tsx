@@ -56,7 +56,9 @@ const DashboardPage = () => {
         <CardContent className="space-y-4">
           <p>اطلاعات شما:</p>
           <ul className="list-disc list-inside text-sm bg-muted p-3 rounded-md">
-            <li>ایمیل: {userProfile.email}</li>
+            <li>
+                {userProfile.email ? `ایمیل: ${userProfile.email}` : userProfile.phoneNumber ? `شماره موبایل: ${userProfile.phoneNumber}` : "اطلاعات تماس ثبت نشده"}
+            </li>
             <li>نقش: {userProfile.role}</li>
             <li>تاریخ عضویت: {new Date(userProfile.createdAt?.toDate()).toLocaleDateString('fa-IR')}</li>
           </ul>

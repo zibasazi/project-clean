@@ -1,12 +1,11 @@
 
 'use client';
 
-// This custom hook is deprecated and replaced by useAuth.
-// Kept for compatibility, can be removed later.
-
 import { useAuth } from './useAuth';
+import type { UserProfile as UserProfileType } from '@/contexts/AuthContext';
 
-export type { UserProfile } from '@/contexts/AuthContext';
+// Export the type so other files can use it.
+export type UserProfile = UserProfileType;
 
 export function useUserRole() {
   return useAuth();

@@ -9,27 +9,25 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { auth, db } from '@/lib/firebase';
+import { auth } from '@/lib/firebase';
 import { 
-  GoogleAuthProvider, 
-  signInWithPopup,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  fetchSignInMethodsForEmail,
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  type ConfirmationResult,
   type User as FirebaseUser
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
-const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-    <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.85 3.18-1.73 4.1-1.05 1.05-2.86 2.25-5.02 2.25-4.42 0-8.01-3.6-8.01-8.01s3.59-8.01 8.01-8.01c2.34 0 4.21.88 5.76 2.34l2.64-2.58C18.04 1.86 15.48 1 12.48 1 5.88 1 1 5.99 1 12.5s4.88 11.5 11.48 11.5c6.33 0 11.04-4.46 11.04-11.25 0-.76-.07-1.49-.2-2.25H12.48z" />
-  </svg>
-);
+// Extend window type to avoid TypeScript errors for recaptchaVerifier
+declare global {
+  interface Window {
+    recaptchaVerifier?: RecaptchaVerifier;
+  }
+}
 
 interface AuthModalProps {
   open: boolean;
@@ -38,149 +36,151 @@ interface AuthModalProps {
 
 export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const { toast } = useToast();
-  const [email, setEmail] = React.useState('');
-  const [password, setPassword] = React.useState('');
+  const [phoneNumber, setPhoneNumber] = React.useState('');
+  const [otp, setOtp] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [confirmationResult, setConfirmationResult] = React.useState<ConfirmationResult | null>(null);
+  const [isOtpSent, setIsOtpSent] = React.useState(false);
 
-  const createUserDocument = async (user: FirebaseUser) => {
-    const userDocRef = doc(db, 'users', user.uid);
-    const userDocSnap = await getDoc(userDocRef);
-
-    if (!userDocSnap.exists()) {
-      await setDoc(userDocRef, {
-        uid: user.uid,
-        email: user.email,
-        displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'کاربر'),
-        photoURL: user.photoURL || null,
-        role: 'user', // All users from this modal are regular users
-        createdAt: serverTimestamp(),
+  // This effect handles the invisible reCAPTCHA setup
+  React.useEffect(() => {
+    if (open && !window.recaptchaVerifier) {
+      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        'size': 'invisible',
+        'callback': (response: any) => {
+          // reCAPTCHA solved, you can optionally trigger sign-in here
+        }
       });
+      window.recaptchaVerifier.render(); // Render the invisible reCAPTCHA
     }
-  };
+  }, [open]);
 
-  const handleGoogleSignIn = async () => {
-    const provider = new GoogleAuthProvider();
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
     setIsSubmitting(true);
+    const fullPhoneNumber = `+98${phoneNumber}`;
+
+    if (!/^\+989\d{9}$/.test(fullPhoneNumber)) {
+      toast({ title: "خطا", description: "شماره موبایل وارد شده معتبر نیست. (مثال: 9123456789)", variant: "destructive" });
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
-      const result = await signInWithPopup(auth, provider);
-      await createUserDocument(result.user);
-      onOpenChange(false);
-      toast({
-        title: "ورود موفق",
-        description: "شما با موفقیت وارد حساب کاربری خود شدید.",
-      });
+      const verifier = window.recaptchaVerifier;
+      if (!verifier) {
+          throw new Error("Recaptcha verifier not initialized.");
+      }
+      const result = await signInWithPhoneNumber(auth, fullPhoneNumber, verifier);
+      setConfirmationResult(result);
+      setIsOtpSent(true);
+      toast({ title: "موفق", description: "کد تایید به شماره شما ارسال شد." });
     } catch (error) {
-      console.error("Error during Google sign-in:", error);
-      toast({
-        title: "خطا در ورود",
-        description: "متاسفانه مشکلی در هنگام ورود با گوگل پیش آمد.",
-        variant: "destructive",
-      });
+      console.error("Error sending OTP:", error);
+      toast({ title: "خطا", description: "مشکلی در ارسال کد پیش آمد. لطفا دوباره تلاش کنید.", variant: "destructive" });
     } finally {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
     }
   };
   
-  const handleEmailAuth = async (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      toast({ title: "خطا", description: "لطفا ایمیل و رمز عبور را وارد کنید.", variant: "destructive" });
-      return;
+    if (!confirmationResult || otp.length !== 6) {
+        toast({ title: "خطا", description: "کد تایید باید ۶ رقمی باشد.", variant: "destructive" });
+        return;
     }
     setIsSubmitting(true);
-
     try {
-      const signInMethods = await fetchSignInMethodsForEmail(auth, email);
-
-      if (signInMethods.length > 0) {
-        // User exists, try to sign in
-        if (signInMethods.includes('google.com')) {
-          toast({
-              title: "حساب کاربری موجود است",
-              description: "این ایمیل قبلاً از طریق گوگل ثبت شده. لطفاً با گوگل وارد شوید.",
-              variant: "destructive",
-              duration: 8000
-          });
-          return;
-        }
-        // Assuming 'password' is the method
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        await createUserDocument(userCredential.user);
-        toast({ title: "ورود موفق", description: "خوش آمدید!" });
-
-      } else {
-        // User does not exist, create a new account
-        const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
-        await createUserDocument(newUserCredential.user);
-        toast({ title: "ثبت‌نام موفق", description: "حساب کاربری شما با موفقیت ایجاد شد." });
-      }
-
+      await confirmationResult.confirm(otp);
+      toast({ title: "ورود موفق", description: "با موفقیت وارد حساب کاربری خود شدید." });
       onOpenChange(false); // Close modal on success
-
-    } catch (error: any) {
-       if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-        toast({ title: "خطا در ورود", description: "ایمیل یا رمز عبور وارد شده اشتباه است.", variant: "destructive" });
-      } else if (error.code === 'auth/weak-password') {
-        toast({ title: "خطا", description: "رمز عبور باید حداقل ۶ کاراکتر باشد.", variant: "destructive" });
-      } else {
-        console.error("Auth Error:", error);
-        toast({ title: "خطای ناشناخته", description: "مشکلی در فرآیند ورود یا ثبت‌نام پیش آمد.", variant: "destructive" });
-      }
+    } catch (error) {
+      console.error("Error verifying OTP:", error);
+      toast({ title: "خطا", description: "کد تایید وارد شده صحیح نیست.", variant: "destructive" });
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  // Reset state when modal is closed
+  React.useEffect(() => {
+    if (!open) {
+      setPhoneNumber('');
+      setOtp('');
+      setIsOtpSent(false);
+      setConfirmationResult(null);
+      setIsSubmitting(false);
+    }
+  }, [open]);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      <div id="recaptcha-container" />
       <DialogContent className="sm:max-w-md p-8" dir="rtl">
         <DialogHeader className="text-center">
-          <DialogTitle className="text-2xl font-bold">ورود یا ثبت‌نام</DialogTitle>
-          <DialogDescription>
-            برای ثبت و پیگیری درخواست‌ها وارد حساب کاربری خود شوید.
-          </DialogDescription>
+          <DialogTitle className="text-2xl font-bold">ورود به حساب کاربری</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleEmailAuth} className="space-y-4">
+        {!isOtpSent ? (
+          <form onSubmit={handleSendOtp} className="space-y-4 pt-4">
             <div className="space-y-2 text-right">
-                <Label htmlFor="email-modal">ایمیل</Label>
-                <Input id="email-modal" type="email" placeholder="email@example.com" dir="ltr" className="text-center" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Label htmlFor="phone-number" className="font-semibold">شماره موبایل خود را وارد کنید</Label>
+              <p className="text-sm text-muted-foreground">برای استفاده از امکانات، لطفاً شمارهٔ موبایل خود را وارد کنید. کد تأیید به این شماره پیامک خواهد شد.</p>
+              <div className="flex items-center rounded-md border border-input focus-within:ring-2 focus-within:ring-ring bg-background">
+                <span className="px-3 text-muted-foreground">+98</span>
+                <div className="h-6 w-px bg-border"></div>
+                <Input 
+                  id="phone-number" 
+                  type="tel" 
+                  placeholder="شماره موبایل" 
+                  dir="ltr" 
+                  className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 flex-1 text-left"
+                  value={phoneNumber} 
+                  onChange={(e) => setPhoneNumber(e.target.value.replace(/[^0-9]/g, ''))} 
+                  required 
+                  maxLength={10}
+                />
+              </div>
             </div>
+            <p className="px-1 text-center text-xs text-muted-foreground">
+              شرایط استفاده از خدمات و <a href="#" className="underline underline-offset-2 hover:text-primary">حریم خصوصی</a> را می‌پذیرم.
+            </p>
+            <Button type="submit" className="w-full h-11 bg-accent hover:bg-accent/90" disabled={isSubmitting}>
+              {isSubmitting ? 'در حال ارسال...' : 'تأیید'}
+            </Button>
+          </form>
+        ) : (
+          <form onSubmit={handleVerifyOtp} className="space-y-4 pt-4">
             <div className="space-y-2 text-right">
-                <Label htmlFor="password-modal">رمز عبور</Label>
-                <Input id="password-modal" type="password" placeholder="••••••••" dir="ltr" className="text-center" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <Label htmlFor="otp-code" className="font-semibold">کد تایید را وارد کنید</Label>
+              <p className="text-sm text-muted-foreground">کد ۶ رقمی ارسال شده به شماره <span dir="ltr">{`+98${phoneNumber}`}</span> را وارد کنید.</p>
+              <Input 
+                id="otp-code" 
+                type="text" 
+                placeholder="------" 
+                dir="ltr" 
+                className="text-center tracking-[0.5em] font-mono text-lg"
+                value={otp} 
+                onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))} 
+                required 
+                maxLength={6}
+              />
             </div>
-            <div className="flex gap-2 pt-2">
-              <Button type="submit" className="w-full h-11" disabled={isSubmitting}>
-                {isSubmitting ? 'در حال بررسی...' : 'ورود / ثبت‌نام با ایمیل'}
+            <div className="flex items-center justify-between">
+                <Button type="submit" className="h-11 flex-grow bg-accent hover:bg-accent/90" disabled={isSubmitting}>
+                    {isSubmitting ? 'در حال بررسی...' : 'تایید و ورود'}
+                </Button>
+                <DialogClose asChild>
+                   <Button type="button" variant="secondary" className="mr-2">بستن</Button>
+                </DialogClose>
+            </div>
+            <div className="text-center">
+              <Button variant="link" size="sm" onClick={() => setIsOtpSent(false)} className="text-xs">
+                  ویرایش شماره موبایل
               </Button>
             </div>
-        </form>
-
-        <div className="relative my-2">
-          <Separator />
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t" />
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-background px-2 text-muted-foreground">
-              یا
-            </span>
-          </div>
-        </div>
-
-        <Button variant="outline" className="w-full h-11" onClick={handleGoogleSignIn} disabled={isSubmitting}>
-          <GoogleIcon className="ms-2 h-5 w-5" />
-          ورود با حساب گوگل
-        </Button>
-        
-        <p className="px-8 text-center text-xs text-muted-foreground mt-4">
-          با ورود و یا ثبت نام در نیازفایندر، شما{" "}
-          <a href="#" className="underline underline-offset-4 hover:text-primary">
-            شرایط و قوانین
-          </a>{" "}
-          را می‌پذیرید.
-        </p>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

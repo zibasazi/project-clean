@@ -8,15 +8,16 @@ import {
   ReactNode
 } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp, onSnapshot, type Timestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, onSnapshot, type Timestamp, type FieldValue } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 
 export interface UserProfile {
   uid: string;
   email: string | null;
+  phoneNumber: string | null;
   displayName: string | null;
   createdAt: Timestamp;
-  role: 'user' | 'business' | 'admin';
+  role: 'user' | 'business' | 'admin' | 'super-admin';
 }
 
 interface AuthContextType {
@@ -48,15 +49,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             setUserProfile(docSnap.data() as UserProfile);
           } else {
             // First time login, create user document
-            const newUserProfile: UserProfile = {
+            let defaultDisplayName = 'کاربر جدید';
+            if (authUser.displayName) {
+              defaultDisplayName = authUser.displayName;
+            } else if (authUser.phoneNumber) {
+              defaultDisplayName = `کاربر ${authUser.phoneNumber.slice(-4)}`;
+            } else if (authUser.email) {
+              defaultDisplayName = authUser.email.split('@')[0];
+            }
+
+            const newUserProfileData = {
               uid: authUser.uid,
               email: authUser.email,
-              displayName: authUser.displayName || 'کاربر جدید',
-              createdAt: serverTimestamp() as Timestamp, // Firestore will set this
-              role: 'user', // Default role
+              phoneNumber: authUser.phoneNumber,
+              displayName: defaultDisplayName,
+              createdAt: serverTimestamp(),
+              role: 'user', // Default role for all new sign-ups
             };
-            await setDoc(userDocRef, newUserProfile);
-            // The snapshot listener will automatically pick up the new doc
+            await setDoc(userDocRef, newUserProfileData);
+            // The snapshot listener will automatically pick up the new doc,
+            // so we don't need to call setUserProfile here.
           }
           setUser(authUser);
           setLoading(false);
