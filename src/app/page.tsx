@@ -362,21 +362,21 @@ export default function HomePage() {
                             <div className="flex-1 p-6">
                                 {activeCategory ? (
                                     <ScrollArea className="h-[60vh]">
-                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6 p-1">
+                                    <div className="columns-2 md:columns-3 lg:columns-4 gap-x-8 p-1">
                                         {activeCategory.subCategories?.map((subCatL2) => (
-                                            <div key={subCatL2.id}>
+                                            <div key={subCatL2.id} className="mb-6 break-inside-avoid">
                                                 <button
                                                     onClick={() => handleFilterChange('category', subCatL2.value)}
-                                                    className="font-semibold text-foreground hover:text-primary transition-colors text-right w-full mb-3"
+                                                    className="font-semibold text-foreground hover:text-primary transition-colors text-right w-full mb-3 text-base"
                                                 >
                                                     {subCatL2.name}
                                                 </button>
-                                                <ul className="space-y-2">
+                                                <ul className="space-y-2.5">
                                                     {subCatL2.subCategories?.map((subCatL3) => (
                                                         <li key={subCatL3.id}>
                                                             <button
                                                                 onClick={() => handleFilterChange('category', subCatL3.value)}
-                                                                className="text-sm text-muted-foreground hover:text-foreground transition-colors w-full text-right"
+                                                                className="text-sm text-muted-foreground hover:text-primary transition-colors w-full text-right"
                                                             >
                                                                 {subCatL3.name}
                                                             </button>
@@ -404,7 +404,7 @@ export default function HomePage() {
                                             className="flex items-center justify-between w-full p-3 rounded-md font-semibold hover:bg-muted"
                                         >
                                             <span>همه دسته‌ها</span>
-                                            <ArrowLeft className="h-4 w-4" />
+                                            <ChevronLeft className="h-4 w-4" />
                                         </button>
                                     </li>
                                     <Separator className="my-2" />
