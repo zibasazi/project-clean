@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { MessageBubble } from './message-bubble';
 import type { Message, MockUser } from '@/lib/chat-types';
 import { Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface ChatMessagesListProps {
   messages: Message[];
@@ -19,36 +20,71 @@ export function ChatMessagesList({ messages, currentUser, loading, onReply }: Ch
 
   React.useEffect(() => {
     if (scrollAreaRef.current) {
-      const viewport = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+      const viewport = scrollAreaRef.current.querySelector(
+        '[data-radix-scroll-area-viewport]'
+      );
       if (viewport) {
         viewport.scrollTop = viewport.scrollHeight;
       }
     }
-  }, [messages]);
+  }, [messages, loading]);
+
+  const getGroupedMessages = () => {
+    if (!messages) return [];
+    return messages.reduce((acc, message, index) => {
+      const prevMessage = messages[index - 1];
+      const isSameSender = prevMessage && prevMessage.senderId === message.senderId;
+      const isOwn = message.senderId === currentUser.uid;
+
+      if (isSameSender) {
+        acc[acc.length - 1].messages.push(message);
+      } else {
+        acc.push({
+          senderId: message.senderId,
+          isOwnMessage: isOwn,
+          messages: [message],
+        });
+      }
+      return acc;
+    }, [] as Array<{ senderId: string; isOwnMessage: boolean; messages: Message[] }>);
+  };
+  
+  const groupedMessages = getGroupedMessages();
 
   return (
-    <ScrollArea className="flex-1" ref={scrollAreaRef}>
-      <div className="p-4 space-y-4">
+    <ScrollArea
+      className="flex-1 bg-zinc-800"
+      ref={scrollAreaRef}
+    >
+      <div className="p-4 space-y-1">
         {loading && messages.length === 0 && (
           <div className="flex justify-center items-center h-full py-10">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
           </div>
         )}
         {!loading && messages.length === 0 && (
-          <div className="text-center text-muted-foreground py-10">
+          <div className="text-center text-zinc-400 py-10">
             <p>هنوز پیامی رد و بدل نشده است.</p>
             <p className="text-xs mt-1">اولین پیام را شما ارسال کنید!</p>
           </div>
         )}
-        {messages.map((message) => (
-          <MessageBubble
-            key={message.id}
-            message={message}
-            isOwnMessage={message.senderId === currentUser.uid}
-            onReply={() => onReply(message)}
-            senderName={message.senderId === currentUser.uid ? currentUser.name : 'Companion'}
-          />
+
+        {groupedMessages.map((group, groupIndex) => (
+            <div key={groupIndex} className={cn("flex flex-col", group.isOwnMessage ? 'items-start' : 'items-end')}>
+                 {group.messages.map((message, messageIndex) => (
+                    <MessageBubble
+                        key={message.id}
+                        message={message}
+                        isOwnMessage={group.isOwnMessage}
+                        onReply={() => onReply(message)}
+                        senderName={group.isOwnMessage ? currentUser.name : 'Companion'}
+                        isFirstInGroup={messageIndex === 0}
+                        isLastInGroup={messageIndex === group.messages.length - 1}
+                    />
+                 ))}
+            </div>
         ))}
+
       </div>
     </ScrollArea>
   );

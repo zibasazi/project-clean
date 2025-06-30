@@ -3,91 +3,133 @@
 
 import * as React from 'react';
 import ChatLayout from '@/components/chat/chat-layout';
-import { getOrCreateChat } from '@/app/actions';
-import { Loader2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import type { MockUser } from '@/lib/chat-types';
-import { Toaster }from '@/components/ui/toaster';
+import type { Chat, MockUser } from '@/lib/chat-types';
+import { Toaster } from '@/components/ui/toaster';
 
-
-// Simulate two users for the chat session
 const MOCK_CURRENT_USER: MockUser = {
   uid: 'user_1_niazfinder',
-  name: 'کاربر تستی ۱',
-  avatar: 'https://placehold.co/100x100/6495ED/FFFFFF.png?text=U1'
+  name: 'کاربر شما',
+  avatar: 'https://placehold.co/100x100/6495ED/FFFFFF.png?text=Me',
+  status: 'online',
 };
 
-const MOCK_COMPANION_USER: MockUser = {
-  uid: 'user_2_niazfinder',
-  name: 'کاربر تستی ۲',
-  avatar: 'https://placehold.co/100x100/8A2BE2/FFFFFF.png?text=U2'
-};
+// Hardcoded real chat ID for the first item to make it interactive
+const REAL_CHAT_ID = ['user_1_niazfinder', 'user_ghazal'].sort().join('_');
+
+const MOCK_CHATS: Chat[] = [
+  {
+    id: REAL_CHAT_ID,
+    companion: {
+      uid: 'user_ghazal',
+      name: 'غزل',
+      avatar: 'https://placehold.co/100x100/f87171/FFFFFF.png?text=G',
+      status: 'آنلاین',
+    },
+    lastMessage: { text: 'باشه', time: '7:20 PM' },
+    isPinned: true,
+    status: 'sent',
+  },
+  {
+    id: 'chat_2',
+    companion: {
+      uid: 'user_zibasazi',
+      name: 'zibasazi',
+      avatar: 'https://placehold.co/100x100/fb923c/FFFFFF.png?text=Z',
+    },
+    lastMessage: { text: 'img.png', time: '5/16/25', isPhoto: true },
+    isPinned: true,
+    status: 'read',
+    sentByMe: true,
+  },
+    {
+    id: 'chat_3',
+    companion: {
+      uid: 'user_start',
+      name: 'Zibasazi',
+      avatar: 'https://placehold.co/100x100/fb923c/FFFFFF.png?text=Z',
+    },
+    lastMessage: { text: '/start', time: '5/16/25'},
+    isPinned: true,
+    status: 'read',
+    sentByMe: true,
+  },
+  {
+    id: 'chat_4',
+    companion: {
+      uid: 'user_organic',
+      name: 'بدلیجات اورجینال | تیزخرید',
+      avatar: 'https://placehold.co/100x100/a3a3a3/FFFFFF.png',
+    },
+    lastMessage: { text: 'بدلیجات اورجینال | تیزخرید', time: '4/29/25' },
+    isPinned: true,
+  },
+  {
+    id: 'chat_5',
+    companion: {
+      uid: 'user_tandis',
+      name: 'Tandis Jewelry - Mashhad',
+      avatar: 'https://placehold.co/100x100/eab308/FFFFFF.png?text=T',
+    },
+    lastMessage: { text: 'Photo', time: '6/13/25', isPhoto: true },
+  },
+  {
+    id: 'chat_6',
+    companion: {
+      uid: 'user_mehdi',
+      name: 'مهدی زمانی | درآمد دلاری',
+      avatar: 'https://placehold.co/100x100/38bdf8/FFFFFF.png?text=M',
+    },
+    lastMessage: { text: 'بریم بالا🚀', time: '9:36 PM' },
+    unreadCount: 7
+  },
+   {
+    id: 'chat_7',
+    companion: {
+      uid: 'user_lemofilm',
+      name: 'لیمو فیلم | lemofilm',
+      avatar: 'https://placehold.co/100x100/a3e635/172717.png?text=L',
+    },
+    lastMessage: { text: 'مای، فیک بزار با واقعی مو نمیزنه لامصب !!', time: '9:36 PM' },
+    unreadCount: 3
+  },
+  {
+    id: 'chat_8',
+    companion: {
+        uid: 'user_playlist',
+        name: 'Playlist',
+        avatar: 'https://placehold.co/100x100/78716c/FFFFFF.png?text=P'
+    },
+    lastMessage: {text: 'Khune - Sogand', time: '9:35 PM'},
+    unreadCount: 373,
+    isMuted: true,
+  },
+  {
+    id: 'chat_9',
+    companion: {
+        uid: 'user_akhbar',
+        name: 'اخبار مشهد',
+        avatar: 'https://placehold.co/100x100/facc15/FFFFFF.png?text=A'
+    },
+    lastMessage: {text: '۸تاچیزی که رنگ ماشینتو ازبین میبره⚠️', time: '9:30 PM'},
+    unreadCount: 60
+  }
+];
 
 export default function ChatPage() {
-  const [chatId, setChatId] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    const initChat = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        // Ensure you have enabled Firestore in your Firebase project
-        // and set up security rules appropriately.
-        const id = await getOrCreateChat(MOCK_CURRENT_USER.uid, MOCK_COMPANION_USER.uid);
-        setChatId(id);
-      } catch (e: any) {
-        console.error(e);
-        setError("امکان برقراری ارتباط با سرور چت وجود ندارد. لطفاً از فعال بودن Firestore در پروژه Firebase خود اطمینان حاصل کنید.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    initChat();
-  }, []);
-
-  if (loading) {
-    return (
-      <main className="flex h-screen flex-col items-center justify-center bg-muted/20 dark:bg-background" dir="rtl">
-        <div className="flex flex-col items-center gap-4 text-center">
-            <Loader2 className="h-12 w-12 animate-spin text-primary" />
-            <h2 className="text-xl font-semibold">در حال آماده‌سازی چت...</h2>
-            <p className="text-sm text-muted-foreground">لطفاً کمی صبر کنید.</p>
-        </div>
-      </main>
-    );
-  }
-
-  if (error || !chatId) {
-     return (
-      <main className="flex h-screen flex-col items-center justify-center bg-muted/20 dark:bg-background p-4" dir="rtl">
-        <Card className="max-w-lg text-center">
-            <CardHeader>
-                <CardTitle>خطا در اتصال</CardTitle>
-                <CardDescription>{error || "شناسه چت یافت نشد."}</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <p className="text-sm">
-                    این خطا معمولاً به دلیل عدم فعال‌سازی سرویس Firestore در پروژه Firebase شما رخ می‌دهد. لطفاً به کنسول Firebase بروید و از فعال بودن آن اطمینان حاصل کنید.
-                </p>
-            </CardContent>
-        </Card>
-      </main>
-    );
-  }
+  const [selectedChat, setSelectedChat] = React.useState<Chat | null>(MOCK_CHATS[0]);
 
   return (
     <main
-      className="flex h-screen flex-col items-center justify-center bg-muted/20 dark:bg-background"
+      className="flex h-screen w-full items-center justify-center bg-muted/20 dark:bg-zinc-900"
       dir="rtl"
     >
-        <Toaster />
-        <ChatLayout
-            chatId={chatId}
-            currentUser={MOCK_CURRENT_USER}
-            companionUser={MOCK_COMPANION_USER}
-        />
+      <Toaster />
+      <ChatLayout
+        currentUser={MOCK_CURRENT_USER}
+        chats={MOCK_CHATS}
+        selectedChat={selectedChat}
+        onChatSelect={setSelectedChat}
+      />
     </main>
   );
 }
