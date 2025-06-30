@@ -109,32 +109,50 @@ export default function AdminSettingsPage() {
                 <div className="flex justify-end">
                     <Button onClick={handleComingSoon}>افزودن دسته‌بندی جدید</Button>
                 </div>
-                <div className="border rounded-lg overflow-hidden">
-                    <Table>
-                        <TableHeader>
-                        <TableRow>
-                            <TableHead>نام دسته</TableHead>
-                            <TableHead>مقدار (Value)</TableHead>
-                            <TableHead className="text-center">تعداد زیردسته‌ها</TableHead>
-                            <TableHead>عملیات</TableHead>
-                        </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                        {CATEGORIES.map((cat) => (
-                            <TableRow key={cat.value}>
-                            <TableCell className="font-medium">{cat.label}</TableCell>
-                            <TableCell className="font-mono text-xs">{cat.value}</TableCell>
-                            <TableCell className="text-center">{cat.subCategories?.length || 0}</TableCell>
-                            <TableCell>
-                                <Button variant="outline" size="sm" onClick={handleComingSoon}>
-                                    ویرایش
-                                </Button>
-                            </TableCell>
-                            </TableRow>
-                        ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                <Accordion type="multiple" className="w-full border rounded-lg px-4">
+                    {CATEGORIES.map((cat) => (
+                        <AccordionItem value={cat.value} key={cat.value}>
+                            <AccordionTrigger className="hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <span className="font-semibold text-lg">{cat.label}</span>
+                                    <Badge variant="secondary">{cat.subCategories?.length || 0} زیردسته</Badge>
+                                </div>
+                            </AccordionTrigger>
+                            <AccordionContent>
+                                {cat.subCategories && cat.subCategories.length > 0 ? (
+                                    <Accordion type="multiple" className="w-full px-4">
+                                        {cat.subCategories.map(subCat => (
+                                            <AccordionItem value={subCat.value} key={subCat.value}>
+                                                <AccordionTrigger className="hover:no-underline text-base py-3">
+                                                    {subCat.label}
+                                                </AccordionTrigger>
+                                                <AccordionContent className="px-4 py-2 bg-muted/30 rounded-md">
+                                                    <p className="font-semibold mb-2">فیلدهای اختصاصی:</p>
+                                                    {subCat.specificFields && subCat.specificFields.length > 0 ? (
+                                                        <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
+                                                            {subCat.specificFields.map(field => <li key={field.name}>{field.label} ({field.name})</li>)}
+                                                        </ul>
+                                                    ) : <p className="text-sm text-muted-foreground">فیلد اختصاصی ندارد.</p>}
+                                                </AccordionContent>
+                                            </AccordionItem>
+                                        ))}
+                                    </Accordion>
+                                ) : (
+                                    <div className="px-4 py-2 bg-muted/30 rounded-md">
+                                        <p className="font-semibold mb-2">فیلدهای اختصاصی:</p>
+                                        {cat.specificFields && cat.specificFields.length > 0 ? (
+                                             <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
+                                                {cat.specificFields.map(field => <li key={field.name}>{field.label} ({field.name})</li>)}
+                                            </ul>
+                                        ) : (
+                                            <p className="text-sm text-muted-foreground">زیردسته یا فیلد اختصاصی ندارد.</p>
+                                        )}
+                                    </div>
+                                )}
+                            </AccordionContent>
+                        </AccordionItem>
+                    ))}
+                </Accordion>
             </CardContent>
           </Card>
         </TabsContent>
