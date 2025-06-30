@@ -17,6 +17,8 @@ import {
   getCountFromServer,
   Timestamp,
   type QueryDocumentSnapshot,
+  addDoc,
+  serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Request as RequestData } from '@/lib/mock-requests';
@@ -264,5 +266,37 @@ export async function deleteRequest(id: string): Promise<{ success: boolean, mes
     } catch (error) {
         console.error("Error deleting request:", error);
         return { success: false, message: "مشکلی در حذف درخواست پیش آمد." };
+    }
+}
+
+const CreateRequestSchema = z.object({
+    userId: z.string(),
+    userName: z.string().nullable(),
+    avatarImage: z.string().optional().nullable(),
+    avatarFallback: z.string(),
+    category: z.string(),
+    description: z.string(),
+    specifics: z.record(z.any()),
+    location: z.string(),
+    jumps: z.number(),
+});
+
+export async function createRequest(data: z.infer<typeof CreateRequestSchema>): Promise<{ success: boolean; message: string }> {
+    const validatedData = CreateRequestSchema.safeParse(data);
+    if (!validatedData.success) {
+        console.error("Invalid create request data:", validatedData.error);
+        return { success: false, message: "اطلاعات ارسال شده نامعتبر است." };
+    }
+
+    try {
+        await addDoc(collection(db, 'requests'), {
+            ...validatedData.data,
+            userName: validatedData.data.userName || 'کاربر ناشناس',
+            timestamp: serverTimestamp(),
+        });
+        return { success: true, message: "درخواست شما با موفقیت در سامانه ثبت گردید." };
+    } catch (error) {
+        console.error("Error adding document: ", error);
+        return { success: false, message: "مشکلی در هنگام ثبت درخواست شما پیش آمد. لطفاً دوباره تلاش کنید." };
     }
 }

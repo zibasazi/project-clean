@@ -31,8 +31,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { CATEGORIES, type FormFieldDefinition } from "@/lib/constants";
 import { useAuth } from "@/hooks/useAuth";
-import { db } from "@/lib/firebase";
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { createRequest } from '@/app/actions';
 
 const baseFormSchema = {
   category: z.string({ required_error: "انتخاب دسته بندی الزامی است." }).min(1, "انتخاب دسته بندی الزامی است."),
@@ -255,33 +254,40 @@ export function RequestForm({ onFormSubmitSuccess }: RequestFormProps) {
     if (data.budget && shouldShowGeneralBudget) {
         specifics.budget = data.budget;
     }
+    
+    const payload = {
+      userId: user.uid,
+      userName: user.displayName,
+      avatarImage: user.photoURL,
+      avatarFallback: user.displayName?.charAt(0) || 'ک',
+      category: fullCategoryPath,
+      description: data.description,
+      specifics: specifics,
+      location: data.location || 'نامشخص',
+      jumps: data.addJumps ? 10 : 0,
+    };
 
     try {
-        await addDoc(collection(db, 'requests'), {
-            userId: user.uid,
-            userName: user.displayName || 'کاربر ناشناس',
-            avatarImage: user.photoURL || '',
-            avatarFallback: user.displayName?.charAt(0) || 'ک',
-            category: fullCategoryPath,
-            description: data.description,
-            specifics: specifics,
-            location: data.location || 'نامشخص',
-            jumps: data.addJumps ? 10 : 0,
-            timestamp: serverTimestamp(),
-        });
-
+      const result = await createRequest(payload);
+      if (result.success) {
         toast({
             title: "درخواست شما ثبت شد!",
-            description: "درخواست شما با موفقیت در سامانه ثبت گردید.",
+            description: result.message,
         });
-        
         form.reset();
         onFormSubmitSuccess();
-    } catch (error) {
-        console.error("Error adding document: ", error);
+      } else {
         toast({
             title: "خطا در ثبت درخواست",
-            description: "مشکلی در هنگام ثبت درخواست شما پیش آمد. لطفاً دوباره تلاش کنید.",
+            description: result.message,
+            variant: "destructive",
+        });
+      }
+    } catch (error) {
+        console.error("Error submitting request:", error);
+        toast({
+            title: "خطا در ثبت درخواست",
+            description: "یک خطای پیش‌بینی نشده رخ داد.",
             variant: "destructive",
         });
     }
