@@ -21,7 +21,7 @@ import {
 } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 
-// Extend window type to avoid TypeScript errors for recaptchaVerifier
+// Extend window type for reCAPTCHA
 declare global {
   interface Window {
     recaptchaVerifier?: RecaptchaVerifier;
@@ -41,18 +41,24 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const [confirmationResult, setConfirmationResult] = React.useState<ConfirmationResult | null>(null);
   const [isOtpSent, setIsOtpSent] = React.useState(false);
 
-  // This effect handles the invisible reCAPTCHA setup
+  // This effect handles the reCAPTCHA setup. Firebase automatically uses v3 if App Check is configured.
   React.useEffect(() => {
     if (open && !window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        'size': 'invisible',
-        'callback': (response: any) => {
-          // reCAPTCHA solved, you can optionally trigger sign-in here
+      // The 'recaptcha-container' must be in the DOM for the verifier to work.
+      // It's configured as 'invisible', so it won't be seen by the user.
+      window.recaptchaVerifier = new RecaptchaVerifier(
+        auth,
+        'recaptcha-container', 
+        {
+          'size': 'invisible',
+          'callback': () => {
+            // This callback is for v2 visible reCAPTCHA, not used here.
+          }
         }
-      });
-      window.recaptchaVerifier.render(); // Render the invisible reCAPTCHA
+      );
     }
   }, [open]);
+
 
   const persianArabicMap: { [key: string]: string } = {
     '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
@@ -102,6 +108,12 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
             description: "ورود با شماره تلفن در پروژه شما فعال نیست. لطفاً از کنسول Firebase آن را فعال کنید.",
             variant: "destructive"
         });
+      } else if (error.code === 'auth/app-check-token-is-invalid') {
+         toast({
+            title: "خطا در تنظیمات App Check",
+            description: "reCAPTCHA v3 نیازمند فعال‌سازی App Check در Firebase است. لطفاً آن را تنظیم کنید.",
+            variant: "destructive"
+        });
       } else {
         toast({ title: "خطا", description: "مشکلی در ارسال کد پیش آمد. لطفا دوباره تلاش کنید.", variant: "destructive" });
       }
@@ -142,7 +154,6 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <div id="recaptcha-container" />
       <DialogContent className="sm:max-w-md p-8" dir="rtl">
         <DialogHeader className="text-center">
           <DialogTitle className="text-2xl font-bold">ورود به حساب کاربری</DialogTitle>
@@ -150,6 +161,8 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
 
         {!isOtpSent ? (
           <form onSubmit={handleSendOtp} className="space-y-4 pt-4">
+             {/* This container is required for the invisible reCAPTCHA but will not be visible to the user */}
+            <div id="recaptcha-container" style={{ position: 'absolute', bottom: 0, right: 0, zIndex: -1 }}></div>
             <div className="space-y-2 text-right">
               <Label htmlFor="phone-number" className="font-semibold">شماره موبایل خود را وارد کنید</Label>
               <p className="text-sm text-muted-foreground">برای استفاده از امکانات، لطفاً شمارهٔ موبایل خود را وارد کنید. کد تأیید به این شماره پیامک خواهد شد.</p>
