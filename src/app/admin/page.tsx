@@ -5,11 +5,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { auth } from '@/lib/firebase';
-import { 
-  isSignInWithEmailLink, 
-  sendSignInLinkToEmail, 
-  signInWithEmailLink 
-} from 'firebase/auth';
+import { sendSignInLinkToEmail } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -25,7 +21,7 @@ const AdminLoginPage = () => {
   const [email, setEmail] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [linkSent, setLinkSent] = React.useState(false);
-  
+
   // 1. Redirect if already logged in as admin
   React.useEffect(() => {
     if (!authLoading && userProfile && (userProfile.role === 'admin' || userProfile.role === 'super-admin')) {
@@ -33,65 +29,42 @@ const AdminLoginPage = () => {
     }
   }, [userProfile, authLoading, router]);
 
-  // 2. Handle the sign-in link when the component mounts
-  React.useEffect(() => {
-    if (isSignInWithEmailLink(auth, window.location.href)) {
-      let storedEmail = window.localStorage.getItem('emailForSignIn');
-      if (!storedEmail) {
-        toast({
-          title: "خطا در ورود",
-          description: "لطفاً لینک را در همان دستگاهی که درخواست دادید باز کنید.",
-          variant: "destructive"
-        });
-        return;
-      }
-
-      setLoading(true);
-      signInWithEmailLink(auth, storedEmail, window.location.href)
-        .then((result) => {
-          window.localStorage.removeItem('emailForSignIn');
-          toast({ title: "ورود موفق", description: "شما با موفقیت وارد شدید." });
-          // The onAuthStateChanged listener in AuthContext will handle the profile creation and redirect.
-        })
-        .catch((err) => {
-          toast({
-            title: "خطا در ورود",
-            description: "لینک ورود نامعتبر یا منقضی شده است.",
-            variant: "destructive"
-          });
-          setLoading(false);
-        });
-    }
-  }, [toast, router]);
-  
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email) {
+        toast({ title: "خطا", description: "لطفاً ایمیل خود را وارد کنید.", variant: "destructive" });
+        return;
+    }
     setLoading(true);
 
+    // IMPORTANT: The URL must point to a page within the protected layout
+    // so the sign-in link can be processed by the layout itself.
     const actionCodeSettings = {
-      url: window.location.origin + '/admin/dashboard', // Redirect to dashboard after successful login from email
+      url: `${window.location.origin}/admin/dashboard`,
       handleCodeInApp: true,
     };
-    
+
     try {
       await sendSignInLinkToEmail(auth, email, actionCodeSettings);
-      window.localStorage.setItem('emailForSignIn', email);
+      window.localStorage.setItem('emailForSignIn', email); // Store email for retrieval on the destination page
       setLinkSent(true);
       toast({
         title: "لینک ورود ارسال شد",
         description: `یک لینک ورود به ایمیل ${email} ارسال گردید. لطفاً ایمیل خود را بررسی کنید.`,
       });
     } catch (error: any) {
+      console.error("Error sending sign-in link:", error);
       toast({
         title: "خطا در ارسال لینک",
         description: "مشکلی در ارسال لینک ورود پیش آمد. لطفاً دوباره تلاش کنید.",
-        variant: "destructive"
+        variant: "destructive",
       });
     } finally {
       setLoading(false);
     }
   };
 
+  // Show a loading screen while checking auth status or if user is already an admin
   if (authLoading || (userProfile && (userProfile.role === 'admin' || userProfile.role === 'super-admin'))) {
     return (
         <div className="flex h-screen w-full items-center justify-center p-8 bg-background">
@@ -120,7 +93,7 @@ const AdminLoginPage = () => {
               <p className="text-muted-foreground text-sm">
                 ما یک لینک جادویی برای ورود به ایمیل شما فرستادیم. روی آن کلیک کنید تا به پنل مدیریت دسترسی پیدا کنید.
               </p>
-              <Button variant="link" onClick={() => setLinkSent(false)}>ارسال مجدد</Button>
+              <Button variant="link" onClick={() => { setEmail(''); setLinkSent(false); }}>ارسال مجدد به ایمیل دیگر</Button>
             </div>
           ) : (
             <form onSubmit={handleSignIn} className="space-y-6">
