@@ -93,7 +93,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                             </div>
                         </div>
                          <div className="text-sm text-muted-foreground mt-2">
-                            دسته بندی: <Badge variant="secondary">{request.category}</Badge>
+                            دسته بندی: <Badge variant="secondary">{request.categoryPath}</Badge>
                         </div>
                     </CardHeader>
                     <CardContent className="p-6">

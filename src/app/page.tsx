@@ -46,7 +46,19 @@ dayjs.extend(relativeTime);
 dayjs.locale('fa');
 
 function RequestCard({ request }: { request: RequestData }) {
+  const { setFilters } = useFilters();
   const formattedDate = dayjs(request.timestamp).fromNow();
+
+  const handleCategoryClick = (e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent the parent link from firing
+    e.preventDefault(); // Prevent default link behavior
+    setFilters(prev => ({
+      ...prev,
+      category: request.category, // Use the slug from the request object
+      specificFilters: {}, // Reset specific filters
+    }));
+    window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll to top to see results
+  };
 
   return (
     <Link href={`/requests/${request.id}`} className="block group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-lg transition-transform duration-200 ease-in-out hover:-translate-y-1">
@@ -60,7 +72,13 @@ function RequestCard({ request }: { request: RequestData }) {
             <p className="font-semibold truncate">{request.userName}</p>
             <p className="text-xs text-muted-foreground">{formattedDate}</p>
           </div>
-          <Badge variant="outline">{request.location}</Badge>
+          <Badge
+            variant="outline"
+            onClick={handleCategoryClick}
+            className="cursor-pointer hover:bg-muted shrink-0"
+          >
+            {request.categoryPath.split(' / ').slice(-2).join(' / ')}
+          </Badge>
         </CardHeader>
         <CardContent className="p-4 pt-0 flex-grow">
           <p className="font-semibold text-base mb-2">{request.title}</p>

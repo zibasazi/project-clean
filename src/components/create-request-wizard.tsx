@@ -30,6 +30,7 @@ const initialFormData = {
   title: '',
   description: '',
   categoryPath: '',
+  categoryValue: '',
   specifics: {} as Record<string, any>,
   location: '',
 };
@@ -84,7 +85,7 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
         }
     }
 
-    setFormData(prev => ({ ...prev, categoryPath: path.join(' / '), specifics: {} }));
+    setFormData(prev => ({ ...prev, categoryPath: path.join(' / '), categoryValue: category.value, specifics: {} }));
     handleNext();
   };
 
@@ -108,7 +109,8 @@ export function CreateRequestWizard({ open, onOpenChange, onFormSubmit, categori
     const result = await createRequest({
         title: formData.title,
         description: formData.description,
-        category: formData.categoryPath,
+        category: formData.categoryValue,
+        categoryPath: formData.categoryPath,
         specifics: formData.specifics,
         location: formData.location,
         jumps: 0,

@@ -40,7 +40,8 @@ const mockUser = {
 const mockRequestsData = [
   {
     title: 'خریدار پژو ۲۰۶ تیپ ۵',
-    category: 'وسایل نقلیه / خودرو / سواری',
+    category: 'vehicles-car-car-ride',
+    categoryPath: 'وسایل نقلیه / خودرو / سواری',
     description: 'خریدار پژو ۲۰۶ تیپ ۵، رنگ سفید، کارکرد زیر ۱۰۰ هزار کیلومتر، مدل بالای ۹۸. فنی سالم و بدون رنگ.',
     location: 'تهران',
     jumps: 5,
@@ -48,7 +49,8 @@ const mockRequestsData = [
   },
   {
     title: 'آپارتمان دو خوابه در سعادت آباد',
-    category: 'املاک / فروش مسکونی / آپارتمان',
+    category: 'real-estate-residential-sale-apartment-sale',
+    categoryPath: 'املاک / فروش مسکونی / آپارتمان',
     description: 'نیازمند آپارتمان دو خوابه در منطقه سعادت آباد تهران، با پارکینگ و آسانسور. نورگیر عالی و دسترسی مناسب.',
     location: 'تهران',
     jumps: 0,
@@ -56,7 +58,8 @@ const mockRequestsData = [
   },
   {
     title: 'لپ‌تاپ MacBook Air M1',
-    category: 'لوازم الکترونیکی / رایانه / لپ‌تاپ',
+    category: 'electronics-computer-laptop',
+    categoryPath: 'لوازم الکترونیکی / رایانه / لپ‌تاپ',
     description: 'به دنبال لپ‌تاپ MacBook Air M1 با حافظه ۵۱۲ گیگ هستم. تمیز و بدون خط و خش باشد. جعبه و لوازم کامل.',
     location: 'اصفهان',
     jumps: 2,
@@ -64,7 +67,8 @@ const mockRequestsData = [
   },
   {
     title: 'استخدام توسعه دهنده فرانت‌اند',
-    category: 'استخدام و کاریابی / رایانه و فناوری اطلاعات',
+    category: 'jobs-it',
+    categoryPath: 'استخدام و کاریابی / رایانه و فناوری اطلاعات',
     description: 'به یک توسعه دهنده فرانت‌اند مسلط به React و Next.js برای یک پروژه بلندمدت نیازمندیم. امکان دورکاری فراهم است. ارسال رزومه الزامی است.',
     location: 'کل ایران',
     jumps: 0,
@@ -72,7 +76,8 @@ const mockRequestsData = [
   },
   {
     title: 'اجاره ویلا استخردار در شمال',
-    category: 'املاک / اجاره مسکونی / خانه و ویلا',
+    category: 'real-estate-residential-rent-villa-rent',
+    categoryPath: 'املاک / اجاره مسکونی / خانه و ویلا',
     description: 'نیازمند اجاره ویلای دوخوابه استخردار در شمال، نزدیک به دریا برای آخر هفته. منطقه رامسر یا متل قو.',
     location: 'مازندران',
     jumps: 0,
@@ -80,7 +85,8 @@ const mockRequestsData = [
   },
   {
     title: 'نیاز به نظافت کامل منزل',
-    category: 'خدمات / نظافت',
+    category: 'services-cleaning',
+    categoryPath: 'خدمات / نظافت',
     description: 'نیاز به نظافت کامل منزل دو خوابه واقع در پونک. شامل شستشوی دیوارها و پنجره‌ها.',
     location: 'تهران',
     jumps: 0,
@@ -88,7 +94,8 @@ const mockRequestsData = [
   },
   {
     title: 'خریدار کتونی نایکی ایرفورس',
-    category: 'وسایل شخصی / کیف، کفش و لباس',
+    category: 'personal-items-clothing',
+    categoryPath: 'وسایل شخصی / کیف، کفش و لباس',
     description: 'خریدار کتونی نایکی سایز ۴۲ مردانه، مدل ایرفورس. رنگ سفید یا مشکی.',
     location: 'شیراز',
     jumps: 0,
@@ -96,7 +103,8 @@ const mockRequestsData = [
   },
   {
     title: 'خریدار گوشی سامسونگ S23 Ultra',
-    category: 'لوازم الکترونیکی / موبایل و تبلت / گوشی موبایل',
+    category: 'electronics-mobile-tablet-mobile-phone',
+    categoryPath: 'لوازم الکترونیکی / موبایل و تبلت / گوشی موبایل',
     description: 'خریدار گوشی سامسونگ S23 Ultra در حد نو، بدون هیچگونه خط و خش و با سلامت باتری بالای ۹۵ درصد.',
     location: 'مشهد',
     jumps: 1,
@@ -104,7 +112,8 @@ const mockRequestsData = [
   },
   {
     title: 'زمین مسکونی در کردان',
-    category: 'املاک / فروش مسکونی / زمین و کلنگی',
+    category: 'real-estate-residential-sale-land-sale',
+    categoryPath: 'املاک / فروش مسکونی / زمین و کلنگی',
     description: 'خریدار زمین مسکونی با ابعاد مناسب جهت ساخت ویلا در اطراف کردان. دسترسی به آب و برق داشته باشد.',
     location: 'البرز',
     jumps: 0,
@@ -112,7 +121,8 @@ const mockRequestsData = [
   },
   {
     title: 'مجموعه کتاب‌های هری پاتر',
-    category: 'سرگرمی و فراغت / کتاب و مجله',
+    category: 'entertainment-books',
+    categoryPath: 'سرگرمی و فراغت / کتاب و مجله',
     description: 'به دنبال مجموعه کامل کتاب‌های هری پاتر با ترجمه ویدا اسلامیه هستم. نسخه تمیز و سالم.',
     location: 'کل ایران',
     jumps: 0,
@@ -144,6 +154,22 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     if (countSnapshot.data().count === 0) {
         console.log("Requests collection is empty, seeding initial data.");
         await seedInitialRequests();
+        // After seeding, return the mock data directly for immediate display
+        const paginatedMockRequests = mockRequestsData.slice(0, PAGE_SIZE).map((req, index) => ({
+          ...req,
+          id: `mock-id-${index}`,
+          userId: mockUser.userId,
+          userName: mockUser.userName,
+          avatarImage: mockUser.avatarImage,
+          avatarFallback: mockUser.avatarFallback,
+          timestamp: Date.now() - Math.floor(Math.random() * 30 * 24 * 60 * 60 * 1000),
+        }));
+        const hasMore = mockRequestsData.length > PAGE_SIZE;
+        return {
+          requests: paginatedMockRequests,
+          nextCursor: hasMore ? 'mock-cursor' : null,
+          hasMore: hasMore,
+        };
     }
     
     const validatedParams = FilterSchema.safeParse(params);
@@ -224,6 +250,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       requests: paginatedMockRequests,
       nextCursor: hasMore ? 'mock-cursor' : null,
       hasMore: hasMore,
+      error: "ارتباط با پایگاه داده برقرار نشد. لطفاً از فعال بودن سرویس Firestore در پنل Firebase و صحیح بودن قوانین امنیتی آن اطمینان حاصل کنید.",
     };
   }
 }
@@ -397,6 +424,7 @@ export async function deleteRequest(id: string): Promise<{ success: boolean, mes
 const CreateRequestSchema = z.object({
     title: z.string().min(3, 'عنوان آگهی باید حداقل ۳ کاراکتر باشد.'),
     category: z.string(),
+    categoryPath: z.string(),
     description: z.string().min(10, 'توضیحات آگهی باید حداقل ۱۰ کاراکتر باشد.'),
     specifics: z.record(z.any()),
     location: z.string(),
@@ -605,11 +633,35 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
     ]
   },
   { name: 'مربوط به خانه', slug: 'home-appliances' },
-  { name: 'خدمات', slug: 'services' },
-  { name: 'وسایل شخصی', slug: 'personal-items' },
-  { name: 'سرگرمی و فراغت', slug: 'entertainment' },
+  {
+    name: 'خدمات',
+    slug: 'services',
+    subCategories: [
+        { name: 'نظافت', slug: 'cleaning' }
+    ]
+  },
+  {
+    name: 'وسایل شخصی',
+    slug: 'personal-items',
+    subCategories: [
+        { name: 'کیف، کفش و لباس', slug: 'clothing' }
+    ]
+  },
+  {
+    name: 'سرگرمی و فراغت',
+    slug: 'entertainment',
+    subCategories: [
+        { name: 'کتاب و مجله', slug: 'books' }
+    ]
+  },
   { name: 'اجتماعی', slug: 'social' },
-  { name: 'استخدام و کاریابی', slug: 'jobs' },
+  {
+    name: 'استخدام و کاریابی',
+    slug: 'jobs',
+    subCategories: [
+      { name: 'رایانه و فناوری اطلاعات', slug: 'it' }
+    ]
+  },
 ];
 
 async function seedInitialCategories() {

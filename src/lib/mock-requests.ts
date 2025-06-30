@@ -9,7 +9,8 @@ export type Request = {
   avatarFallback: string;
   avatarImage?: string;
   dataAiHint?: string;
-  category: string;
+  category: string; // This will now be the slug/value for filtering, e.g., "real-estate-apartment-sale"
+  categoryPath: string; // This is the display path, e.g., "املاک / فروش مسکونی / آپارتمان"
   description: string;
   timestamp: number; // Changed from Timestamp to number (milliseconds for serialization)
   location: string;
