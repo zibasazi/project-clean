@@ -12,9 +12,15 @@ import {
   getDoc,
   where,
   type Query,
+  deleteDoc,
+  updateDoc,
+  getCountFromServer,
+  Timestamp,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Request as RequestData } from '@/lib/mock-requests';
+import type { UserProfile } from '@/hooks/useAuth';
 import { z } from 'zod';
 
 const PAGE_SIZE = 15;
@@ -84,4 +90,142 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   const hasMore = requests.length === PAGE_SIZE;
 
   return { requests, nextCursor, hasMore };
+}
+
+export async function getAdminDashboardStats(): Promise<{
+  totalRequests: number;
+  totalUsers: number;
+  activeRequests: number;
+}> {
+  try {
+    const requestsCollection = collection(db, 'requests');
+    const usersCollection = collection(db, 'users');
+    
+    // Get total counts
+    const requestsCountSnapshot = await getCountFromServer(requestsCollection);
+    const usersCountSnapshot = await getCountFromServer(usersCollection);
+
+    // Get active requests count (last 30 days)
+    const thirtyDaysAgo = Timestamp.fromMillis(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const activeRequestsQuery = query(requestsCollection, where('timestamp', '>', thirtyDaysAgo));
+    const activeRequestsCountSnapshot = await getCountFromServer(activeRequestsQuery);
+
+    return {
+      totalRequests: requestsCountSnapshot.data().count,
+      totalUsers: usersCountSnapshot.data().count,
+      activeRequests: activeRequestsCountSnapshot.data().count,
+    };
+  } catch (error) {
+    console.error("Error getting admin dashboard stats:", error);
+    throw new Error("Failed to fetch dashboard stats.");
+  }
+}
+
+const getDocumentById = async (collectionName: string, id: string): Promise<QueryDocumentSnapshot | null> => {
+    const docRef = doc(db, collectionName, id);
+    const docSnap = await getDoc(docRef);
+    return docSnap.exists() ? (docSnap as QueryDocumentSnapshot) : null;
+};
+
+const UserPaginationSchema = z.object({
+  pageSize: z.number().min(1).max(100).default(20),
+  lastDocId: z.string().optional().nullable(),
+});
+
+type GetUsersParams = z.infer<typeof UserPaginationSchema>;
+
+export async function getUsers(params: GetUsersParams): Promise<{
+  users: UserProfile[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}> {
+  const { pageSize, lastDocId } = UserPaginationSchema.parse(params);
+  
+  const usersCollection = collection(db, 'users');
+  let q: Query = query(usersCollection, orderBy('createdAt', 'desc'), limit(pageSize));
+
+  if (lastDocId) {
+    const lastDoc = await getDocumentById('users', lastDocId);
+    if (lastDoc) {
+      q = query(q, startAfter(lastDoc));
+    }
+  }
+
+  const querySnapshot = await getDocs(q);
+
+  const users = querySnapshot.docs.map((docSnapshot) => {
+    const data = docSnapshot.data();
+    return {
+      ...data,
+      uid: docSnapshot.id,
+      createdAt: data.createdAt?.toMillis() || Date.now(),
+    } as UserProfile;
+  });
+
+  const nextCursor = querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null;
+  const hasMore = users.length === pageSize;
+
+  return { users, nextCursor, hasMore };
+}
+
+export async function updateUserRole(uid: string, role: 'admin' | 'user'): Promise<{ success: boolean; message: string }> {
+  try {
+    const userDocRef = doc(db, 'users', uid);
+    await updateDoc(userDocRef, { role });
+    return { success: true, message: `نقش کاربر با موفقیت به ${role} تغییر یافت.` };
+  } catch (error) {
+    console.error("Error updating user role:", error);
+    return { success: false, message: "مشکلی در به‌روزرسانی نقش کاربر پیش آمد." };
+  }
+}
+
+const RequestPaginationSchema = z.object({
+    pageSize: z.number().min(1).max(100).default(20),
+    lastDocId: z.string().optional().nullable(),
+});
+
+type GetAdminRequestsParams = z.infer<typeof RequestPaginationSchema>;
+
+export async function getAdminRequests(params: GetAdminRequestsParams): Promise<{
+  requests: RequestData[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}> {
+    const { pageSize, lastDocId } = RequestPaginationSchema.parse(params);
+
+    const requestsCollection = collection(db, 'requests');
+    let q: Query = query(requestsCollection, orderBy('timestamp', 'desc'), limit(pageSize));
+
+    if (lastDocId) {
+        const lastDoc = await getDocumentById('requests', lastDocId);
+        if (lastDoc) {
+            q = query(q, startAfter(lastDoc));
+        }
+    }
+
+    const querySnapshot = await getDocs(q);
+
+    const requests = querySnapshot.docs.map((docSnapshot) => {
+        const data = docSnapshot.data();
+        return {
+            ...data,
+            id: docSnapshot.id,
+            timestamp: data.timestamp.toMillis(),
+        } as RequestData;
+    });
+
+    const nextCursor = querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null;
+    const hasMore = requests.length === pageSize;
+
+    return { requests, nextCursor, hasMore };
+}
+
+export async function deleteRequest(id: string): Promise<{ success: boolean, message: string }> {
+    try {
+        await deleteDoc(doc(db, 'requests', id));
+        return { success: true, message: "درخواست با موفقیت حذف شد." };
+    } catch (error) {
+        console.error("Error deleting request:", error);
+        return { success: false, message: "مشکلی در حذف درخواست پیش آمد." };
+    }
 }

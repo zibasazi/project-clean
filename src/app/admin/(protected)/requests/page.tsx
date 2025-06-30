@@ -5,8 +5,6 @@ import * as React from 'react';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
-import { collection, query, orderBy, doc, deleteDoc, getDocs, limit, startAfter, type QueryDocumentSnapshot } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,9 +26,12 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getAdminRequests, deleteRequest } from '@/app/actions';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { AlertCircle } from 'lucide-react';
 
 dayjs.extend(jalaliday);
-dayjs.locale('fa'); // Set locale globally once
+dayjs.locale('fa');
 
 const getTruncatedText = (text: string, length = 50) => {
     if (!text) return '';
@@ -38,12 +39,15 @@ const getTruncatedText = (text: string, length = 50) => {
     return text.substring(0, length) + '...';
 };
 
-// Moved RequestTableRow to be a stateless component that receives all its data as props.
+interface FormattedRequest extends RequestData {
+  formattedDate: string;
+}
+
 const RequestTableRow = ({ 
     request, 
     onDelete 
 }: { 
-    request: RequestData & { formattedDate: string }, // Expect pre-formatted date
+    request: FormattedRequest,
     onDelete: (id: string) => void 
 }) => {
   return (
@@ -80,84 +84,68 @@ const RequestTableRow = ({
 
 export default function AdminRequestsPage() {
   const { toast } = useToast();
-  const [requests, setRequests] = React.useState<Array<RequestData & { formattedDate: string }>>([]);
+  const [requests, setRequests] = React.useState<FormattedRequest[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [lastDoc, setLastDoc] = React.useState<QueryDocumentSnapshot | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
   
-  const PAGE_SIZE = 20;
-
-  // Centralized fetch function to avoid repetition
-  const fetchRequests = React.useCallback(async (lastVisibleDoc: QueryDocumentSnapshot | null = null) => {
-    if (loading && lastVisibleDoc) return; // Prevent multiple simultaneous fetches for pagination
+  const fetchRequests = React.useCallback(async (cursor: string | null = null) => {
+    if (loading && cursor) return;
     setLoading(true);
+    if (!cursor) setError(null);
 
     try {
-        const requestsCollection = collection(db, 'requests');
-        let q = query(requestsCollection, orderBy('timestamp', 'desc'), limit(PAGE_SIZE));
-        
-        if(lastVisibleDoc) {
-            q = query(q, startAfter(lastVisibleDoc));
-        }
+      const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getAdminRequests({
+        lastDocId: cursor,
+        pageSize: 20
+      });
 
-        const querySnapshot = await getDocs(q);
-
-        const newRequests = querySnapshot.docs.map(doc => {
-            const data = doc.data();
-            const timestamp = data.timestamp?.toDate() || new Date(data.timestamp); // Handle both Timestamp and serialized number
-            return {
-                ...data,
-                id: doc.id,
-                formattedDate: dayjs(timestamp).format('YYYY/MM/DD'), // Format date here
-            } as RequestData & { formattedDate: string };
-        });
-
-        if (lastVisibleDoc) {
-            setRequests(prev => [...prev, ...newRequests]);
-        } else {
-            setRequests(newRequests);
-        }
-
-        setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
-        setHasMore(querySnapshot.docs.length === PAGE_SIZE);
-    } catch (error) {
-        console.error("Error fetching requests: ", error);
-        toast({ title: "خطا", description: "مشکلی در دریافت درخواست‌ها پیش آمد.", variant: "destructive" });
+      const formattedNewRequests = newRequests.map(req => ({
+          ...req,
+          formattedDate: dayjs(req.timestamp).format('YYYY/MM/DD')
+      }));
+      
+      setRequests(prev => cursor ? [...prev, ...formattedNewRequests] : formattedNewRequests);
+      setNextCursor(newNextCursor);
+      setHasMore(newHasMore);
+    } catch (err) {
+      console.error("Error fetching requests: ", err);
+      const errorMessage = "مشکلی در دریافت درخواست‌ها پیش آمد.";
+      setError(errorMessage);
+      toast({ title: "خطا", description: errorMessage, variant: "destructive" });
     } finally {
-        setLoading(false);
+      setLoading(false);
     }
   }, [loading, toast]);
   
   React.useEffect(() => {
     fetchRequests();
-     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Initial fetch only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fetchMoreRequests = () => {
-    if (!lastDoc || !hasMore || loading) return;
-    fetchRequests(lastDoc);
+    if (!nextCursor || !hasMore || loading) return;
+    fetchRequests(nextCursor);
   };
 
   const handleDelete = async (id: string) => {
-    // Optimistic UI update
     const originalRequests = [...requests];
     setRequests(prev => prev.filter(req => req.id !== id));
 
-    try {
-      await deleteDoc(doc(db, 'requests', id));
-      toast({
-        title: "درخواست حذف شد",
-        description: `درخواست با موفقیت حذف گردید.`,
-      });
-    } catch (e) {
-      // Revert if deletion fails
-      setRequests(originalRequests);
-      console.error("Error deleting document: ", e);
-      toast({
-        title: "خطا در حذف",
-        description: "متاسفانه مشکلی در هنگام حذف درخواست پیش آمد.",
-        variant: "destructive"
-      });
+    const result = await deleteRequest(id);
+    if (result.success) {
+        toast({
+            title: "موفق",
+            description: result.message,
+        });
+    } else {
+        setRequests(originalRequests);
+        toast({
+            title: "خطا",
+            description: result.message,
+            variant: "destructive"
+        });
     }
   };
 
@@ -184,6 +172,13 @@ export default function AdminRequestsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {error && !tableIsLoading && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>خطا</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
           <Table>
             <TableHeader>
               <TableRow>
@@ -218,7 +213,7 @@ export default function AdminRequestsPage() {
               {!loading && requests.length === 0 && (
                 <TableRow>
                     <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
-                        هیچ درخواستی یافت نشد.
+                        {error ? "امکان بارگذاری داده‌ها وجود ندارد." : "هیچ درخواستی یافت نشد."}
                     </TableCell>
                 </TableRow>
               )}

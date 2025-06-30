@@ -1,24 +1,53 @@
 
 'use client';
 
+import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FileText, Users, BarChart2 } from 'lucide-react';
-import { useCollection } from 'react-firebase-hooks/firestore';
-import { collection } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { FileText, Users, BarChart2, AlertCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getAdminDashboardStats } from '@/app/actions';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+
+interface Stats {
+  totalRequests: number;
+  totalUsers: number;
+  activeRequests: number;
+}
 
 export default function AdminDashboardPage() {
-  const [requestsSnapshot, requestsLoading] = useCollection(collection(db, 'requests'));
-  const [usersSnapshot, usersLoading] = useCollection(collection(db, 'users')); 
+  const [stats, setStats] = React.useState<Stats | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
 
-  const totalRequests = requestsSnapshot?.size ?? 0;
-  const totalUsers = usersSnapshot?.size ?? 0;
-  const activeRequests = requestsSnapshot?.docs.filter(doc => {
-    const timestamp = doc.data().timestamp?.toDate();
-    if (!timestamp) return false;
-    return timestamp > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  }).length ?? 0;
+  React.useEffect(() => {
+    const fetchStats = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await getAdminDashboardStats();
+        setStats(result);
+      } catch (err) {
+        setError("متاسفانه در بارگذاری آمار مشکلی پیش آمد. لطفاً دوباره تلاش کنید.");
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchStats();
+  }, []);
+
+  const renderStatCard = (title: string, value: number | undefined, description: string, icon: React.ReactNode, isLoading: boolean) => (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        {icon}
+      </CardHeader>
+      <CardContent>
+        {isLoading || value === undefined ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{value}</div>}
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </CardContent>
+    </Card>
+  );
 
   return (
     <div className="space-y-8" dir="rtl">
@@ -27,37 +56,18 @@ export default function AdminDashboardPage() {
         <p className="text-muted-foreground">خلاصه وضعیت کلی سامانه نیازفایندر.</p>
       </header>
       
+      {error && (
+         <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>خطا</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">کل درخواست‌ها</CardTitle>
-            <FileText className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {requestsLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{totalRequests}</div>}
-            <p className="text-xs text-muted-foreground">تعداد کل آگهی‌های ثبت شده</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">کل کاربران</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {usersLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{totalUsers}</div>}
-            <p className="text-xs text-muted-foreground">تعداد کل کاربران ثبت‌نام کرده</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">درخواست‌های فعال (ماه اخیر)</CardTitle>
-            <BarChart2 className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {requestsLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{activeRequests}</div>}
-            <p className="text-xs text-muted-foreground">تعداد آگهی‌های ثبت شده در ۳۰ روز گذشته</p>
-          </CardContent>
-        </Card>
+        {renderStatCard("کل درخواست‌ها", stats?.totalRequests, "تعداد کل آگهی‌های ثبت شده", <FileText className="h-4 w-4 text-muted-foreground" />, loading)}
+        {renderStatCard("کل کاربران", stats?.totalUsers, "تعداد کل کاربران ثبت‌نام کرده", <Users className="h-4 w-4 text-muted-foreground" />, loading)}
+        {renderStatCard("درخواست‌های فعال (ماه اخیر)", stats?.activeRequests, "تعداد آگهی‌های ثبت شده در ۳۰ روز گذشته", <BarChart2 className="h-4 w-4 text-muted-foreground" />, loading)}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

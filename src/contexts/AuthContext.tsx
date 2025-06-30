@@ -8,7 +8,7 @@ import {
   ReactNode
 } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp, onSnapshot, type Timestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 
 export interface UserProfile {
@@ -17,7 +17,7 @@ export interface UserProfile {
   phoneNumber: string | null;
   displayName: string | null;
   photoURL?: string | null;
-  createdAt: number; // Changed to number for serialization
+  createdAt: number; // Storing as number (milliseconds) for serialization safety
   role: 'user' | 'business' | 'admin' | 'super-admin';
 }
 
@@ -41,18 +41,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
       if (authUser) {
-        // User is signed in
+        setUser(authUser); // Set Firebase user immediately
         const userDocRef = doc(db, 'users', authUser.uid);
         
-        // Listen for real-time updates to the user's profile
-        const unsubSnapshot = onSnapshot(userDocRef, async (docSnap) => {
+        // Use a one-time getDoc for initial load and profile creation.
+        // For real-time updates on role changes, a listener can be added here,
+        // but for now, this simplifies the logic and reduces listener overhead.
+        try {
+          const docSnap = await getDoc(userDocRef);
           if (docSnap.exists()) {
-             const data = docSnap.data();
-             // Convert timestamp to number before setting state for serialization safety
-             const profile: UserProfile = {
-               ...(data as any),
-               createdAt: data.createdAt?.toMillis() || Date.now(),
-             };
+            const data = docSnap.data();
+            const profile: UserProfile = {
+              ...(data as any),
+              uid: authUser.uid,
+              createdAt: data.createdAt?.toMillis() || Date.now(),
+            };
             setUserProfile(profile);
           } else {
             // First time login, create user document
@@ -72,18 +75,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               displayName: defaultDisplayName,
               photoURL: authUser.photoURL,
               createdAt: serverTimestamp(),
-              // Assign role based on email for the super-admin
               role: authUser.email === 'zibasazi.com@gmail.com' ? 'super-admin' : 'user',
             };
             await setDoc(userDocRef, newUserProfileData);
-            // The snapshot listener will automatically pick up the new doc,
-            // so we don't need to call setUserProfile here.
+            
+            // Set profile in state after creation
+            setUserProfile({
+              ...newUserProfileData,
+              createdAt: Date.now(), // Use current time as a temporary value
+            } as UserProfile);
           }
-          setUser(authUser);
-          setLoading(false);
-        });
-
-        return () => unsubSnapshot(); // Cleanup snapshot listener
+        } catch (error) {
+            console.error("Error fetching or creating user profile:", error);
+            // Handle error state if necessary
+        }
+        setLoading(false);
 
       } else {
         // User is signed out
@@ -93,7 +99,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     });
 
-    return () => unsubscribe(); // Cleanup auth listener
+    return () => unsubscribe();
   }, []);
 
   const value = { user, userProfile, loading };

@@ -2,11 +2,9 @@
 'use client'
 
 import * as React from 'react';
-import { MoreHorizontal, ShieldCheck, UserCheck, UserX } from 'lucide-react';
+import { MoreHorizontal, ShieldCheck, UserCheck, UserX, AlertCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
-import { collection, query, orderBy, doc, updateDoc, getDocs, limit, startAfter, type QueryDocumentSnapshot } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import type { UserProfile } from '@/hooks/useAuth';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -32,16 +30,22 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getUsers, updateUserRole } from '@/app/actions';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 dayjs.extend(jalaliday);
-dayjs.locale('fa'); // Set locale globally once
+dayjs.locale('fa');
+
+interface FormattedUser extends UserProfile {
+  formattedDate: string;
+}
 
 const UserTableRow = ({ 
     user, 
     currentUserProfile, 
     onRoleChange 
 }: { 
-    user: UserProfile & { formattedDate: string }, 
+    user: FormattedUser, 
     currentUserProfile: UserProfile | null, 
     onRoleChange: (uid: string, newRole: 'admin' | 'user') => void 
 }) => {
@@ -104,64 +108,51 @@ const UserTableRow = ({
 
 export default function AdminUsersPage() {
   const { toast } = useToast();
-  const { userProfile: currentUserProfile, loading: roleLoading } = useAuth();
-  const [users, setUsers] = React.useState<Array<UserProfile & { formattedDate: string }>>([]);
-  const [collectionLoading, setCollectionLoading] = React.useState(true);
-  const [lastDoc, setLastDoc] = React.useState<QueryDocumentSnapshot | null>(null);
-  const [hasMore, setHasMore] = React.useState(true);
+  const { userProfile: currentUserProfile, loading: authLoading } = useAuth();
   
-  const PAGE_SIZE = 20;
+  const [users, setUsers] = React.useState<FormattedUser[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [hasMore, setHasMore] = React.useState(true);
 
-  const fetchUsers = React.useCallback(async (lastVisibleDoc: QueryDocumentSnapshot | null = null) => {
-    if (collectionLoading && lastVisibleDoc) return;
-    setCollectionLoading(true);
-    
+  const fetchUsers = React.useCallback(async (cursor: string | null = null) => {
+    if (loading && cursor) return;
+    setLoading(true);
+    if (!cursor) setError(null);
+
     try {
-        const usersCollection = collection(db, 'users');
-        let q = query(usersCollection, orderBy('createdAt', 'desc'), limit(PAGE_SIZE));
-        
-        if (lastVisibleDoc) {
-            q = query(q, startAfter(lastVisibleDoc));
-        }
-
-        const querySnapshot = await getDocs(q);
-
-        const newUsers = querySnapshot.docs.map(doc => {
-            const data = doc.data() as UserProfile;
-            const timestamp = data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt);
-            return {
-                ...data,
-                uid: doc.id,
-                formattedDate: dayjs(timestamp).format('YYYY/MM/DD'),
-            } as UserProfile & { formattedDate: string };
+        const { users: newUsers, nextCursor: newNextCursor, hasMore: newHasMore } = await getUsers({
+            lastDocId: cursor,
+            pageSize: 20
         });
 
-        if (lastVisibleDoc) {
-            setUsers(prev => [...prev, ...newUsers]);
-        } else {
-            setUsers(newUsers);
-        }
+        const formattedNewUsers = newUsers.map(user => ({
+            ...user,
+            formattedDate: dayjs(user.createdAt).format('YYYY/MM/DD')
+        }));
         
-        setLastDoc(querySnapshot.docs[querySnapshot.docs.length - 1] || null);
-        setHasMore(querySnapshot.docs.length === PAGE_SIZE);
-
-    } catch (error) {
-        console.error("Error fetching users: ", error);
-        toast({ title: "خطا", description: "مشکلی در دریافت لیست کاربران پیش آمد.", variant: "destructive" });
+        setUsers(prev => cursor ? [...prev, ...formattedNewUsers] : formattedNewUsers);
+        setNextCursor(newNextCursor);
+        setHasMore(newHasMore);
+    } catch (err) {
+        console.error("Error fetching users: ", err);
+        const errorMessage = "مشکلی در دریافت لیست کاربران پیش آمد.";
+        setError(errorMessage);
+        toast({ title: "خطا", description: errorMessage, variant: "destructive" });
     } finally {
-        setCollectionLoading(false);
+        setLoading(false);
     }
-  }, [collectionLoading, toast]);
-
+  }, [loading, toast]);
 
   React.useEffect(() => {
     fetchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Initial fetch only
+  }, []);
 
   const fetchMoreUsers = () => {
-    if (!lastDoc || !hasMore || collectionLoading) return;
-    fetchUsers(lastDoc);
+    if (!nextCursor || !hasMore || loading) return;
+    fetchUsers(nextCursor);
   };
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'user') => {
@@ -173,21 +164,24 @@ export default function AdminUsersPage() {
     const originalUsers = [...users];
     setUsers(prevUsers => prevUsers.map(u => u.uid === uid ? { ...u, role: newRole } : u));
     
-    try {
-      const userDocRef = doc(db, 'users', uid);
-      await updateDoc(userDocRef, { role: newRole });
+    const result = await updateUserRole(uid, newRole);
+
+    if (result.success) {
       toast({
-        title: "نقش کاربر تغییر کرد",
-        description: `نقش کاربر با موفقیت به ${newRole === 'admin' ? 'ادمین' : 'کاربر'} تغییر یافت.`,
+        title: "موفق",
+        description: result.message,
       });
-    } catch (e) {
+    } else {
       setUsers(originalUsers);
-      console.error("Error updating user role: ", e);
-      toast({ title: "خطا در تغییر نقش", description: "مشکلی در هنگام به‌روزرسانی نقش کاربر پیش آمد.", variant: "destructive" });
+      toast({
+        title: "خطا",
+        description: result.message,
+        variant: "destructive"
+      });
     }
   };
   
-  const isLoading = roleLoading || collectionLoading;
+  const isLoading = authLoading || loading;
   const tableIsLoading = isLoading && users.length === 0;
 
   return (
@@ -207,6 +201,13 @@ export default function AdminUsersPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+           {error && !tableIsLoading && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>خطا</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
           <Table>
             <TableHeader>
               <TableRow>
@@ -242,7 +243,7 @@ export default function AdminUsersPage() {
                {!isLoading && users.length === 0 && (
                 <TableRow>
                     <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
-                        هیچ کاربری یافت نشد.
+                        {error ? "امکان بارگذاری داده‌ها وجود ندارد." : "هیچ کاربری یافت نشد."}
                     </TableCell>
                 </TableRow>
               )}
@@ -260,3 +261,4 @@ export default function AdminUsersPage() {
     </div>
   );
 }
+
