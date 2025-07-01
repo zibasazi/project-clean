@@ -73,7 +73,6 @@ export const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentCol
         const IconComponent = item.icon;
 
         const commonProps = {
-          key: item.label,
           className: `menu__item ${isActive ? 'active' : ''}`,
           onClick: () => handleItemClick(index),
           ref: (el: any) => (itemRefs.current[index] = el),
@@ -97,14 +96,14 @@ export const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentCol
 
         if (item.href) {
           return (
-            <Link href={item.href} {...commonProps}>
+            <Link key={item.label} href={item.href} {...commonProps}>
               {content}
             </Link>
           );
         }
 
         return (
-          <button {...commonProps}>
+          <button key={item.label} {...commonProps}>
             {content}
           </button>
         );
