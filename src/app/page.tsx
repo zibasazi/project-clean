@@ -23,6 +23,7 @@ import {
   ArrowLeft,
   PlusCircle,
   Check,
+  LayoutList,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -179,7 +180,7 @@ export default function HomePage() {
     const params = {
       lastDocId: cursor,
       sort: filters.sort,
-      location: filters.location === 'همه ایران' ? null : filters.location,
+      location: filters.location === 'کل ایران' ? null : filters.location,
       category: filters.category === 'all' ? null : filters.category,
       specificFilters: filters.specificFilters,
     };
@@ -340,8 +341,8 @@ export default function HomePage() {
                 <Popover open={isCategoryPopoverOpen} onOpenChange={setCategoryPopoverOpen}>
                     <PopoverTrigger asChild>
                         <Button className="bg-primary/90 text-primary-foreground hover:bg-primary shrink-0 rounded-full">
-                            <SlidersHorizontal className="ms-2 h-4 w-4" />
-                            همه فیلترها
+                            <LayoutList className="ms-2 h-4 w-4" />
+                            دسته‌بندی‌ها
                             {activeFilterCount > 0 && (
                                 <Badge className="bg-background text-primary -me-1 ms-2">{activeFilterCount}</Badge>
                             )}
