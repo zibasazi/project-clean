@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -239,7 +240,7 @@ export default function HomePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
   
-  const handleFilterChange = (key: keyof Omit<typeof filters, 'specificFilters'>, value: string) => {
+  const handleFilterChange = (key: keyof Omit<typeof filters, 'specificFilters' | 'location'>, value: string) => {
     setFilters(prev => {
         const newFilters = { ...prev, [key]: value as any };
         if (key === 'category') {
@@ -263,11 +264,15 @@ export default function HomePage() {
   };
   
   const clearAllFilters = () => {
-    setFilters({location: 'همه ایران', category: 'all', sort: 'newest', specificFilters: {}});
+    setFilters(prev => ({
+        ...prev,
+        category: 'all',
+        sort: 'newest',
+        specificFilters: {},
+    }));
   }
 
   const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + 
-                             (filters.location !== 'همه ایران' ? 1 : 0) +
                              Object.values(filters.specificFilters || {}).filter(Boolean).length;
   
   const handleNotifClick = async () => {
@@ -444,15 +449,7 @@ export default function HomePage() {
                         </button>
                     </Badge>
                 )}
-                {filters.location !== 'همه ایران' && (
-                    <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
-                        {filters.location}
-                        <button onClick={() => handleFilterChange('location', 'همه ایران')} className="rounded-full hover:bg-foreground/10 p-0.5">
-                            <X className="w-3.5 h-3.5" />
-                        </button>
-                    </Badge>
-                )}
-
+                
                  {/* Dynamic Specific Filters */}
                  {selectedCategory?.specificFields?.map((field: FormFieldDefinition) => (
                     <div key={field.name} className="shrink-0">
