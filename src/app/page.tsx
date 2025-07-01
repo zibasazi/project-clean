@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -25,6 +24,7 @@ import {
   LayoutList,
   Home as HomeIcon,
   HardHat,
+  Search,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -41,7 +41,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BookmarkIconButton } from '@/components/ui/bookmark-icon-button';
 import { AddRequestDialog } from '@/components/add-request-dialog';
-import { InteractiveMenu, type InteractiveMenuItem } from '@/components/ui/modern-mobile-menu';
+import { DockMenu, type DockMenuItem } from '@/components/ui/dock-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
 import { useMediaQuery } from 'usehooks-ts';
@@ -317,7 +317,7 @@ export default function HomePage() {
     }
   };
 
-  const menuItems: InteractiveMenuItem[] = [
+  const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, onClick: () => window.scrollTo(0, 0) },
     { label: 'اعلانات', icon: Bell, onClick: () => handleNotifClick() },
     { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
@@ -475,7 +475,7 @@ export default function HomePage() {
       </div>
 
        <footer className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
-         <InteractiveMenu items={menuItems} accentColor="hsl(var(--primary))" />
+         <DockMenu items={menuItems} />
        </footer>
 
       <AddRequestDialog 
