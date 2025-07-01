@@ -239,25 +239,30 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 }
 
 export async function getUserRequests(userId: string): Promise<RequestData[]> {
-  if (!userId) {
-    return [];
-  }
-  const requestsCollection = collection(db, 'requests');
-  const q = query(requestsCollection, where('userId', '==', userId), orderBy('timestamp', 'desc'));
+    if (!userId) {
+        return [];
+    }
+    try {
+        const requestsCollection = collection(db, 'requests');
+        const q = query(requestsCollection, where('userId', '==', userId), orderBy('timestamp', 'desc'));
 
-  const querySnapshot = await getDocs(q);
+        const querySnapshot = await getDocs(q);
 
-  const requests = querySnapshot.docs.map((docSnapshot) => {
-    const data = docSnapshot.data();
-    return {
-      ...data,
-      id: docSnapshot.id,
-      timestamp: data.timestamp.toMillis(),
-      specifics: data.specifics || {},
-    } as RequestData;
-  });
-  
-  return requests;
+        const requests = querySnapshot.docs.map((docSnapshot) => {
+            const data = docSnapshot.data();
+            return {
+                ...data,
+                id: docSnapshot.id,
+                timestamp: data.timestamp.toMillis(),
+                specifics: data.specifics || {},
+            } as RequestData;
+        });
+        
+        return requests;
+    } catch (error) {
+        console.error("Error fetching user requests:", error);
+        return []; // Return empty array on error
+    }
 }
 
 export async function getAdminDashboardStats(): Promise<{
@@ -313,33 +318,37 @@ export async function getUsers(params: GetUsersParams): Promise<{
   nextCursor: string | null;
   hasMore: boolean;
 }> {
-  const { pageSize, lastDocId } = UserPaginationSchema.parse(params);
-  
-  const usersCollection = collection(db, 'users');
-  let q: Query = query(usersCollection, orderBy('createdAt', 'desc'), limit(pageSize));
+    const { pageSize, lastDocId } = UserPaginationSchema.parse(params);
+    try {
+        const usersCollection = collection(db, 'users');
+        let q: Query = query(usersCollection, orderBy('createdAt', 'desc'), limit(pageSize));
 
-  if (lastDocId) {
-    const lastDoc = await getDocumentById('users', lastDocId);
-    if (lastDoc) {
-      q = query(q, startAfter(lastDoc));
+        if (lastDocId) {
+            const lastDoc = await getDocumentById('users', lastDocId);
+            if (lastDoc) {
+                q = query(q, startAfter(lastDoc));
+            }
+        }
+
+        const querySnapshot = await getDocs(q);
+
+        const users = querySnapshot.docs.map((docSnapshot) => {
+            const data = docSnapshot.data();
+            return {
+                ...data,
+                uid: docSnapshot.id,
+                createdAt: data.createdAt?.toMillis() || Date.now(),
+            } as UserProfile;
+        });
+
+        const nextCursor = querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null;
+        const hasMore = users.length === pageSize;
+
+        return { users, nextCursor, hasMore };
+    } catch (error) {
+        console.error("Error fetching users:", error);
+        return { users: [], nextCursor: null, hasMore: false };
     }
-  }
-
-  const querySnapshot = await getDocs(q);
-
-  const users = querySnapshot.docs.map((docSnapshot) => {
-    const data = docSnapshot.data();
-    return {
-      ...data,
-      uid: docSnapshot.id,
-      createdAt: data.createdAt?.toMillis() || Date.now(),
-    } as UserProfile;
-  });
-
-  const nextCursor = querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null;
-  const hasMore = users.length === pageSize;
-
-  return { users, nextCursor, hasMore };
 }
 
 export async function updateUserRole(uid: string, role: 'admin' | 'user'): Promise<{ success: boolean; message: string }> {
@@ -366,32 +375,36 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
   hasMore: boolean;
 }> {
     const { pageSize, lastDocId } = RequestPaginationSchema.parse(params);
+    try {
+        const requestsCollection = collection(db, 'requests');
+        let q: Query = query(requestsCollection, orderBy('timestamp', 'desc'), limit(pageSize));
 
-    const requestsCollection = collection(db, 'requests');
-    let q: Query = query(requestsCollection, orderBy('timestamp', 'desc'), limit(pageSize));
-
-    if (lastDocId) {
-        const lastDoc = await getDocumentById('requests', lastDocId);
-        if (lastDoc) {
-            q = query(q, startAfter(lastDoc));
+        if (lastDocId) {
+            const lastDoc = await getDocumentById('requests', lastDocId);
+            if (lastDoc) {
+                q = query(q, startAfter(lastDoc));
+            }
         }
+
+        const querySnapshot = await getDocs(q);
+
+        const requests = querySnapshot.docs.map((docSnapshot) => {
+            const data = docSnapshot.data();
+            return {
+                ...data,
+                id: docSnapshot.id,
+                timestamp: data.timestamp.toMillis(),
+            } as RequestData;
+        });
+
+        const nextCursor = querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null;
+        const hasMore = requests.length === pageSize;
+
+        return { requests, nextCursor, hasMore };
+    } catch (error) {
+        console.error("Error fetching admin requests:", error);
+        return { requests: [], nextCursor: null, hasMore: false };
     }
-
-    const querySnapshot = await getDocs(q);
-
-    const requests = querySnapshot.docs.map((docSnapshot) => {
-        const data = docSnapshot.data();
-        return {
-            ...data,
-            id: docSnapshot.id,
-            timestamp: data.timestamp.toMillis(),
-        } as RequestData;
-    });
-
-    const nextCursor = querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null;
-    const hasMore = requests.length === pageSize;
-
-    return { requests, nextCursor, hasMore };
 }
 
 export async function deleteRequest(id: string): Promise<{ success: boolean, message: string }> {
