@@ -405,10 +405,10 @@ export default function HomePage() {
                                                         onClick={() => handleFilterChange('category', subCatL2.value)}
                                                         className="font-semibold text-foreground hover:text-primary transition-colors w-full mb-3 text-base flex justify-start items-center gap-2"
                                                     >
-                                                        {isL2Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
                                                         <span>{subCatL2.name}</span>
+                                                        {isL2Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
                                                     </button>
-                                                    <ul className="space-y-2.5">
+                                                    <ul className="space-y-2.5 text-right">
                                                         {subCatL2.subCategories?.map((subCatL3) => {
                                                             const isL3Subscribed = subscribedCategories.includes(subCatL3.value);
                                                             return (
@@ -417,8 +417,8 @@ export default function HomePage() {
                                                                         onClick={() => handleFilterChange('category', subCatL3.value)}
                                                                         className="text-sm text-muted-foreground hover:text-primary transition-colors w-full flex justify-start items-center gap-2"
                                                                     >
-                                                                        {isL3Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
                                                                         <span>{subCatL3.name}</span>
+                                                                        {isL3Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
                                                                     </button>
                                                                 </li>
                                                             )
@@ -500,7 +500,7 @@ export default function HomePage() {
         <section aria-labelledby="requests-heading" className="flex justify-between items-center mb-6">
           <h1 id="requests-heading" className="text-2xl font-bold">تازه‌ترین نیازها</h1>
           <Button
-            variant={isSubscribed ? "secondary" : "outline"}
+            variant={isSubscribed ? "primary" : "outline"}
             size="sm"
             onClick={handleNotifClick}
             disabled={isNotifSubscribing || isSubscribed}
