@@ -22,9 +22,24 @@ import {
   PlusCircle,
   Check,
   LayoutList,
-  Home as HomeIcon,
+  HomeIcon,
   HardHat,
   Search,
+  Building2,
+  House,
+  LandPlot,
+  Handshake,
+  Store,
+  Bike,
+  Smartphone,
+  Gamepad2,
+  Clapperboard,
+  Camera,
+  BookOpen,
+  Dog,
+  Music,
+  GraduationCap,
+  Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -155,6 +170,7 @@ export default function HomePage() {
 
 
   const categoryIcons: { [key: string]: React.ElementType } = {
+    // Main Categories
     'real-estate': HomeIcon,
     'vehicles': Car,
     'electronics': Laptop,
@@ -164,7 +180,42 @@ export default function HomePage() {
     'entertainment': Ticket,
     'social': Users,
     'jobs': Briefcase,
-    'industrial-equipment': HardHat,
+    
+    // Level 2 - Real Estate
+    'real-estate-residential-sale': Building2,
+    'real-estate-residential-rent': House,
+    'real-estate-commercial-sale': Store,
+    'real-estate-commercial-rent': Store,
+    'real-estate-real-estate-services': Handshake,
+    
+    // Level 3 - Real Estate
+    'real-estate-residential-sale-apartment-sale': Building2,
+    'real-estate-residential-sale-villa-sale': House,
+    'real-estate-residential-sale-land-sale': LandPlot,
+    
+    // Level 2 - Vehicles
+    'vehicles-car': Car,
+    'vehicles-motorcycle': Bike,
+    
+    // Level 2 - Electronics
+    'electronics-mobile-tablet': Smartphone,
+    'electronics-computer': Laptop,
+    'electronics-game-console': Gamepad2,
+    'electronics-audio-video': Clapperboard,
+    'electronics-camera': Camera,
+
+    // Level 2 - Services
+    'services-cleaning': Sparkles,
+    'services-repairs': Wrench,
+    'services-transportation': Car,
+    'services-beauty-health': Sparkles,
+    'services-events-catering': Ticket,
+    'services-education': GraduationCap,
+    
+    // Level 2 - Entertainment
+    'entertainment-books': BookOpen,
+    'entertainment-pets': Dog,
+    'entertainment-musical-instruments': Music,
   };
   
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
