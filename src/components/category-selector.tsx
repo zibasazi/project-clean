@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronRight, Dot } from 'lucide-react';
+import { ChevronLeft, Dot } from 'lucide-react';
 import type { Category } from '@/lib/constants';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { ExpandableTabs } from '@/components/ui/expandable-tabs';
@@ -23,20 +23,21 @@ const contentVariants = {
 };
 
 const itemVariants = {
-    initial: { opacity: 0, x: -10 },
+    initial: { opacity: 0, x: 10 },
     animate: { opacity: 1, x: 0 },
 };
 
 export function CategorySelector({
   nestedCategories,
   onSelectCategory,
+  onClose,
   categoryIcons,
 }: CategorySelectorProps) {
   const [activeRootCategoryIndex, setActiveRootCategoryIndex] = React.useState<number | null>(0);
 
   const tabs = nestedCategories.map(cat => ({
     title: cat.name,
-    icon: categoryIcons[cat.slug] || ChevronRight,
+    icon: categoryIcons[cat.slug] || Dot,
   }));
   
   const activeCategory =
@@ -67,10 +68,10 @@ export function CategorySelector({
                       onClick={() => onSelectCategory(activeCategory.value)}
                     >
                       همه آگهی‌های {activeCategory.name}
-                      <ChevronRight className="h-5 w-5" />
+                      <ChevronLeft className="h-5 w-5" />
                     </Button>
                   {activeCategory.subCategories?.map(subCat1 => {
-                    const Icon1 = categoryIcons[subCat1.slug] || ChevronRight;
+                    const Icon1 = categoryIcons[subCat1.slug] || Dot;
                     return (
                         <motion.div key={subCat1.id} variants={itemVariants} className="space-y-1">
                             <Button
@@ -83,7 +84,7 @@ export function CategorySelector({
                             </Button>
 
                             {subCat1.subCategories && subCat1.subCategories.length > 0 && (
-                                <div className="flex flex-col items-start gap-1 border-r-2 border-primary/20 pe-4 me-5">
+                                <div className="flex flex-col items-start gap-1 border-r-2 border-primary/20 ps-4 ms-5">
                                     {subCat1.subCategories.map(subCat2 => {
                                         const Icon2 = categoryIcons[subCat2.slug] || Dot;
                                         return (
