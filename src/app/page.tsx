@@ -236,7 +236,8 @@ export default function HomePage() {
 
   // Effect for filter changes
   React.useEffect(() => {
-      setIsSubscribed(false);
+      const categoryIsSubscribed = filters.category ? subscribedCategories.includes(filters.category) : false;
+      setIsSubscribed(categoryIsSubscribed);
       fetchRequests(null, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
@@ -283,13 +284,12 @@ export default function HomePage() {
     }
 
     const hasActiveFilters = filters.category !== 'all' || 
-                             filters.location !== 'همه ایران' || 
                              Object.values(filters.specificFilters || {}).filter(Boolean).length > 0;
 
     if (!hasActiveFilters) {
         toast({
             title: "راهنمایی",
-            description: "ابتدا حداقل یک فیلتر (دسته، موقعیت و...) را انتخاب کنید، سپس برای آن اعلان بسازید.",
+            description: "ابتدا حداقل یک فیلتر (دسته و...) را انتخاب کنید، سپس برای آن اعلان بسازید.",
             variant: "default"
         });
         return;
@@ -299,7 +299,7 @@ export default function HomePage() {
     try {
         const result = await createNotificationSubscription({
             userId: userProfile.uid,
-            filters: filters,
+            filters: { ...filters, location: filters.location === 'کل ایران' ? '' : filters.location },
         });
         
         if (result.success) {
@@ -396,7 +396,7 @@ export default function HomePage() {
                             <div className="flex-1 p-6">
                                 {activeCategory ? (
                                     <ScrollArea className="h-[60vh]">
-                                    <div className="columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-x-8 p-1">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-8 p-1">
                                         {activeCategory.subCategories?.map((subCatL2) => {
                                             const isL2Subscribed = subscribedCategories.includes(subCatL2.value);
                                             return (
