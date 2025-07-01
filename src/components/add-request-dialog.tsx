@@ -1,8 +1,7 @@
-
 'use client';
 
 import * as React from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -13,7 +12,6 @@ import type { Category, FormFieldDefinition } from '@/lib/constants';
 import { getCategories, createRequest } from '@/app/actions';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CategoryCombobox } from '@/components/ui/category-combobox';
@@ -25,6 +23,14 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
 
@@ -34,6 +40,7 @@ const step1Schema = z.object({
   description: z.string().min(20, 'توضیحات باید حداقل ۲۰ کاراکتر باشد.').max(1000, 'توضیحات نمی‌تواند بیشتر از ۱۰۰۰ کاراکتر باشد.'),
 });
 
+// Dynamic schema for step 2
 const step2Schema = z.object({
   specifics: z.record(z.any()).optional(),
 });
@@ -117,8 +124,8 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
         description: 'برای ثبت آگهی، ابتدا باید وارد حساب کاربری خود شوید.',
         variant: 'destructive',
       });
-      onOpenChange(false); // close this dialog
-      openAuthModal(); // open the login dialog
+      onOpenChange(false);
+      openAuthModal();
       return;
     }
     setIsSubmitting(true);
@@ -154,8 +161,8 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     
     if(result.success) {
         toast({ title: "موفق!", description: result.message, duration: 5000 });
-        onSuccess(); // Call success callback to refresh parent
-        onOpenChange(false); // Close dialog
+        onSuccess();
+        onOpenChange(false);
     } else {
         toast({ title: "خطا", description: result.message, variant: "destructive" });
         setIsSubmitting(false);
@@ -181,38 +188,43 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     }
   };
   
-  const renderField = (field: FormFieldDefinition) => {
+  const renderField = (fieldDef: FormFieldDefinition) => {
+    const fieldName = `specifics.${fieldDef.name}` as const;
+
     return (
-      <div key={field.name} className="space-y-2">
-        <Label htmlFor={field.name}>{field.label}</Label>
-        {field.type === 'select' ? (
-          <Controller
-            name={`specifics.${field.name}`}
-            control={form.control}
-            render={({ field: controllerField }) => (
-              <Select dir="rtl" onValueChange={controllerField.onChange} defaultValue={controllerField.value}>
-                <SelectTrigger id={field.name}>
-                  <SelectValue placeholder={field.placeholder || "انتخاب کنید..."} />
-                </SelectTrigger>
+      <FormField
+        key={fieldDef.name}
+        control={form.control}
+        name={fieldName}
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{fieldDef.label}</FormLabel>
+            {fieldDef.type === 'select' ? (
+              <Select dir="rtl" onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder={fieldDef.placeholder || 'انتخاب کنید...'} />
+                  </SelectTrigger>
+                </FormControl>
                 <SelectContent>
-                  {field.options?.map(option => (
+                  {fieldDef.options?.map(option => (
                     <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+            ) : fieldDef.type === 'textarea' ? (
+              <FormControl>
+                <Textarea placeholder={fieldDef.placeholder} {...field} />
+              </FormControl>
+            ) : (
+              <FormControl>
+                <Input type={fieldDef.type} placeholder={fieldDef.placeholder} {...field} />
+              </FormControl>
             )}
-          />
-        ) : field.type === 'textarea' ? (
-             <Textarea id={field.name} placeholder={field.placeholder} {...form.register(`specifics.${field.name}`)} />
-        ) : (
-          <Input 
-            id={field.name} 
-            type={field.type} 
-            placeholder={field.placeholder} 
-            {...form.register(`specifics.${field.name}`)}
-          />
+            <FormMessage />
+          </FormItem>
         )}
-      </div>
+      />
     );
   };
   
@@ -225,104 +237,136 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl p-0" dir="rtl">
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <DialogHeader className="p-6 pb-0">
-            <DialogTitle className="text-2xl font-bold">
-              {step === 1 ? 'ثبت نیازمندی جدید' : 'جزئیات بیشتر (اختیاری)'}
-            </DialogTitle>
-            <DialogDescription>
-              {step === 1 ? 'برای شروع، اطلاعات اصلی نیازمندی خود را وارد کنید.' : 'با وارد کردن این جزئیات، آگهی شما بهتر دیده می‌شود.'}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="p-6 min-h-[350px] overflow-hidden">
-            <AnimatePresence mode="wait">
-              {step === 1 && (
-                <motion.div
-                  key="step1"
-                  variants={FADE_IN_VARIANTS}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  transition={{ duration: 0.3 }}
-                  className="space-y-6"
-                >
-                  <div className="space-y-2">
-                    <Label htmlFor="categoryValue">دسته‌بندی</Label>
-                    {isLoading ? (
-                      <div className="w-full h-10 rounded-md bg-muted animate-pulse" />
-                    ) : (
-                      <CategoryCombobox
-                        categories={categories}
-                        value={form.watch('categoryValue')}
-                        onSelect={handleCategoryChange}
-                      />
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)}>
+                <DialogHeader className="p-6 pb-0">
+                    <DialogTitle className="text-2xl font-bold">
+                    {step === 1 ? 'ثبت نیازمندی جدید' : 'جزئیات بیشتر (اختیاری)'}
+                    </DialogTitle>
+                    <DialogDescription>
+                    {step === 1 ? 'برای شروع، اطلاعات اصلی نیازمندی خود را وارد کنید.' : 'با وارد کردن این جزئیات، آگهی شما بهتر دیده می‌شود.'}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="p-6 min-h-[350px] overflow-hidden">
+                    <AnimatePresence mode="wait">
+                    {step === 1 && (
+                        <motion.div
+                        key="step1"
+                        variants={FADE_IN_VARIANTS}
+                        initial="hidden"
+                        animate="visible"
+                        exit="exit"
+                        transition={{ duration: 0.3 }}
+                        className="space-y-6"
+                        >
+                        <FormField
+                            control={form.control}
+                            name="categoryValue"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>دسته‌بندی</FormLabel>
+                                <FormControl>
+                                {isLoading ? (
+                                    <div className="w-full h-10 rounded-md bg-muted animate-pulse" />
+                                ) : (
+                                    <CategoryCombobox
+                                    categories={categories}
+                                    value={field.value}
+                                    onSelect={handleCategoryChange}
+                                    />
+                                )}
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="title"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>عنوان نیازمندی</FormLabel>
+                                <FormControl>
+                                <Input placeholder="مثلاً: خریدار فوری آپارتمان دو خوابه" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="description"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>توضیحات کامل</FormLabel>
+                                <FormControl>
+                                <Textarea
+                                    placeholder="تمام جزئیاتی که برای شما مهم است را اینجا بنویسید..."
+                                    rows={5}
+                                    {...field}
+                                />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        </motion.div>
                     )}
-                    {form.formState.errors.categoryValue && <p className="text-xs text-destructive">{form.formState.errors.categoryValue.message}</p>}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="title">عنوان نیازمندی</Label>
-                    <Input id="title" placeholder="مثلاً: خریدار فوری آپارتمان دو خوابه" {...form.register('title')} />
-                    {form.formState.errors.title && <p className="text-xs text-destructive">{form.formState.errors.title.message}</p>}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="description">توضیحات کامل</Label>
-                    <Textarea id="description" placeholder="تمام جزئیاتی که برای شما مهم است را اینجا بنویسید..." {...form.register('description')} rows={5} />
-                    {form.formState.errors.description && <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>}
-                  </div>
-                </motion.div>
-              )}
-              {step === 2 && (
-                <motion.div
-                  key="step2"
-                  variants={FADE_IN_VARIANTS}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  transition={{ duration: 0.3 }}
-                  className="space-y-6"
-                >
-                  {selectedCategory?.specificFields?.map(renderField)}
-                  {(!selectedCategory?.specificFields || selectedCategory.specificFields.length === 0) && (
-                    <p className="text-center text-muted-foreground py-10">هیچ فیلتر اختصاصی برای این دسته‌بندی وجود ندارد.</p>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-          <DialogFooter className="p-6 pt-0 flex flex-col gap-2 bg-muted/50 border-t">
-            {isSubmitting ? (
-              <div className="flex flex-col items-center gap-2 text-primary py-4">
-                <Loader2 className="w-8 h-8 animate-spin" />
-                <p>در حال ثبت آگهی...</p>
-              </div>
-            ) : (
-              <>
-                {step === 1 && (
-                  <Button type="button" onClick={processStep1} className="w-full h-11 text-base">
-                    ادامه
-                  </Button>
-                )}
-                {step === 2 && (
-                  <div className="w-full space-y-2">
-                    <div className="flex w-full gap-2">
-                      <Button type="button" variant="outline" onClick={handleBack} className="w-1/3 h-11">
-                        بازگشت
-                      </Button>
-                      <Button type="submit" className="flex-grow h-11 text-base">
-                        ثبت نهایی آگهی
-                      </Button>
+                    {step === 2 && (
+                        <motion.div
+                        key="step2"
+                        variants={FADE_IN_VARIANTS}
+                        initial="hidden"
+                        animate="visible"
+                        exit="exit"
+                        transition={{ duration: 0.3 }}
+                        className="space-y-6"
+                        >
+                        {selectedCategory?.specificFields?.map(renderField)}
+                        {(!selectedCategory?.specificFields || selectedCategory.specificFields.length === 0) && (
+                            <p className="text-center text-muted-foreground py-10">هیچ فیلتر اختصاصی برای این دسته‌بندی وجود ندارد.</p>
+                        )}
+                        </motion.div>
+                    )}
+                    </AnimatePresence>
+                </div>
+
+                <DialogFooter className="p-6 pt-0 flex flex-col gap-2 bg-muted/50 border-t">
+                    {isSubmitting ? (
+                    <div className="flex flex-col items-center gap-2 text-primary py-4">
+                        <Loader2 className="w-8 h-8 animate-spin" />
+                        <p>در حال ثبت آگهی...</p>
                     </div>
-                    {selectedCategory?.specificFields && selectedCategory.specificFields.length > 0 && (
-                      <Button type="submit" variant="link" className="w-full text-muted-foreground">
-                        رد کردن و ثبت آگهی
-                      </Button>
+                    ) : (
+                    <>
+                        {step === 1 && (
+                        <Button type="button" onClick={processStep1} className="w-full h-11 text-base">
+                            ادامه
+                        </Button>
+                        )}
+                        {step === 2 && (
+                        <div className="w-full space-y-2">
+                            <div className="flex w-full gap-2">
+                            <Button type="button" variant="outline" onClick={handleBack} className="w-1/3 h-11">
+                                بازگشت
+                            </Button>
+                            <Button type="submit" className="flex-grow h-11 text-base">
+                                ثبت نهایی آگهی
+                            </Button>
+                            </div>
+                            {selectedCategory?.specificFields && selectedCategory.specificFields.length > 0 && (
+                            <Button type="submit" variant="link" className="w-full text-muted-foreground">
+                                رد کردن و ثبت آگهی
+                            </Button>
+                            )}
+                        </div>
+                        )}
+                    </>
                     )}
-                  </div>
-                )}
-              </>
-            )}
-          </DialogFooter>
-        </form>
+                </DialogFooter>
+            </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

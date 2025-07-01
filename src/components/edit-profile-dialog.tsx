@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -9,7 +8,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
@@ -22,6 +20,15 @@ import {
 } from '@/components/ui/dialog';
 import type { UserProfile } from '@/lib/mock-requests';
 import { updateUserProfile } from '@/app/actions';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 
 const profileFormSchema = z.object({
   displayName: z.string().min(3, 'نام باید حداقل ۳ کاراکتر باشد.').max(50, 'نام نمی‌تواند بیشتر از ۵۰ کاراکتر باشد.'),
@@ -84,34 +91,62 @@ export function EditProfileDialog({ userProfile, open, onOpenChange, onSuccess }
             تغییرات خود را اعمال کرده و ذخیره کنید.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="displayName">نام نمایشی</Label>
-            <Input id="displayName" {...form.register('displayName')} />
-            {form.formState.errors.displayName && <p className="text-xs text-destructive">{form.formState.errors.displayName.message}</p>}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="username">نام کاربری (@id)</Label>
-            <Input id="username" {...form.register('username')} dir="ltr" />
-            <p className="text-xs text-muted-foreground pt-1">این شناسه منحصر به فرد شما در سایت خواهد بود.</p>
-            {form.formState.errors.username && <p className="text-xs text-destructive">{form.formState.errors.username.message}</p>}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="bio">بیوگرافی</Label>
-            <Textarea id="bio" placeholder="کمی در مورد خودتان بنویسید..." {...form.register('bio')} />
-            {form.formState.errors.bio && <p className="text-xs text-destructive">{form.formState.errors.bio.message}</p>}
-          </div>
-        
-          <DialogFooter>
-            <DialogClose asChild>
-                <Button type="button" variant="outline">انصراف</Button>
-            </DialogClose>
-            <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
-                ذخیره تغییرات
-            </Button>
-          </DialogFooter>
-        </form>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+            <FormField
+              control={form.control}
+              name="displayName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>نام نمایشی</FormLabel>
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="username"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>نام کاربری (@id)</FormLabel>
+                  <FormControl>
+                    <Input dir="ltr" {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    این شناسه منحصر به فرد شما در سایت خواهد بود.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="bio"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>بیوگرافی</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="کمی در مورد خودتان بنویسید..." {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          
+            <DialogFooter>
+                <DialogClose asChild>
+                    <Button type="button" variant="outline">انصراف</Button>
+                </DialogClose>
+                <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                    ذخیره تغییرات
+                </Button>
+            </DialogFooter>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );
