@@ -5,7 +5,6 @@ import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { LiquidButton } from '@/components/ui/liquid-glass-button';
 import { ArrowLeft, MessageSquare, Loader2, User, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
@@ -117,14 +116,14 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                         )}
                     </CardContent>
                     <CardFooter className="p-6 bg-muted/30">
-                        <LiquidButton size="lg" className="w-full text-base" onClick={handleStartChat} disabled={isRedirecting}>
+                        <Button size="lg" className="w-full" onClick={handleStartChat} disabled={isRedirecting}>
                             {isRedirecting ? (
-                                <Loader2 className="w-5 h-5 ms-2 animate-spin" />
+                                <Loader2 className="animate-spin" />
                             ) : (
-                                <MessageSquare className="w-5 h-5 ms-2" />
+                                <MessageSquare />
                             )}
                             {isRedirecting ? 'در حال انتقال...' : 'ارسال پیشنهاد'}
-                        </LiquidButton>
+                        </Button>
                     </CardFooter>
                 </Card>
             </div>

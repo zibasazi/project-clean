@@ -1,11 +1,11 @@
+
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants, Button } from "@/components/ui/button";
 import { ShineBorder, Timeline } from "@/components/ui/shine-border";
-import { LiquidButton } from "./ui/liquid-glass-button";
 
 export function Footer() {
   return (
@@ -31,10 +31,10 @@ export function Footer() {
           </p>
           <div className="my-8">
              <Link href="/" className="group">
-              <LiquidButton size="xl">
-                <ChevronRight className="mr-1 size-5 transition-all duration-300 ease-out group-hover:translate-x-1" />
-                شروع کنید
-              </LiquidButton>
+                <Button size="lg">
+                    شروع کنید
+                    <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+                </Button>
             </Link>
           </div>
         </div>
