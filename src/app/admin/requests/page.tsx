@@ -53,12 +53,12 @@ const RequestTableRow = ({
   return (
     <TableRow>
       <TableCell className="font-medium">{getTruncatedText(request.title)}</TableCell>
-      <TableCell>{request.userName}</TableCell>
+      <TableCell className="hidden sm:table-cell">{request.userName}</TableCell>
       <TableCell>
         <Badge variant="outline">{getTruncatedText(request.category, 25)}</Badge>
       </TableCell>
       <TableCell>{request.formattedDate}</TableCell>
-      <TableCell>
+      <TableCell className="hidden md:table-cell">
         <Badge variant={request.jumps && request.jumps > 0 ? "default" : "secondary"}>
           {request.jumps && request.jumps > 0 ? "دارای پرش" : "عادی"}
         </Badge>
@@ -153,9 +153,9 @@ export default function AdminRequestsPage() {
 
   return (
     <div dir="rtl">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">مدیریت درخواست‌ها</h1>
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">مدیریت درخواست‌ها</h1>
           <p className="text-muted-foreground">مشاهده، ویرایش و حذف درخواست‌های ثبت شده.</p>
         </div>
         <Button disabled>
@@ -183,10 +183,10 @@ export default function AdminRequestsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">عنوان درخواست</TableHead>
-                <TableHead scope="col">کاربر</TableHead>
+                <TableHead scope="col" className="hidden sm:table-cell">کاربر</TableHead>
                 <TableHead scope="col">دسته‌بندی</TableHead>
                 <TableHead scope="col">تاریخ ثبت</TableHead>
-                <TableHead scope="col">وضعیت</TableHead>
+                <TableHead scope="col" className="hidden md:table-cell">وضعیت</TableHead>
                 <TableHead scope="col" className="text-left">
                   <span className="sr-only">عملیات</span>
                 </TableHead>
@@ -196,10 +196,10 @@ export default function AdminRequestsPage() {
               {tableIsLoading && Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
                     <TableCell><Skeleton className="h-4 w-[250px]" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
+                    <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-[100px]" /></TableCell>
                     <TableCell><Skeleton className="h-6 w-[120px] rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
-                    <TableCell><Skeleton className="h-6 w-[70px] rounded-full" /></TableCell>
+                    <TableCell className="hidden md:table-cell"><Skeleton className="h-6 w-[70px] rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                 </TableRow>
               ))}

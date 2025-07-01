@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { collection, query, where, orderBy, onSnapshot, getDoc, doc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, getDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import ChatLayout from '@/components/chat/chat-layout';
@@ -96,7 +96,10 @@ export default function ChatPage() {
       }
     } else if (!selectedChat && chats.length > 0 && !chatIdFromUrl) {
       // Auto-select first chat if none is selected and no URL param
-      setSelectedChat(chats[0]);
+      // For mobile, we don't want to auto-select, we want to show the list.
+      if (window.innerWidth >= 768) {
+          setSelectedChat(chats[0]);
+      }
     }
   }, [searchParams, chats, selectedChat]);
 

@@ -124,8 +124,8 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                                 </>
                             )}
                         </CardContent>
-                        <CardFooter className="p-6 bg-muted/30 flex items-center justify-between gap-4">
-                            <Button size="lg" className="flex-1" onClick={handleStartChat} disabled={isRedirecting}>
+                        <CardFooter className="p-6 bg-muted/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <Button size="lg" className="w-full sm:w-auto flex-1" onClick={handleStartChat} disabled={isRedirecting}>
                                 {isRedirecting ? (
                                     <Loader2 className="animate-spin" />
                                 ) : (
@@ -133,7 +133,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                                 )}
                                 {isRedirecting ? 'در حال انتقال...' : 'چت و ارسال پیشنهاد'}
                             </Button>
-                            <Button size="lg" variant="outline" className="flex-1" onClick={handleShowContactInfo}>
+                            <Button size="lg" variant="outline" className="w-full sm:w-auto flex-1" onClick={handleShowContactInfo}>
                                 <Phone />
                                 اطلاعات تماس
                             </Button>

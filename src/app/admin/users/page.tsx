@@ -64,8 +64,8 @@ const UserTableRow = ({
         </Avatar>
       </TableCell>
       <TableCell className="font-medium">{user.displayName}</TableCell>
-      <TableCell>{user.email}</TableCell>
-      <TableCell>{user.formattedDate || '...'}</TableCell>
+      <TableCell className="hidden md:table-cell">{user.email}</TableCell>
+      <TableCell className="hidden lg:table-cell">{user.formattedDate || '...'}</TableCell>
       <TableCell>
         {roleBadges[user.role] || <Badge variant="secondary">{user.role}</Badge>}
       </TableCell>
@@ -179,7 +179,7 @@ export default function AdminUsersPage() {
     <div dir="rtl">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">مدیریت کاربران</h1>
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">مدیریت کاربران</h1>
           <p className="text-muted-foreground">مشاهده، ویرایش و مدیریت کاربران سامانه.</p>
         </div>
       </div>
@@ -204,8 +204,8 @@ export default function AdminUsersPage() {
               <TableRow>
                 <TableHead scope="col" className="w-[80px]">آواتار</TableHead>
                 <TableHead scope="col">نام</TableHead>
-                <TableHead scope="col">ایمیل</TableHead>
-                <TableHead scope="col">تاریخ عضویت</TableHead>
+                <TableHead scope="col" className="hidden md:table-cell">ایمیل</TableHead>
+                <TableHead scope="col" className="hidden lg:table-cell">تاریخ عضویت</TableHead>
                 <TableHead scope="col">نقش</TableHead>
                 <TableHead scope="col" className="text-left">
                   <span className="sr-only">عملیات</span>
@@ -217,8 +217,8 @@ export default function AdminUsersPage() {
                 <TableRow key={i}>
                     <TableCell><Skeleton className="h-9 w-9 rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-[120px]" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-[180px]" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
+                    <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-[180px]" /></TableCell>
+                    <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-[80px]" /></TableCell>
                     <TableCell><Skeleton className="h-6 w-[60px] rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                 </TableRow>
