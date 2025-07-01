@@ -42,7 +42,7 @@ export function CategoryCombobox({
     cats.forEach(category => {
       items.push(
         <CommandItem
-          key={category.value}
+          key={category.id}
           value={category.name}
           onSelect={() => {
             onSelect(category.value);
