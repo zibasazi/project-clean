@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ArrowLeft,
   PlusCircle,
+  Check,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -140,6 +141,7 @@ export default function HomePage() {
   const [activeCategoryId, setActiveCategoryId] = React.useState<string | null>(null);
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
   const [isNotifSubscribing, setIsNotifSubscribing] = React.useState(false);
+  const [isSubscribed, setIsSubscribed] = React.useState(false);
   
   const activeCategory = activeCategoryId
     ? nestedCategories.find((c) => c.id === activeCategoryId)
@@ -231,6 +233,7 @@ export default function HomePage() {
 
   // Effect for filter changes
   React.useEffect(() => {
+      setIsSubscribed(false);
       fetchRequests(null, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
@@ -292,6 +295,10 @@ export default function HomePage() {
             filters: filters,
         });
         
+        if (result.success) {
+            setIsSubscribed(true);
+        }
+
         toast({
             title: result.success ? "موفق" : "توجه",
             description: result.message,
@@ -472,27 +479,31 @@ export default function HomePage() {
                     <ArrowUpDown className="ms-2 h-4 w-4" />
                     {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
                 </Button>
-                
-                <Button 
-                    variant="outline" 
-                    className="rounded-full shrink-0" 
-                    onClick={handleNotifClick}
-                    disabled={isNotifSubscribing}
-                >
-                    {isNotifSubscribing ? (
-                        <Loader2 className="ms-2 h-4 w-4 animate-spin" />
-                    ) : (
-                        <Bell className="ms-2 h-4 w-4" />
-                    )}
-                    {isNotifSubscribing ? 'در حال ثبت...' : 'نوتیف'}
-                </Button>
             </div>
         </div>
       </div>
 
 
       <div className="container mx-auto max-w-3xl py-6 px-4 pb-24">
-        <h1 className="text-2xl font-bold mb-6">تازه‌ترین نیازها</h1>
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-2xl font-bold">تازه‌ترین نیازها</h1>
+          <Button
+            variant={isSubscribed ? "secondary" : "outline"}
+            size="sm"
+            onClick={handleNotifClick}
+            disabled={isNotifSubscribing || isSubscribed}
+            className="transition-all rounded-full"
+          >
+            {isSubscribed ? (
+                <Check className="ms-2 h-4 w-4" />
+            ) : isNotifSubscribing ? (
+                <Loader2 className="ms-2 h-4 w-4 animate-spin" />
+            ) : (
+                <Bell className="ms-2 h-4 w-4" />
+            )}
+            {isSubscribed ? 'اعلان فعال شد' : isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
+          </Button>
+        </div>
         
         <div className="grid grid-cols-1 gap-4">
           {loading && requests.length === 0 && Array.from({ length: 6 }).map((_, i) => (
