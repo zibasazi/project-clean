@@ -58,7 +58,7 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
                 <p className="font-semibold text-blue-400 text-sm">پاسخ به {replyTo.senderId === 'currentUser' ? 'خودتان' : (replyTo as any).senderName || 'کاربر'}</p>
                 <p className="text-xs text-zinc-300 truncate max-w-xs">{replyTo.text}</p>
               </div>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-white" onClick={onClearReply}>
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-white" onClick={onClearReply} aria-label="لغو پاسخ">
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -69,6 +69,7 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
       <form 
         className="relative rounded-lg border border-zinc-700 bg-zinc-900 focus-within:ring-1 focus-within:ring-blue-500"
         onSubmit={handleSend}
+        aria-label="فرم ارسال پیام"
       >
         <NewChatInput
           value={value}
@@ -76,14 +77,15 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
           onChange={(e) => setValue(e.target.value)}
           placeholder="پیام خود را بنویسید..."
           className="placeholder:text-zinc-400 text-white"
+          aria-label="کادر نوشتن پیام"
         />
         <div className="flex items-center p-3 pt-0">
-          <Button variant="ghost" size="icon" type="button" onClick={() => handleFeatureClick('ارسال فایل')} className="text-zinc-400 hover:text-white">
+          <Button variant="ghost" size="icon" type="button" onClick={() => handleFeatureClick('ارسال فایل')} className="text-zinc-400 hover:text-white" aria-label="الصاق فایل">
             <Paperclip className="size-4" />
             <span className="sr-only">Attach file</span>
           </Button>
 
-          <Button variant="ghost" size="icon" type="button" onClick={() => handleFeatureClick('ارسال پیام صوتی')} className="text-zinc-400 hover:text-white">
+          <Button variant="ghost" size="icon" type="button" onClick={() => handleFeatureClick('ارسال پیام صوتی')} className="text-zinc-400 hover:text-white" aria-label="ارسال پیام صوتی">
             <Mic className="size-4" />
             <span className="sr-only">Use Microphone</span>
           </Button>

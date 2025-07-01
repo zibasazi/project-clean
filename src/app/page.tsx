@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -49,19 +50,7 @@ dayjs.extend(relativeTime);
 dayjs.locale('fa');
 
 function RequestCard({ request }: { request: RequestData }) {
-  const { setFilters } = useFilters();
   const formattedDate = dayjs(request.timestamp).fromNow();
-
-  const handleCategoryClick = (e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent the parent link from firing
-    e.preventDefault(); // Prevent default link behavior
-    setFilters(prev => ({
-      ...prev,
-      category: request.category, // Use the slug from the request object
-      specificFilters: {}, // Reset specific filters
-    }));
-    window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll to top to see results
-  };
 
   return (
     <Link href={`/requests/${request.id}`} className="block group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl rounded-tl-sm transition-transform duration-200 ease-in-out hover:-translate-y-1">
@@ -77,8 +66,7 @@ function RequestCard({ request }: { request: RequestData }) {
           </div>
           <Badge
             variant="outline"
-            onClick={handleCategoryClick}
-            className="cursor-pointer hover:bg-muted shrink-0"
+            className="shrink-0"
           >
             {request.categoryPath.split(' / ').slice(-2).join(' / ')}
           </Badge>
@@ -312,7 +300,7 @@ export default function HomePage() {
         if (result.success) {
             setIsSubscribed(true);
             if (filters.category && filters.category !== 'all') {
-                setSubscribedCategories(prev => [...new Set([...prev, filters.category])]);
+                setSubscribedCategories(prev => [...new Set([...prev, filters.category!])]);
             }
         }
 
@@ -512,8 +500,8 @@ export default function HomePage() {
 
 
       <div className="container mx-auto max-w-3xl py-6 px-4 pb-24">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold">تازه‌ترین نیازها</h1>
+        <section aria-labelledby="requests-heading" className="flex justify-between items-center mb-6">
+          <h1 id="requests-heading" className="text-2xl font-bold">تازه‌ترین نیازها</h1>
           <Button
             variant={isSubscribed ? "secondary" : "outline"}
             size="sm"
@@ -530,7 +518,7 @@ export default function HomePage() {
             )}
             {isSubscribed ? 'اعلان فعال شد' : isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
           </Button>
-        </div>
+        </section>
         
         <div className="grid grid-cols-1 gap-4">
           {loading && requests.length === 0 && Array.from({ length: 6 }).map((_, i) => (
@@ -558,9 +546,9 @@ export default function HomePage() {
         {hasMore && !loading && <div ref={ref} className="h-10" />}
       </div>
 
-       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
+       <footer className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
          <InteractiveMenu items={menuItems} accentColor="hsl(var(--primary))" />
-       </div>
+       </footer>
 
       <AddRequestDialog 
         open={isAddRequestDialogOpen} 

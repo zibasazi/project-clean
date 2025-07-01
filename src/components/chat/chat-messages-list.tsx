@@ -57,7 +57,12 @@ export function ChatMessagesList({ messages, currentUser, loading, onReply }: Ch
       className="flex-1 bg-zinc-800"
       ref={scrollAreaRef}
     >
-        <div className="h-full w-full" ref={viewportRef}>
+        <div 
+          className="h-full w-full" 
+          ref={viewportRef}
+          role="log"
+          aria-live="polite"
+        >
           <div className="p-4 space-y-1">
             {loading && messages.length === 0 && (
               <div className="flex justify-center items-center h-full py-10">

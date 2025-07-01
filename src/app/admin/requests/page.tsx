@@ -66,7 +66,7 @@ const RequestTableRow = ({
       <TableCell>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button aria-haspopup="true" size="icon" variant="ghost">
+            <Button aria-haspopup="true" size="icon" variant="ghost" aria-label={`عملیات برای "${request.title}"`}>
               <MoreHorizontal className="h-4 w-4" />
               <span className="sr-only">Toggle menu</span>
             </Button>
@@ -182,12 +182,12 @@ export default function AdminRequestsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>عنوان درخواست</TableHead>
-                <TableHead>کاربر</TableHead>
-                <TableHead>دسته‌بندی</TableHead>
-                <TableHead>تاریخ ثبت</TableHead>
-                <TableHead>وضعیت</TableHead>
-                <TableHead>
+                <TableHead scope="col">عنوان درخواست</TableHead>
+                <TableHead scope="col">کاربر</TableHead>
+                <TableHead scope="col">دسته‌بندی</TableHead>
+                <TableHead scope="col">تاریخ ثبت</TableHead>
+                <TableHead scope="col">وضعیت</TableHead>
+                <TableHead scope="col" className="text-left">
                   <span className="sr-only">عملیات</span>
                 </TableHead>
               </TableRow>

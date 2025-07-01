@@ -83,61 +83,63 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                         </Link>
                     </Button>
                 </div>
-                <Card className="shadow-lg rounded-xl rounded-tl-sm">
-                    <CardHeader className="p-6">
-                        <div className="flex items-start gap-4 mb-4">
-                            <Avatar className="w-16 h-16 border">
-                                <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
-                                <AvatarFallback>{request.avatarFallback}</AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1">
-                                <CardTitle className="text-2xl mb-1">{request.title}</CardTitle>
-                                <CardDescription className="flex items-center gap-4 text-xs flex-wrap">
-                                    <span className="flex items-center gap-1"><User className="w-3 h-3"/>{request.userName}</span>
-                                    <span className="flex items-center gap-1"><Clock className="w-3 h-3"/>ثبت شده {formattedDate}</span>
-                                    <span className="flex items-center gap-1"><Badge variant="outline">{request.location}</Badge></span>
-                                </CardDescription>
+                <article>
+                    <Card className="shadow-lg rounded-xl rounded-tl-sm">
+                        <CardHeader className="p-6">
+                            <div className="flex items-start gap-4 mb-4">
+                                <Avatar className="w-16 h-16 border">
+                                    <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
+                                    <AvatarFallback>{request.avatarFallback}</AvatarFallback>
+                                </Avatar>
+                                <div className="flex-1">
+                                    <CardTitle className="text-2xl mb-1">{request.title}</CardTitle>
+                                    <CardDescription className="flex items-center gap-4 text-xs flex-wrap">
+                                        <span className="flex items-center gap-1"><User className="w-3 h-3"/>{request.userName}</span>
+                                        <span className="flex items-center gap-1"><Clock className="w-3 h-3"/>ثبت شده {formattedDate}</span>
+                                        <span className="flex items-center gap-1"><Badge variant="outline">{request.location}</Badge></span>
+                                    </CardDescription>
+                                </div>
                             </div>
-                        </div>
-                         <div className="text-sm text-muted-foreground mt-2">
-                            دسته بندی: <Badge variant="secondary">{request.categoryPath}</Badge>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-6">
-                        <div className="prose prose-lg dark:prose-invert max-w-none whitespace-pre-line">
-                            <p>{request.description}</p>
-                        </div>
+                            <div className="text-sm text-muted-foreground mt-2">
+                                دسته بندی: <Badge variant="secondary">{request.categoryPath}</Badge>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="p-6">
+                            <div className="prose prose-lg dark:prose-invert max-w-none whitespace-pre-line">
+                                <p>{request.description}</p>
+                            </div>
 
-                        {request.specifics && Object.keys(request.specifics).length > 0 && (
-                            <>
-                                <Separator className="my-6" />
-                                <h3 className="text-xl font-semibold mb-4">جزئیات بیشتر</h3>
-                                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 rounded-md bg-muted/50 p-4">
-                                    {Object.entries(request.specifics).map(([key, value]) => (
-                                        <li key={key} className="flex justify-between border-b border-border/50 pb-2">
-                                            <span className="font-semibold capitalize">{key.replace(/([A-Z])/g, ' $1')}:</span> 
-                                            <span>{String(value)}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </>
-                        )}
-                    </CardContent>
-                    <CardFooter className="p-6 bg-muted/30 flex items-center justify-between gap-4">
-                        <Button size="lg" className="flex-1" onClick={handleStartChat} disabled={isRedirecting}>
-                            {isRedirecting ? (
-                                <Loader2 className="animate-spin" />
-                            ) : (
-                                <MessageSquare />
+                            {request.specifics && Object.keys(request.specifics).length > 0 && (
+                                <>
+                                    <Separator className="my-6" />
+                                    <h3 className="text-xl font-semibold mb-4">جزئیات بیشتر</h3>
+                                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 rounded-md bg-muted/50 p-4">
+                                        {Object.entries(request.specifics).map(([key, value]) => (
+                                            <div key={key} className="flex justify-between border-b border-border/50 pb-2">
+                                                <dt className="font-semibold capitalize">{key.replace(/([A-Z])/g, ' $1')}:</dt> 
+                                                <dd>{String(value)}</dd>
+                                            </div>
+                                        ))}
+                                    </dl>
+                                </>
                             )}
-                            {isRedirecting ? 'در حال انتقال...' : 'چت و ارسال پیشنهاد'}
-                        </Button>
-                        <Button size="lg" variant="outline" className="flex-1" onClick={handleShowContactInfo}>
-                            <Phone />
-                            اطلاعات تماس
-                        </Button>
-                    </CardFooter>
-                </Card>
+                        </CardContent>
+                        <CardFooter className="p-6 bg-muted/30 flex items-center justify-between gap-4">
+                            <Button size="lg" className="flex-1" onClick={handleStartChat} disabled={isRedirecting}>
+                                {isRedirecting ? (
+                                    <Loader2 className="animate-spin" />
+                                ) : (
+                                    <MessageSquare />
+                                )}
+                                {isRedirecting ? 'در حال انتقال...' : 'چت و ارسال پیشنهاد'}
+                            </Button>
+                            <Button size="lg" variant="outline" className="flex-1" onClick={handleShowContactInfo}>
+                                <Phone />
+                                اطلاعات تماس
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                </article>
             </div>
         </div>
     );

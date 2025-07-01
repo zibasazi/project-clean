@@ -72,7 +72,7 @@ const UserTableRow = ({
       <TableCell>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button aria-haspopup="true" size="icon" variant="ghost" disabled={!canManage}>
+            <Button aria-haspopup="true" size="icon" variant="ghost" disabled={!canManage} aria-label={`عملیات برای کاربر "${user.displayName}"`}>
               <MoreHorizontal className="h-4 w-4" />
               <span className="sr-only">Toggle menu</span>
             </Button>
@@ -202,12 +202,12 @@ export default function AdminUsersPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[80px]">آواتار</TableHead>
-                <TableHead>نام</TableHead>
-                <TableHead>ایمیل</TableHead>
-                <TableHead>تاریخ عضویت</TableHead>
-                <TableHead>نقش</TableHead>
-                <TableHead>
+                <TableHead scope="col" className="w-[80px]">آواتار</TableHead>
+                <TableHead scope="col">نام</TableHead>
+                <TableHead scope="col">ایمیل</TableHead>
+                <TableHead scope="col">تاریخ عضویت</TableHead>
+                <TableHead scope="col">نقش</TableHead>
+                <TableHead scope="col" className="text-left">
                   <span className="sr-only">عملیات</span>
                 </TableHead>
               </TableRow>

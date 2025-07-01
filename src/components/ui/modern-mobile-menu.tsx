@@ -1,8 +1,11 @@
+
 'use client';
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 export interface InteractiveMenuItem {
   label: string;
@@ -13,7 +16,7 @@ export interface InteractiveMenuItem {
 
 const defaultAccentColor = 'var(--component-active-color-default)';
 
-const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentColor?: string }> = ({ items = [], accentColor }) => {
+export const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentColor?: string }> = ({ items = [], accentColor }) => {
   const router = useRouter();
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -24,7 +27,7 @@ const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentColor?: st
   }, [items, activeIndex]);
 
   const textRefs = useRef<(HTMLElement | null)[]>([]);
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const itemRefs = useRef<(HTMLAnchorElement | HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     const setLineWidths = () => {
@@ -52,9 +55,6 @@ const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentColor?: st
     if (item.onClick) {
         item.onClick();
     }
-    if (item.href) {
-        router.push(item.href);
-    }
   };
 
   const navStyle = useMemo(() => {
@@ -72,28 +72,43 @@ const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentColor?: st
         const isActive = index === activeIndex;
         const IconComponent = item.icon;
 
+        const commonProps = {
+          key: item.label,
+          className: `menu__item ${isActive ? 'active' : ''}`,
+          onClick: () => handleItemClick(index),
+          ref: (el: any) => (itemRefs.current[index] = el),
+          style: { '--lineWidth': '0px' } as React.CSSProperties,
+          'aria-label': item.label,
+        };
+        
+        const content = (
+            <>
+                <div className="menu__icon">
+                <IconComponent className="icon" />
+                </div>
+                <strong
+                className={`menu__text ${isActive ? 'active' : ''}`}
+                ref={(el) => (textRefs.current[index] = el)}
+                >
+                {item.label}
+                </strong>
+            </>
+        );
+
+        if (item.href) {
+          return (
+            <Link href={item.href} {...commonProps}>
+              {content}
+            </Link>
+          );
+        }
+
         return (
-          <button
-            key={item.label}
-            className={`menu__item ${isActive ? 'active' : ''}`}
-            onClick={() => handleItemClick(index)}
-            ref={(el) => (itemRefs.current[index] = el)}
-            style={{ '--lineWidth': '0px' } as React.CSSProperties}
-          >
-            <div className="menu__icon">
-              <IconComponent className="icon" />
-            </div>
-            <strong
-              className={`menu__text ${isActive ? 'active' : ''}`}
-              ref={(el) => (textRefs.current[index] = el)}
-            >
-              {item.label}
-            </strong>
+          <button {...commonProps}>
+            {content}
           </button>
         );
       })}
     </nav>
   );
 };
-
-export { InteractiveMenu };
