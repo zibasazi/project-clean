@@ -8,12 +8,6 @@ import { cn } from '@/lib/utils';
 import type { Category } from '@/lib/constants';
 import { ChevronLeft, SlidersHorizontal, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion"
 
 interface CategorySelectorProps {
   nestedCategories: Category[];
@@ -89,45 +83,44 @@ export function CategorySelector({
 
       {/* Left Panel (Subcategories) - Redesigned */}
       <div className="flex-1 flex flex-col bg-background/50">
-        <ScrollArea className="flex-grow p-4">
+        <ScrollArea className="flex-grow p-6">
           {activeCategory ? (
-            <div className="space-y-2">
+            <div className="space-y-6">
                  <Button 
                     variant="link" 
-                    className="w-full justify-start text-base font-bold p-0 h-auto mb-4 text-foreground hover:text-primary hover:no-underline"
+                    className="w-full justify-start text-lg font-bold p-0 h-auto text-foreground hover:text-primary hover:no-underline"
                     onClick={() => onSelectCategory(activeCategory.value)}
                  >
                     همه آگهی‌های {activeCategory.name}
                  </Button>
+                 <Separator/>
                  
                  {activeCategory.subCategories && activeCategory.subCategories.length > 0 ? (
-                    <Accordion type="multiple" className="w-full">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
                          {activeCategory.subCategories.map((subCatL2) => (
-                            <AccordionItem value={subCatL2.id} key={subCatL2.id}>
-                                <AccordionTrigger 
-                                    className="p-2 rounded-md hover:no-underline hover:bg-muted font-semibold text-right justify-between"
+                            <div key={subCatL2.id} className="space-y-3 flex flex-col items-start">
+                                <Button
+                                    variant="ghost"
+                                    onClick={() => onSelectCategory(subCatL2.value)}
+                                    className="text-base font-semibold hover:text-primary justify-start h-auto p-0 w-full text-right"
                                 >
-                                    <span className="flex-1 text-right" onClick={(e) => { e.stopPropagation(); onSelectCategory(subCatL2.value); }}>
-                                        {subCatL2.name}
-                                    </span>
-                                </AccordionTrigger>
-                                <AccordionContent>
-                                    <div className="pt-2 pr-4 space-y-1 border-r-2 border-muted">
-                                        {subCatL2.subCategories?.map((subCatL3) => (
-                                        <Button
-                                            key={subCatL3.id}
-                                            variant="ghost"
-                                            onClick={() => onSelectCategory(subCatL3.value)}
-                                            className="text-sm text-muted-foreground hover:text-primary justify-start h-auto py-1.5 px-2 w-full text-right"
-                                        >
-                                            {subCatL3.name}
-                                        </Button>
-                                        ))}
-                                    </div>
-                                </AccordionContent>
-                            </AccordionItem>
+                                    {subCatL2.name}
+                                </Button>
+                                <div className="flex flex-col items-start space-y-2">
+                                    {subCatL2.subCategories?.map((subCatL3) => (
+                                    <Button
+                                        key={subCatL3.id}
+                                        variant="ghost"
+                                        onClick={() => onSelectCategory(subCatL3.value)}
+                                        className="text-sm text-muted-foreground hover:text-primary justify-start h-auto p-0 w-full text-right"
+                                    >
+                                        {subCatL3.name}
+                                    </Button>
+                                    ))}
+                                </div>
+                            </div>
                          ))}
-                    </Accordion>
+                    </div>
                 ) : (
                     <div className="flex h-full items-center justify-center text-muted-foreground p-6">
                         <p>برای این دسته، زیرشاخه‌ای تعریف نشده است.</p>
