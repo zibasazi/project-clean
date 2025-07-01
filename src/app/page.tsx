@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BookmarkIconButton } from '@/components/ui/bookmark-icon-button';
+import { AddRequestDialog } from '@/components/add-request-dialog';
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -133,6 +134,7 @@ export default function HomePage() {
 
   const [isCategoryPopoverOpen, setCategoryPopoverOpen] = React.useState(false);
   const [activeCategoryId, setActiveCategoryId] = React.useState<string | null>(null);
+  const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
   
   const activeCategory = activeCategoryId
     ? nestedCategories.find((c) => c.id === activeCategoryId)
@@ -276,7 +278,7 @@ export default function HomePage() {
   const dockItems = [
     { icon: Home, label: 'خانه', onClick: () => window.scrollTo(0, 0) },
     { icon: Bell, label: 'اعلانات', onClick: () => handleToast('اعلانات') },
-    { icon: PlusCircle, label: 'افزودن', href: '/add-request' },
+    { icon: PlusCircle, label: 'افزودن', onClick: () => setIsAddRequestDialogOpen(true) },
     { icon: MessageSquare, label: 'چت', href: '/chat' },
     { icon: User, label: 'پروفایل', href: '/profile' },
   ];
@@ -481,6 +483,14 @@ export default function HomePage() {
        <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center">
          <Dock items={dockItems} />
        </div>
+
+      <AddRequestDialog 
+        open={isAddRequestDialogOpen} 
+        onOpenChange={setIsAddRequestDialogOpen}
+        onSuccess={() => {
+            fetchRequests(null, true);
+        }}
+      />
     </div>
   );
 }
