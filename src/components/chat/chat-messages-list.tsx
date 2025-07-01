@@ -4,13 +4,14 @@
 import * as React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MessageBubble } from './message-bubble';
-import type { Message, MockUser } from '@/lib/chat-types';
+import type { Message } from '@/lib/chat-types';
+import type { UserProfile } from '@/lib/mock-requests';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ChatMessagesListProps {
   messages: Message[];
-  currentUser: MockUser;
+  currentUser: UserProfile;
   loading: boolean;
   onReply: (message: Message) => void;
 }

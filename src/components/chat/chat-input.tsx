@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -54,7 +55,7 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
           >
             <div className="flex justify-between items-center">
               <div>
-                <p className="font-semibold text-blue-400 text-sm">پاسخ به {replyTo.replyTo?.senderName || 'خودتان'}</p>
+                <p className="font-semibold text-blue-400 text-sm">پاسخ به {replyTo.senderId === 'currentUser' ? 'خودتان' : (replyTo as any).senderName || 'کاربر'}</p>
                 <p className="text-xs text-zinc-300 truncate max-w-xs">{replyTo.text}</p>
               </div>
               <Button variant="ghost" size="icon" className="h-7 w-7 text-white" onClick={onClearReply}>
