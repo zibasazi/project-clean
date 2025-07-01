@@ -59,14 +59,18 @@ export function ExpandableTabs({
   const outsideClickRef = React.useRef(null);
 
   useOnClickOutside(outsideClickRef, () => {
-    // Keep the selection or reset to default, but don't set to null
-    // setSelected(null);
-    // onChange?.(null);
+    // This hook can be used to deselect on outside click if needed.
+    // For now, we want to keep a tab selected.
   });
+  
+  React.useEffect(() => {
+     if(onChange) {
+         onChange(selected);
+     }
+  }, [selected, onChange]);
 
   const handleSelect = (index: number) => {
     setSelected(index);
-    onChange?.(index);
   };
 
   const Separator = () => (
@@ -77,7 +81,7 @@ export function ExpandableTabs({
     <div
       ref={outsideClickRef}
       className={cn(
-        "flex flex-wrap items-center gap-1 rounded-full border bg-background/80 p-1.5 shadow-lg backdrop-blur-md",
+        "flex flex-wrap items-center justify-center gap-1 rounded-full border bg-background/80 p-1.5 shadow-lg backdrop-blur-md",
         className
       )}
     >
@@ -112,7 +116,7 @@ export function ExpandableTabs({
                   animate="animate"
                   exit="exit"
                   transition={transition}
-                  className="overflow-hidden"
+                  className="overflow-hidden whitespace-nowrap"
                 >
                   {tab.title}
                 </motion.span>
@@ -124,3 +128,4 @@ export function ExpandableTabs({
     </div>
   );
 }
+
