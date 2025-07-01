@@ -480,7 +480,7 @@ export default function HomePage() {
         {hasMore && !loading && <div ref={ref} className="h-10" />}
       </div>
 
-       <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center md:hidden">
+       <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center">
          <Dock items={dockItems} />
        </div>
 
