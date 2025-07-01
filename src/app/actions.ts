@@ -25,8 +25,9 @@ import {
 import { db } from '@/lib/firebase';
 import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
 import { z } from 'zod';
-import type { Category } from '@/lib/constants';
+import type { Category, Province, City } from '@/lib/constants';
 import type { Message, Chat } from '@/lib/chat-types';
+import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
 
 const PAGE_SIZE = 15;
 
@@ -443,10 +444,6 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
     }
 }
 
-// --- CATEGORY ACTIONS ---
-
-const categoryCollection = collection(db, 'categories');
-
 async function seedInitialRequests() {
     const batch = writeBatch(db);
     const requestsCollection = collection(db, 'requests');
@@ -466,6 +463,9 @@ async function seedInitialRequests() {
     await batch.commit();
     console.log("Firestore requests seeded successfully.");
 }
+
+// --- CATEGORY ACTIONS ---
+const categoryCollection = collection(db, 'categories');
 
 const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
   {
@@ -685,6 +685,8 @@ export async function getCategories(): Promise<Category[]> {
     if (countSnapshot.data().count === 0) {
       console.log("Categories collection is empty, seeding initial data...");
       await seedInitialCategories();
+      // Also seed locations if they are empty
+      await seedInitialLocations();
     }
     
     // Proceed with fetching categories as usual
@@ -800,6 +802,163 @@ export async function deleteCategory(id: string): Promise<{ success: boolean; me
   }
 }
 
+
+// --- LOCATION ACTIONS ---
+
+const locationsCollection = collection(db, 'locations');
+
+async function seedInitialLocations() {
+    console.log("Seeding initial locations into Firestore...");
+    const batch = writeBatch(db);
+    
+    for (const provinceData of IRAN_PROVINCES_CITIES_INITIAL_DATA) {
+        const provinceRef = doc(locationsCollection);
+        batch.set(provinceRef, { name: provinceData.name, type: 'province' });
+        
+        for (const cityData of provinceData.cities) {
+            const cityRef = doc(collection(db, `locations/${provinceRef.id}/cities`));
+            batch.set(cityRef, { name: cityData.name });
+        }
+    }
+    
+    await batch.commit();
+    console.log("Firestore locations seeded successfully.");
+}
+
+export async function getLocations(): Promise<Province[]> {
+  try {
+    const countSnapshot = await getCountFromServer(locationsCollection);
+    if (countSnapshot.data().count === 0) {
+      console.log("Locations collection is empty, seeding initial data...");
+      await seedInitialLocations();
+    }
+
+    const provincesQuery = query(locationsCollection, where('type', '==', 'province'), orderBy('name', 'asc'));
+    const provincesSnapshot = await getDocs(provincesQuery);
+
+    const provinces: Province[] = await Promise.all(
+      provincesSnapshot.docs.map(async (provinceDoc) => {
+        const citiesQuery = query(collection(db, `locations/${provinceDoc.id}/cities`), orderBy('name', 'asc'));
+        const citiesSnapshot = await getDocs(citiesQuery);
+        const cities: City[] = citiesSnapshot.docs.map(cityDoc => ({
+          id: cityDoc.id,
+          name: cityDoc.data().name,
+          provinceId: provinceDoc.id,
+        }));
+        return {
+          id: provinceDoc.id,
+          name: provinceDoc.data().name,
+          cities: cities,
+        };
+      })
+    );
+    
+    return provinces;
+  } catch (error) {
+    console.error("Error fetching locations:", error);
+    return [];
+  }
+}
+
+export async function addProvince(name: string): Promise<{ success: boolean; message: string }> {
+    try {
+        await addDoc(locationsCollection, { name, type: 'province' });
+        return { success: true, message: 'استان با موفقیت اضافه شد.' };
+    } catch (error) {
+        console.error("Error adding province:", error);
+        return { success: false, message: 'خطایی در افزودن استان رخ داد.' };
+    }
+}
+
+export async function addCity(provinceId: string, name: string): Promise<{ success: boolean; message: string }> {
+    try {
+        const citiesColRef = collection(db, `locations/${provinceId}/cities`);
+        await addDoc(citiesColRef, { name });
+        return { success: true, message: 'شهر با موفقیت اضافه شد.' };
+    } catch (error) {
+        console.error("Error adding city:", error);
+        return { success: false, message: 'خطایی در افزودن شهر رخ داد.' };
+    }
+}
+
+export async function updateLocation(id: string, name: string): Promise<{ success: boolean; message: string }> {
+    try {
+        // This is a bit tricky since we don't know if it's a province or city.
+        // We can try to update it as a province first.
+        const provinceRef = doc(db, 'locations', id);
+        const provinceSnap = await getDoc(provinceRef);
+
+        if (provinceSnap.exists()) {
+            await updateDoc(provinceRef, { name });
+            return { success: true, message: 'استان با موفقیت به‌روزرسانی شد.' };
+        }
+        
+        // If not a province, we have to find which province it belongs to. This is inefficient.
+        // A better data model would store cities in the same collection with a provinceId field.
+        // For now, the UI should handle passing the provinceId for city updates.
+        // This server action assumes the UI will call a more specific update function if needed.
+        // But for a generic one, this is complex.
+        // Let's assume the UI will call a specific `updateCity` if needed.
+        // For simplicity, we'll just update the top-level collection.
+        // This logic is simplified based on the new UI which will determine the type.
+        
+        // The UI will likely call this for a province. For a city, it needs a different path.
+        // Let's find the city in all subcollections.
+        const allProvincesSnap = await getDocs(query(locationsCollection, where('type', '==', 'province')));
+        for (const pDoc of allProvincesSnap.docs) {
+             const cityRef = doc(db, `locations/${pDoc.id}/cities`, id);
+             const citySnap = await getDoc(cityRef);
+             if (citySnap.exists()) {
+                 await updateDoc(cityRef, { name });
+                 return { success: true, message: 'شهر با موفقیت به‌روزرسانی شد.' };
+             }
+        }
+       
+        return { success: false, message: 'موقعیت مورد نظر یافت نشد.' };
+
+    } catch (error) {
+        console.error("Error updating location:", error);
+        return { success: false, message: 'خطایی در به‌روزرسانی موقعیت رخ داد.' };
+    }
+}
+
+
+export async function deleteLocation(id: string): Promise<{ success: boolean; message: string }> {
+     try {
+        // Check if it's a province
+        const provinceRef = doc(db, 'locations', id);
+        const provinceSnap = await getDoc(provinceRef);
+
+        if (provinceSnap.exists()) {
+            // It's a province, check if it has cities
+            const citiesColRef = collection(db, `locations/${id}/cities`);
+            const citiesSnap = await getDocs(query(citiesColRef, limit(1)));
+            if (!citiesSnap.empty) {
+                return { success: false, message: 'نمی‌توانید استانی که دارای شهر است را حذف کنید.' };
+            }
+            await deleteDoc(provinceRef);
+            return { success: true, message: 'استان با موفقیت حذف شد.' };
+        }
+
+        // If not a province, it must be a city. Find its parent province.
+        const allProvincesSnap = await getDocs(query(locationsCollection, where('type', '==', 'province')));
+        for (const pDoc of allProvincesSnap.docs) {
+             const cityRef = doc(db, `locations/${pDoc.id}/cities`, id);
+             const citySnap = await getDoc(cityRef);
+             if (citySnap.exists()) {
+                 await deleteDoc(cityRef);
+                 return { success: true, message: 'شهر با موفقیت حذف شد.' };
+             }
+        }
+        
+        return { success: false, message: 'موقعیت مورد نظر یافت نشد.' };
+    } catch (error) {
+        console.error("Error deleting location:", error);
+        return { success: false, message: "مشکلی در حذف موقعیت پیش آمد." };
+    }
+}
+
+
 // --- CHAT ACTIONS ---
 
 const getChatDocId = (uid1: string, uid2: string) => [uid1, uid2].sort().join('_');
@@ -909,5 +1068,3 @@ export async function sendMessage(data: SendMessageData): Promise<{ success: boo
         return { success: false, error: "Failed to send message." };
     }
 }
-
-    

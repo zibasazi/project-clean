@@ -19,21 +19,44 @@ import {
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
-import { MapPin, Search, X } from 'lucide-react';
+import { MapPin, Search, X, Loader2 } from 'lucide-react';
 import { useFilters } from '@/contexts/FilterContext';
+import type { Province } from '@/lib/constants';
+import { getLocations } from '@/app/actions';
+import { useToast } from '@/hooks/use-toast';
 
 export function LocationSelector() {
   const { filters, setFilters } = useFilters();
+  const { toast } = useToast();
   
   const [isOpen, setIsOpen] = React.useState(false);
   const [tempLocation, setTempLocation] = React.useState(filters.location);
   const [searchTerm, setSearchTerm] = React.useState('');
+  const [provinces, setProvinces] = React.useState<Province[]>([]);
+  const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
     // Sync tempLocation if context changes from elsewhere
     setTempLocation(filters.location);
   }, [filters.location]);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      const fetchLocations = async () => {
+        setLoading(true);
+        try {
+          const fetchedProvinces = await getLocations();
+          setProvinces(fetchedProvinces);
+        } catch (error) {
+          toast({ title: "خطا", description: "مشکلی در بارگذاری موقعیت‌ها پیش آمد.", variant: "destructive" });
+        } finally {
+          setLoading(false);
+        }
+      };
+      fetchLocations();
+    }
+  }, [isOpen, toast]);
+
 
   const handleConfirm = () => {
     setFilters(prev => ({ ...prev, location: tempLocation }));
@@ -45,10 +68,11 @@ export function LocationSelector() {
   };
 
   const filteredProvinces = React.useMemo(() => {
-    if (!searchTerm) return IRAN_PROVINCES_CITIES;
-    const lowercasedFilter = searchTerm.toLowerCase();
+    if (!searchTerm) return provinces;
+    const lowercasedFilter = searchTerm.toLowerCase().trim();
+    if (!lowercasedFilter) return provinces;
     
-    return IRAN_PROVINCES_CITIES.map(province => ({
+    return provinces.map(province => ({
       ...province,
       cities: province.cities.filter(city => 
         city.name.toLowerCase().includes(lowercasedFilter)
@@ -57,7 +81,7 @@ export function LocationSelector() {
         province.name.toLowerCase().includes(lowercasedFilter) || province.cities.length > 0
     );
 
-  }, [searchTerm]);
+  }, [searchTerm, provinces]);
 
   return (
     <>
@@ -100,40 +124,46 @@ export function LocationSelector() {
           </div>
 
           <ScrollArea className="flex-1 my-2">
-            <div className="p-4 pt-2">
-                <div 
-                    className={`flex items-center justify-between p-3 rounded-md cursor-pointer ${tempLocation === 'کل ایران' ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                    onClick={() => setTempLocation('کل ایران')}
-                >
-                    <span>کل ایران</span>
-                    {tempLocation === 'کل ایران' && <div className="w-2 h-2 rounded-full bg-primary" />}
+             {loading ? (
+                <div className="flex justify-center items-center h-full">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
-                <Accordion type="multiple" className="w-full">
-                    {filteredProvinces.map((province) => (
-                        <AccordionItem value={province.name} key={province.name}>
-                            <AccordionTrigger 
-                                className={`py-3 px-3 hover:no-underline rounded-md ${tempLocation === province.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                                onClick={() => setTempLocation(province.name)}
-                            >
-                                {province.name}
-                            </AccordionTrigger>
-                            <AccordionContent>
-                                <div className="p-2 flex flex-col gap-1">
-                                {province.cities.map((city) => (
-                                    <div 
-                                        key={city.name} 
-                                        className={`text-sm p-2 rounded-md cursor-pointer ${tempLocation === city.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                                        onClick={() => setTempLocation(city.name)}
-                                    >
-                                        {city.name}
+            ) : (
+                <div className="p-4 pt-2">
+                    <div 
+                        className={`flex items-center justify-between p-3 rounded-md cursor-pointer ${tempLocation === 'کل ایران' ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
+                        onClick={() => setTempLocation('کل ایران')}
+                    >
+                        <span>کل ایران</span>
+                        {tempLocation === 'کل ایران' && <div className="w-2 h-2 rounded-full bg-primary" />}
+                    </div>
+                    <Accordion type="multiple" className="w-full">
+                        {filteredProvinces.map((province) => (
+                            <AccordionItem value={province.name} key={province.id}>
+                                <AccordionTrigger 
+                                    className={`py-3 px-3 hover:no-underline rounded-md ${tempLocation === province.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
+                                    onClick={() => setTempLocation(province.name)}
+                                >
+                                    {province.name}
+                                </AccordionTrigger>
+                                <AccordionContent>
+                                    <div className="p-2 flex flex-col gap-1">
+                                    {province.cities.map((city) => (
+                                        <div 
+                                            key={city.id} 
+                                            className={`text-sm p-2 rounded-md cursor-pointer ${tempLocation === city.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
+                                            onClick={() => setTempLocation(city.name)}
+                                        >
+                                            {city.name}
+                                        </div>
+                                    ))}
                                     </div>
-                                ))}
-                                </div>
-                            </AccordionContent>
-                        </AccordionItem>
-                    ))}
-                </Accordion>
-            </div>
+                                </AccordionContent>
+                            </AccordionItem>
+                        ))}
+                    </Accordion>
+                </div>
+            )}
           </ScrollArea>
 
           <DialogFooter className="p-4 border-t gap-2 sm:justify-between flex-row">

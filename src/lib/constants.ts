@@ -23,5 +23,14 @@ export interface Category {
   specificFields?: FormFieldDefinition[];
 }
 
-// The large static CATEGORIES array has been removed.
-// Category data is now fetched from Firestore.
+export interface City {
+  id: string;
+  name: string;
+  provinceId: string;
+}
+
+export interface Province {
+  id: string;
+  name: string;
+  cities: City[];
+}

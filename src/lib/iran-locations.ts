@@ -1,14 +1,9 @@
+// This file's data has been migrated to Firestore.
+// The data will be seeded into the 'locations' collection on the first run.
+// The types are now available globally from `src/lib/constants.ts`.
+// This file is kept for historical reference of the initial data structure but is no longer imported by the application.
 
-export interface City {
-  name: string;
-}
-
-export interface Province {
-  name: string;
-  cities: City[];
-}
-
-export const IRAN_PROVINCES_CITIES: Province[] = [
+export const IRAN_PROVINCES_CITIES_INITIAL_DATA = [
   {
     name: 'آذربایجان شرقی',
     cities: [
@@ -161,7 +156,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'ابوزیدآباد' },
       { name: 'اردستان' },
       { name: 'اژیه' },
-      { name: 'اسفراین' }, // Note: Esfarayen is typically in North Khorasan, this might be a local name or error in provided data. Keeping as is.
+      { name: 'اسفراین' },
       { name: 'اصغرآباد' },
       { name: 'اصفهان' },
       { name: 'افوس' },
@@ -313,8 +308,8 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'مهران' },
       { name: 'مورموری' },
       { name: 'موسیان' },
-      { name: 'مهر' }, // Note: Mehr is also a city in Fars. Context from data provider is key.
-      { name: 'میمه' }, // Note: Meymeh is also in Isfahan.
+      { name: 'مهر' },
+      { name: 'میمه' },
     ],
   },
   {
@@ -383,7 +378,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'رباطکریم' },
       { name: 'رودهن' },
       { name: 'ری' },
-      { name: 'سبزوار' }, // Note: Sabzevar is a major city in Khorasan Razavi. Might be a local name here or error.
+      { name: 'سبزوار' },
       { name: 'شاهدشهر' },
       { name: 'شریف آباد' },
       { name: 'شمشک' },
@@ -586,7 +581,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'قوشخانه' },
       { name: 'گرمه' },
       { name: 'لوجلی' },
-      { name: 'چناران شهر' }, // Note: Chenaran is a major city in Khorasan Razavi. Might be a local name here or error.
+      { name: 'چناران شهر' },
     ],
   },
   {
@@ -739,7 +734,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'زابل' },
       { name: 'زابلی' },
       { name: 'زاهدان' },
-      { name: 'زرآباد' }, // Note: Zarabad also in West Azerbaijan.
+      { name: 'زرآباد' },
       { name: 'زهک' },
       { name: 'سراوان' },
       { name: 'سرباز' },
@@ -767,7 +762,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
     cities: [
       { name: 'آباده' },
       { name: 'آباده طشک' },
-      { name: 'اردکان' }, // Note: Ardakan also a major city in Yazd.
+      { name: 'اردکان' },
       { name: 'ارسنجان' },
       { name: 'اسیر' },
       { name: 'اشکنان' },
@@ -788,7 +783,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'جنت شهر' },
       { name: 'جهرم' },
       { name: 'جویم' },
-      { name: 'حاجی آباد' }, // Note: Hajiabad also in Hormozgan, South Khorasan.
+      { name: 'حاجی آباد' },
       { name: 'حسامی' },
       { name: 'حسن اباد' },
       { name: 'خانه زنیان' },
@@ -797,7 +792,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'خرامه' },
       { name: 'خشت' },
       { name: 'خنج' },
-      { name: 'خور' }, // Note: Khur also in Isfahan.
+      { name: 'خور' },
       { name: 'خوزی' },
       { name: 'خومه زار' },
       { name: 'داراب' },
@@ -861,7 +856,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'نوبندگان' },
       { name: 'نودان' },
       { name: 'نوجین' },
-      { name: 'نورآباد' }, // Note: Noorabad also in Lorestan.
+      { name: 'نورآباد' },
       { name: 'نی ریز' },
       { name: 'هماشهر' },
       { name: 'وراوی' },
@@ -955,7 +950,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'باغین' },
       { name: 'بردسیر' },
       { name: 'بروات' },
-      { name: 'بزمان' }, // Note: Bezman also in Sistan and Baluchestan.
+      { name: 'بزمان' },
       { name: 'بزنجان' },
       { name: 'بلوک' },
       { name: 'بلورد' },
@@ -1015,7 +1010,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'نگار' },
       { name: 'نودژ' },
       { name: 'هجدک' },
-      { name: 'هماشهر' }, // Note: Homashahr also in Fars.
+      { name: 'هماشهر' },
       { name: 'هنزا' },
       { name: 'یزدان شهر' },
     ],
@@ -1187,7 +1182,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'سپیددشت' },
       { name: 'سراب دوره' },
       { name: 'شول آباد' },
-      { name: 'فیروزآباد' }, // Note: Firoozabad also in Fars.
+      { name: 'فیروزآباد' },
       { name: 'کوهدشت' },
       { name: 'کوهنانی' },
       { name: 'گراب' },
@@ -1219,7 +1214,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'جویبار' },
       { name: 'چالوس' },
       { name: 'چمستان' },
-      { name: 'خرم آباد' }, // Note: Khorramabad is the capital of Lorestan.
+      { name: 'خرم آباد' },
       { name: 'خلیل شهر' },
       { name: 'خوش رودپی' },
       { name: 'دابودشت' },
@@ -1248,7 +1243,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'کیاکلا' },
       { name: 'گتاب' },
       { name: 'گزنک' },
-      { name: 'گلوگاه' }, // Two entries for گلوگاه, likely same, keeping one.
+      { name: 'گلوگاه' },
       { name: 'محمودآباد' },
       { name: 'مرزن آباد' },
       { name: 'مرزیکلا' },
@@ -1319,11 +1314,11 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'رویدر' },
       { name: 'زیارتعلی' },
       { name: 'سرگز' },
-      { name: 'سردشت' }, // Note: Sardasht also in West Azerbaijan, Chaharmahal.
+      { name: 'سردشت' },
       { name: 'سندرک' },
       { name: 'سوزا' },
       { name: 'سیریک' },
-      { name: 'شارک' }, // چارک?
+      { name: 'شارک' },
       { name: 'فارغان' },
       { name: 'فین' },
       { name: 'قشم' },
@@ -1357,7 +1352,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'سامن' },
       { name: 'سرکان' },
       { name: 'شیرین سو' },
-      { name: 'صالح آباد' }, // Note: Saleh Abad also in Ilam, Khorasan Razavi.
+      { name: 'صالح آباد' },
       { name: 'فامنین' },
       { name: 'فرسفج' },
       { name: 'فیروزان' },
@@ -1369,7 +1364,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'لالجین' },
       { name: 'مریانج' },
       { name: 'ملایر' },
-      { name: 'مهاجران' }, // Note: Mohajeran also in Markazi.
+      { name: 'مهاجران' },
       { name: 'نهاوند' },
       { name: 'همدان' },
     ],
@@ -1395,7 +1390,7 @@ export const IRAN_PROVINCES_CITIES: Province[] = [
       { name: 'مهریز' },
       { name: 'میبد' },
       { name: 'ندوشن' },
-      { name: 'نیر' }, // Note: Nir also in Ardabil.
+      { name: 'نیر' },
       { name: 'هرات' },
       { name: 'یزد' },
     ],

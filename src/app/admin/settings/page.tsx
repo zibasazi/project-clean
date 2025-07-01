@@ -5,13 +5,12 @@ import * as React from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit, Loader2 } from 'lucide-react';
+import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit, Loader2, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { IRAN_PROVINCES_CITIES } from '@/lib/iran-locations';
 import {
   Table,
   TableBody,
@@ -26,15 +25,29 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from '@/components/ui/dialog';
 import { 
   getCategories, 
   createCategory,
   updateCategory,
   deleteCategory,
+  getLocations,
+  addProvince,
+  addCity,
+  updateLocation,
+  deleteLocation,
 } from '@/app/actions';
-import type { Category } from '@/lib/constants';
+import type { Category, Province, City } from '@/lib/constants';
 
-// Schema for the form
+// Schema for the category form
 const categoryFormSchema = z.object({
   name: z.string().min(1, 'نام الزامی است.'),
   slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک باید فقط شامل حروف کوچک انگلیسی، اعداد و خط تیره باشد.'),
@@ -138,7 +151,6 @@ function CategoryManagement() {
         }
     };
     
-    // Recursive function to render table rows
     const renderCategoryRows = (categories: Category[], prefix = '') => {
         const rows: React.ReactNode[] = [];
         categories.forEach(cat => {
@@ -262,6 +274,203 @@ function CategoryManagement() {
     );
 }
 
+// Schema for the location form
+const locationFormSchema = z.object({
+  name: z.string().min(2, 'نام باید حداقل ۲ کاراکتر باشد.'),
+  type: z.enum(['province', 'city']),
+  provinceId: z.string().optional(),
+});
+type LocationFormValues = z.infer<typeof locationFormSchema>;
+
+// Location Management Component
+function LocationManagement() {
+    const { toast } = useToast();
+    const [locations, setLocations] = React.useState<Province[]>([]);
+    const [loading, setLoading] = React.useState(true);
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+    // Dialog state
+    const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+    const [editingLocation, setEditingLocation] = React.useState<Province | City | null>(null);
+    const [dialogType, setDialogType] = React.useState<'province' | 'city'>('province');
+    const [selectedProvinceId, setSelectedProvinceId] = React.useState<string | undefined>(undefined);
+
+    const form = useForm<LocationFormValues>({
+        resolver: zodResolver(locationFormSchema),
+        defaultValues: { name: '', type: 'province', provinceId: '' },
+    });
+    
+    const fetchAndSetLocations = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const fetchedLocations = await getLocations();
+            setLocations(fetchedLocations);
+        } catch (error) {
+            toast({ title: "خطا", description: "مشکلی در بارگذاری موقعیت‌ها پیش آمد.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+    
+    React.useEffect(() => {
+        fetchAndSetLocations();
+    }, [fetchAndSetLocations]);
+
+    const handleOpenDialog = (
+        type: 'province' | 'city',
+        locationToEdit: Province | City | null = null,
+        provinceId?: string
+    ) => {
+        setDialogType(type);
+        setEditingLocation(locationToEdit);
+        setSelectedProvinceId(provinceId);
+        form.reset({
+            name: locationToEdit?.name || '',
+            type,
+            provinceId: provinceId,
+        });
+        setIsDialogOpen(true);
+    };
+
+    const handleDelete = async (location: Province | City) => {
+        const type = 'cities' in location ? 'استان' : 'شهر';
+        if (!window.confirm(`آیا از حذف ${type} "${location.name}" اطمینان دارید؟`)) return;
+
+        const result = await deleteLocation(location.id);
+        if (result.success) {
+            toast({ title: "موفق", description: result.message });
+            await fetchAndSetLocations();
+        } else {
+            toast({ title: "خطا", description: result.message, variant: "destructive" });
+        }
+    };
+    
+    const onSubmit = async (data: LocationFormValues) => {
+        setIsSubmitting(true);
+        let result;
+        if (editingLocation) {
+            // Update logic
+            result = await updateLocation(editingLocation.id, data.name);
+        } else {
+            // Create logic
+            if (data.type === 'province') {
+                result = await addProvince(data.name);
+            } else if (data.provinceId) {
+                result = await addCity(data.provinceId, data.name);
+            } else {
+                toast({ title: "خطا", description: "استان انتخاب نشده است.", variant: "destructive" });
+                setIsSubmitting(false);
+                return;
+            }
+        }
+
+        if (result.success) {
+            toast({ title: "موفق", description: result.message });
+            setIsDialogOpen(false);
+            await fetchAndSetLocations();
+        } else {
+            toast({ title: "خطا", description: result.message, variant: "destructive" });
+        }
+        setIsSubmitting(false);
+    };
+
+    return (
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle>مدیریت موقعیت‌ها</CardTitle>
+                    <CardDescription>استان‌ها و شهرهای سامانه را مدیریت کنید.</CardDescription>
+                </div>
+                 <Button onClick={() => handleOpenDialog('province')}>
+                    <PlusCircle className="ms-2 h-4 w-4" />
+                    افزودن استان جدید
+                </Button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                 {loading ? (
+                    <div className="flex justify-center items-center py-10">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : (
+                    <Accordion type="multiple" className="w-full">
+                        {locations.map((province) => (
+                            <AccordionItem value={province.id} key={province.id}>
+                            <AccordionTrigger className="py-3 px-4 hover:no-underline bg-muted/50 rounded-md">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center gap-2">
+                                        <span>{province.name}</span>
+                                        <Badge variant="secondary">{province.cities.length} شهر</Badge>
+                                    </div>
+                                    <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                                        <Button size="sm" variant="outline" onClick={() => handleOpenDialog('city', null, province.id)}>افزودن شهر</Button>
+                                        <Button size="sm" variant="ghost" onClick={() => handleOpenDialog('province', province)}><Edit className="h-4 w-4"/></Button>
+                                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleDelete(province)}><Trash2 className="h-4 w-4"/></Button>
+                                    </div>
+                                </div>
+                            </AccordionTrigger>
+                            <AccordionContent>
+                                <div className="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                                    {province.cities.map((city) => (
+                                        <div key={city.id} className="text-sm p-2 rounded-md bg-muted/20 flex justify-between items-center group">
+                                            <span>{city.name}</span>
+                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                                                 <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleOpenDialog('city', city, city.provinceId)}><Edit className="h-4 w-4"/></Button>
+                                                 <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(city)}><Trash2 className="h-4 w-4"/></Button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </AccordionContent>
+                            </AccordionItem>
+                        ))}
+                    </Accordion>
+                )}
+            </CardContent>
+
+             {/* Add/Edit Dialog */}
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogContent dir="rtl">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {editingLocation 
+                                ? `ویرایش ${dialogType === 'province' ? 'استان' : 'شهر'}` 
+                                : `افزودن ${dialogType === 'province' ? 'استان' : 'شهر'} جدید`}
+                        </DialogTitle>
+                        <DialogDescription>
+                           {editingLocation ? `نام "${editingLocation.name}" را ویرایش کنید.` : `نام ${dialogType === 'province' ? 'استان' : 'شهر'} جدید را وارد نمایید.`}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={form.handleSubmit(onSubmit)}>
+                        <div className="py-4">
+                            {dialogType === 'city' && !editingLocation && (
+                               <div className="space-y-2 mb-4">
+                                  <Label>استان</Label>
+                                  <p className="font-semibold">{locations.find(p => p.id === selectedProvinceId)?.name}</p>
+                                </div>
+                            )}
+                            <div className="space-y-2">
+                                <Label htmlFor="name">نام</Label>
+                                <Input id="name" {...form.register('name')} autoFocus/>
+                                {form.formState.errors.name && (
+                                    <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
+                                )}
+                            </div>
+                        </div>
+                        <DialogFooter>
+                            <DialogClose asChild>
+                                <Button type="button" variant="outline">انصراف</Button>
+                            </DialogClose>
+                            <Button type="submit" disabled={isSubmitting}>
+                                {isSubmitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                                {editingLocation ? 'ذخیره تغییرات' : 'افزودن'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </Card>
+    );
+}
 
 export default function AdminSettingsPage() {
     const { toast } = useToast();
@@ -337,45 +546,7 @@ export default function AdminSettingsPage() {
         </TabsContent>
         
         <TabsContent value="locations">
-          <Card>
-            <CardHeader>
-              <CardTitle>مدیریت موقعیت‌ها</CardTitle>
-              <CardDescription>استان‌ها و شهرهای سامانه را مدیریت کنید.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                 <Alert>
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertTitle>توجه</AlertTitle>
-                  <AlertDescription>
-                    این بخش فقط برای نمایش است. مدیریت کامل در آینده فعال خواهد شد.
-                  </AlertDescription>
-                </Alert>
-                <div className="flex justify-end">
-                    <Button onClick={handleComingSoon}>افزودن استان/شهر جدید</Button>
-                </div>
-                <Accordion type="multiple" className="w-full">
-                    {IRAN_PROVINCES_CITIES.map((province) => (
-                        <AccordionItem value={province.name} key={province.name}>
-                        <AccordionTrigger className="py-3 px-4 hover:no-underline bg-muted/50 rounded-md">
-                            <div className="flex items-center justify-between w-full">
-                                <span>{province.name}</span>
-                                <Badge variant="secondary">{province.cities.length} شهر</Badge>
-                            </div>
-                        </AccordionTrigger>
-                        <AccordionContent>
-                            <div className="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                                {province.cities.map((city) => (
-                                    <div key={city.name} className="text-sm p-2 rounded-md bg-muted/20">
-                                        {city.name}
-                                    </div>
-                                ))}
-                            </div>
-                        </AccordionContent>
-                        </AccordionItem>
-                    ))}
-                </Accordion>
-            </CardContent>
-          </Card>
+            <LocationManagement />
         </TabsContent>
       </Tabs>
     </div>
