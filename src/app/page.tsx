@@ -19,7 +19,6 @@ import {
   Ticket,
   Users,
   Briefcase,
-  ChevronLeft,
   ArrowLeft,
   PlusCircle,
   Check,
@@ -35,9 +34,7 @@ import 'dayjs/locale/fa';
 import type { Category, FormFieldDefinition } from '@/lib/constants';
 import { useFilters } from '@/contexts/FilterContext';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BookmarkIconButton } from '@/components/ui/bookmark-icon-button';
@@ -45,6 +42,10 @@ import { AddRequestDialog } from '@/components/add-request-dialog';
 import { InteractiveMenu, type InteractiveMenuItem } from '@/components/ui/modern-mobile-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
+import { useMediaQuery } from 'usehooks-ts';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { CategorySelector } from '@/components/category-selector';
+
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -127,26 +128,17 @@ export default function HomePage() {
   const { filters, setFilters } = useFilters();
 
   const [isCategoryPopoverOpen, setCategoryPopoverOpen] = React.useState(false);
-  const [activeCategoryId, setActiveCategoryId] = React.useState<string | null>(null);
+  const [isCategorySheetOpen, setCategorySheetOpen] = React.useState(false);
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
   const [isNotifSubscribing, setIsNotifSubscribing] = React.useState(false);
-  const [isSubscribed, setIsSubscribed] = React.useState(false);
   const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
-  
-  const activeCategory = activeCategoryId
-    ? nestedCategories.find((c) => c.id === activeCategoryId)
-    : null;
+
+  const isDesktop = useMediaQuery('(min-width: 768px)');
     
   const selectedCategory = React.useMemo(() => {
     if (filters.category === 'all') return null;
     return flatCategories.find(c => c.value === filters.category);
   }, [filters.category, flatCategories]);
-
-  React.useEffect(() => {
-    if (!isCategoryPopoverOpen) {
-      setActiveCategoryId(null);
-    }
-  }, [isCategoryPopoverOpen]);
   
   React.useEffect(() => {
     async function fetchSubscriptions() {
@@ -236,22 +228,26 @@ export default function HomePage() {
 
   // Effect for filter changes
   React.useEffect(() => {
-      const categoryIsSubscribed = filters.category ? subscribedCategories.includes(filters.category) : false;
-      setIsSubscribed(categoryIsSubscribed);
       fetchRequests(null, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
   
-  const handleFilterChange = (key: keyof Omit<typeof filters, 'specificFilters' | 'location'>, value: string) => {
+  const handleFilterChange = (key: 'category' | 'sort', value: string) => {
     setFilters(prev => {
-        const newFilters = { ...prev, [key]: value as any };
+        const newFilters = { ...prev, [key]: value };
         if (key === 'category') {
             newFilters.specificFilters = {}; // Reset specific filters on category change
         }
         return newFilters;
     });
-    if (key === 'category') {
+  };
+
+  const handleSelectCategory = (categoryValue: string) => {
+    handleFilterChange('category', categoryValue);
+    if(isDesktop) {
         setCategoryPopoverOpen(false);
+    } else {
+        setCategorySheetOpen(false);
     }
   };
   
@@ -296,6 +292,7 @@ export default function HomePage() {
     }
 
     setIsNotifSubscribing(true);
+    const isCurrentlySubscribed = subscribedCategories.includes(filters.category!);
     try {
         const result = await createNotificationSubscription({
             userId: userProfile.uid,
@@ -303,7 +300,6 @@ export default function HomePage() {
         });
         
         if (result.success) {
-            setIsSubscribed(true);
             if (filters.category && filters.category !== 'all') {
                 setSubscribedCategories(prev => [...new Set([...prev, filters.category!])]);
             }
@@ -312,7 +308,7 @@ export default function HomePage() {
         toast({
             title: result.success ? "موفق" : "توجه",
             description: result.message,
-            variant: result.success ? "default" : "destructive",
+            variant: result.success ? "default" : isCurrentlySubscribed ? "default" : "destructive",
         });
 
     } catch (error) {
@@ -331,6 +327,18 @@ export default function HomePage() {
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
 
+  const isSubscribedToCurrentCategory = filters.category ? subscribedCategories.includes(filters.category) : false;
+
+  const CategoryTriggerButton = (
+    <Button className="bg-primary/90 text-primary-foreground hover:bg-primary shrink-0 rounded-full">
+        <LayoutList className="ms-2 h-4 w-4" />
+        دسته‌بندی‌ها
+        {activeFilterCount > 0 && (
+            <Badge className="bg-background text-primary -me-1 ms-2">{activeFilterCount}</Badge>
+        )}
+    </Button>
+  );
+
   return (
     <div dir="rtl">
       {/* Filter Bar */}
@@ -338,106 +346,37 @@ export default function HomePage() {
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
             <div className="flex items-center gap-2 overflow-x-auto py-2">
                 
-                <Popover open={isCategoryPopoverOpen} onOpenChange={setCategoryPopoverOpen}>
-                    <PopoverTrigger asChild>
-                        <Button className="bg-primary/90 text-primary-foreground hover:bg-primary shrink-0 rounded-full">
-                            <LayoutList className="ms-2 h-4 w-4" />
-                            دسته‌بندی‌ها
-                            {activeFilterCount > 0 && (
-                                <Badge className="bg-background text-primary -me-1 ms-2">{activeFilterCount}</Badge>
-                            )}
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-[90vw] max-w-5xl p-0" dir="rtl" align="start">
-                        <div className="flex">
-                            {/* Main Categories List (Right side in RTL) */}
-                            <div className="w-1/3 max-w-xs border-l border-border/50">
-                                <ScrollArea className="h-[calc(60vh+48px)] p-4">
-                                <ul className="space-y-1">
-                                    <li>
-                                        <button
-                                            onClick={() => handleFilterChange('category', 'all')}
-                                            className="flex items-center justify-between w-full p-3 rounded-md font-semibold hover:bg-muted"
-                                        >
-                                            <span>همه دسته‌ها</span>
-                                            <ChevronLeft className="h-4 w-4" />
-                                        </button>
-                                    </li>
-                                    <Separator className="my-2" />
-                                    {nestedCategories.map((category) => {
-                                        const Icon = categoryIcons[category.slug] || SlidersHorizontal;
-                                        const isActive = category.id === activeCategoryId;
-                                        const isSubscribedTo = subscribedCategories.includes(category.value);
-                                        return (
-                                            <li key={category.id}>
-                                                <button
-                                                    onMouseEnter={() => setActiveCategoryId(category.id)}
-                                                    onClick={() => handleFilterChange('category', category.value)}
-                                                    className={cn(
-                                                        "flex items-center justify-between w-full p-3 rounded-md text-sm transition-colors",
-                                                        isActive ? "bg-muted text-primary font-semibold" : "hover:bg-muted"
-                                                    )}
-                                                >
-                                                    <div className="flex items-center gap-3">
-                                                        <Icon className="h-5 w-5" />
-                                                        <span>{category.name}</span>
-                                                        {isSubscribedTo && <Bell className="h-3 w-3 text-primary" />}
-                                                    </div>
-                                                    <ChevronLeft className="h-4 w-4 text-muted-foreground" />
-                                                </button>
-                                            </li>
-                                        )
-                                    })}
-                                </ul>
-                                </ScrollArea>
-                            </div>
+                {isDesktop ? (
+                    <Popover open={isCategoryPopoverOpen} onOpenChange={setCategoryPopoverOpen}>
+                        <PopoverTrigger asChild>{CategoryTriggerButton}</PopoverTrigger>
+                        <PopoverContent className="w-[90vw] max-w-4xl h-[60vh] p-0" dir="rtl" align="start">
+                            <CategorySelector 
+                                nestedCategories={nestedCategories}
+                                subscribedCategories={subscribedCategories}
+                                onSelectCategory={handleSelectCategory}
+                                categoryIcons={categoryIcons}
+                                isDesktop={true}
+                            />
+                        </PopoverContent>
+                    </Popover>
+                ) : (
+                     <Sheet open={isCategorySheetOpen} onOpenChange={setCategorySheetOpen}>
+                        <SheetTrigger asChild>{CategoryTriggerButton}</SheetTrigger>
+                        <SheetContent side="right" className="w-[85vw] max-w-sm p-0">
+                            <SheetHeader className="p-4 border-b">
+                                <SheetTitle>انتخاب دسته‌بندی</SheetTitle>
+                            </SheetHeader>
+                             <CategorySelector 
+                                nestedCategories={nestedCategories}
+                                subscribedCategories={subscribedCategories}
+                                onSelectCategory={handleSelectCategory}
+                                categoryIcons={categoryIcons}
+                                isDesktop={false}
+                            />
+                        </SheetContent>
+                    </Sheet>
+                )}
 
-                            {/* Subcategories Panel (Left side in RTL) */}
-                            <div className="flex-1 p-6">
-                                {activeCategory ? (
-                                    <ScrollArea className="h-[60vh]">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-8 p-1">
-                                        {activeCategory.subCategories?.map((subCatL2) => {
-                                            const isL2Subscribed = subscribedCategories.includes(subCatL2.value);
-                                            return (
-                                                <div key={subCatL2.id} className="mb-6 break-inside-avoid">
-                                                    <button
-                                                        onClick={() => handleFilterChange('category', subCatL2.value)}
-                                                        className="font-semibold text-foreground hover:text-primary transition-colors w-full mb-3 text-base flex justify-start items-center gap-2"
-                                                    >
-                                                        <span>{subCatL2.name}</span>
-                                                        {isL2Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
-                                                    </button>
-                                                    <ul className="space-y-2.5 text-right">
-                                                        {subCatL2.subCategories?.map((subCatL3) => {
-                                                            const isL3Subscribed = subscribedCategories.includes(subCatL3.value);
-                                                            return (
-                                                                <li key={subCatL3.id}>
-                                                                    <button
-                                                                        onClick={() => handleFilterChange('category', subCatL3.value)}
-                                                                        className="text-sm text-muted-foreground hover:text-primary transition-colors w-full flex justify-start items-center gap-2"
-                                                                    >
-                                                                        <span>{subCatL3.name}</span>
-                                                                        {isL3Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
-                                                                    </button>
-                                                                </li>
-                                                            )
-                                                        })}
-                                                    </ul>
-                                                </div>
-                                            )
-                                        })}
-                                    </div>
-                                    </ScrollArea>
-                                ) : (
-                                    <div className="flex h-full items-center justify-center text-muted-foreground">
-                                        <p>برای مشاهده زیردسته‌ها، موس را روی یک دسته نگه دارید.</p>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </PopoverContent>
-                </Popover>
 
                 <Separator orientation="vertical" className="h-8 mx-1" />
 
@@ -500,20 +439,20 @@ export default function HomePage() {
         <section aria-labelledby="requests-heading" className="flex justify-between items-center mb-6">
           <h1 id="requests-heading" className="text-2xl font-bold">تازه‌ترین نیازها</h1>
           <Button
-            variant={isSubscribed ? "primary" : "outline"}
+            variant={isSubscribedToCurrentCategory ? "default" : "outline"}
             size="sm"
             onClick={handleNotifClick}
-            disabled={isNotifSubscribing || isSubscribed}
+            disabled={isNotifSubscribing || isSubscribedToCurrentCategory}
             className="transition-all rounded-full"
           >
-            {isSubscribed ? (
+            {isSubscribedToCurrentCategory ? (
                 <Check className="ms-2 h-4 w-4" />
             ) : isNotifSubscribing ? (
                 <Loader2 className="ms-2 h-4 w-4 animate-spin" />
             ) : (
                 <Bell className="ms-2 h-4 w-4" />
             )}
-            {isSubscribed ? 'اعلان فعال است' : isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
+            {isSubscribedToCurrentCategory ? 'اعلان فعال است' : isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
           </Button>
         </section>
         
@@ -557,3 +496,4 @@ export default function HomePage() {
     </div>
   );
 }
+
