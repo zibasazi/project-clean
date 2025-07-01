@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { getRequests, getCategories, createNotificationSubscription } from '@/app/actions';
+import { getRequests, getCategories, createNotificationSubscription, getUserNotificationSubscriptions } from '@/app/actions';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -142,6 +142,7 @@ export default function HomePage() {
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
   const [isNotifSubscribing, setIsNotifSubscribing] = React.useState(false);
   const [isSubscribed, setIsSubscribed] = React.useState(false);
+  const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
   
   const activeCategory = activeCategoryId
     ? nestedCategories.find((c) => c.id === activeCategoryId)
@@ -157,6 +158,19 @@ export default function HomePage() {
       setActiveCategoryId(null);
     }
   }, [isCategoryPopoverOpen]);
+  
+  React.useEffect(() => {
+    async function fetchSubscriptions() {
+        if (userProfile) {
+            const subs = await getUserNotificationSubscriptions(userProfile.uid);
+            setSubscribedCategories(subs);
+        } else {
+            setSubscribedCategories([]);
+        }
+    }
+    fetchSubscriptions();
+  }, [userProfile]);
+
 
   const categoryIcons: { [key: string]: React.ElementType } = {
     'real-estate': Home,
@@ -297,6 +311,9 @@ export default function HomePage() {
         
         if (result.success) {
             setIsSubscribed(true);
+            if (filters.category && filters.category !== 'all') {
+                setSubscribedCategories(prev => [...new Set([...prev, filters.category])]);
+            }
         }
 
         toast({
@@ -357,6 +374,7 @@ export default function HomePage() {
                                     {nestedCategories.map((category) => {
                                         const Icon = categoryIcons[category.slug] || SlidersHorizontal;
                                         const isActive = category.id === activeCategoryId;
+                                        const isSubscribedTo = subscribedCategories.includes(category.value);
                                         return (
                                             <li key={category.id}>
                                                 <button
@@ -370,6 +388,7 @@ export default function HomePage() {
                                                     <div className="flex items-center gap-3">
                                                         <Icon className="h-5 w-5" />
                                                         <span>{category.name}</span>
+                                                        {isSubscribedTo && <Bell className="h-3 w-3 text-primary" />}
                                                     </div>
                                                     <ChevronLeft className="h-4 w-4 text-muted-foreground" />
                                                 </button>
@@ -385,28 +404,36 @@ export default function HomePage() {
                                 {activeCategory ? (
                                     <ScrollArea className="h-[60vh]">
                                     <div className="columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-x-8 p-1">
-                                        {activeCategory.subCategories?.map((subCatL2) => (
-                                            <div key={subCatL2.id} className="mb-6 break-inside-avoid">
-                                                <button
-                                                    onClick={() => handleFilterChange('category', subCatL2.value)}
-                                                    className="font-semibold text-foreground hover:text-primary transition-colors text-right w-full mb-3 text-base"
-                                                >
-                                                    {subCatL2.name}
-                                                </button>
-                                                <ul className="space-y-2.5">
-                                                    {subCatL2.subCategories?.map((subCatL3) => (
-                                                        <li key={subCatL3.id}>
-                                                            <button
-                                                                onClick={() => handleFilterChange('category', subCatL3.value)}
-                                                                className="text-sm text-muted-foreground hover:text-primary transition-colors w-full text-right"
-                                                            >
-                                                                {subCatL3.name}
-                                                            </button>
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        ))}
+                                        {activeCategory.subCategories?.map((subCatL2) => {
+                                            const isL2Subscribed = subscribedCategories.includes(subCatL2.value);
+                                            return (
+                                                <div key={subCatL2.id} className="mb-6 break-inside-avoid">
+                                                    <button
+                                                        onClick={() => handleFilterChange('category', subCatL2.value)}
+                                                        className="font-semibold text-foreground hover:text-primary transition-colors text-right w-full mb-3 text-base flex justify-start items-center gap-2"
+                                                    >
+                                                        <span>{subCatL2.name}</span>
+                                                        {isL2Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
+                                                    </button>
+                                                    <ul className="space-y-2.5">
+                                                        {subCatL2.subCategories?.map((subCatL3) => {
+                                                            const isL3Subscribed = subscribedCategories.includes(subCatL3.value);
+                                                            return (
+                                                                <li key={subCatL3.id}>
+                                                                    <button
+                                                                        onClick={() => handleFilterChange('category', subCatL3.value)}
+                                                                        className="text-sm text-muted-foreground hover:text-primary transition-colors w-full text-right flex justify-start items-center gap-2"
+                                                                    >
+                                                                        <span>{subCatL3.name}</span>
+                                                                        {isL3Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
+                                                                    </button>
+                                                                </li>
+                                                            )
+                                                        })}
+                                                    </ul>
+                                                </div>
+                                            )
+                                        })}
                                     </div>
                                     </ScrollArea>
                                 ) : (

@@ -1128,3 +1128,29 @@ export async function createNotificationSubscription(data: NotificationSubscript
         return { success: false, message: "مشکلی در فرآیند ثبت اعلان شما پیش آمد." };
     }
 }
+
+export async function getUserNotificationSubscriptions(userId: string): Promise<string[]> {
+    if (!userId) {
+        return [];
+    }
+    try {
+        const subscriptionsCollection = collection(db, 'notification_subscriptions');
+        const q = query(subscriptionsCollection, where('userId', '==', userId));
+
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            return [];
+        }
+        
+        // Extract just the category from the filters
+        const subscribedCategories = querySnapshot.docs
+            .map(doc => doc.data().filters?.category)
+            .filter(Boolean); // Filter out any undefined/null categories
+
+        return subscribedCategories;
+    } catch (error) {
+        console.error("Error fetching user notification subscriptions:", error);
+        return [];
+    }
+}
