@@ -910,8 +910,6 @@ export async function updateLocation(id: string, name: string): Promise<{ succes
         // A better data model would store cities in the same collection with a provinceId field.
         // For now, the UI should handle passing the provinceId for city updates.
         // This server action assumes the UI will call a more specific update function if needed.
-        // But for a generic one, this is complex.
-        // Let's assume the UI will call a specific `updateCity` if needed.
         // For simplicity, we'll just update the top-level collection.
         // This logic is simplified based on the new UI which will determine the type.
         
@@ -1153,4 +1151,52 @@ export async function getUserNotificationSubscriptions(userId: string): Promise<
         console.error("Error fetching user notification subscriptions:", error);
         return [];
     }
+}
+
+
+// --- USER PROFILE ACTIONS ---
+
+const UpdateProfileSchema = z.object({
+  uid: z.string(),
+  displayName: z.string().min(3, 'نام باید حداقل ۳ کاراکتر باشد.').max(50),
+  username: z.string().min(3, 'نام کاربری باید حداقل ۳ کاراکتر باشد.').max(20).regex(/^[a-z0-9_.]+$/, 'نام کاربری فقط می‌تواند شامل حروف کوچک انگلیسی، اعداد، نقطه و زیرخط باشد.'),
+  bio: z.string().max(160, 'بیوگرافی نمی‌تواند بیشتر از ۱۶۰ کاراکتر باشد.').optional(),
+});
+
+export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema>): Promise<{ success: boolean; message: string }> {
+  const validation = UpdateProfileSchema.safeParse(data);
+  if (!validation.success) {
+    return { success: false, message: validation.error.errors.map(e => e.message).join('\n') };
+  }
+  
+  const { uid, username, ...profileData } = validation.data;
+  
+  try {
+    const userDocRef = doc(db, 'users', uid);
+    const userDoc = await getDoc(userDocRef);
+
+    if (!userDoc.exists()) {
+      return { success: false, message: 'کاربر یافت نشد.' };
+    }
+    
+    // Check for username uniqueness if it has changed
+    if (userDoc.data().username !== username) {
+      const usernameQuery = query(collection(db, 'users'), where('username', '==', username));
+      const querySnapshot = await getDocs(usernameQuery);
+      if (!querySnapshot.empty) {
+        return { success: false, message: 'این نام کاربری قبلاً توسط شخص دیگری انتخاب شده است.' };
+      }
+    }
+    
+    // Update the document
+    await updateDoc(userDocRef, {
+      username,
+      ...profileData,
+    });
+    
+    return { success: true, message: 'پروفایل شما با موفقیت به‌روزرسانی شد.' };
+  } catch (error) {
+    console.error("Error updating user profile:", error);
+    return { success: false, message: 'خطایی در به‌روزرسانی پروفایل رخ داد.' };
+  }
 }

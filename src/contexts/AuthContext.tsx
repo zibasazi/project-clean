@@ -10,16 +10,8 @@ import {
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
+import type { UserProfile } from '@/lib/mock-requests';
 
-export interface UserProfile {
-  uid: string;
-  email: string | null;
-  phoneNumber: string | null;
-  displayName: string | null;
-  photoURL?: string | null;
-  createdAt: number; // Storing as number (milliseconds) for serialization safety
-  role: 'user' | 'business' | 'admin' | 'super-admin';
-}
 
 interface AuthContextType {
   user: FirebaseUser | null;
@@ -68,12 +60,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               defaultDisplayName = authUser.email.split('@')[0];
             }
 
+            // Generate a likely unique username
+            const baseUsername = (authUser.email?.split('@')[0] || `user${Date.now()}`)
+              .toLowerCase()
+              .replace(/[^a-z0-9_]/g, '');
+
             const newUserProfileData = {
               uid: authUser.uid,
               email: authUser.email,
               phoneNumber: authUser.phoneNumber,
               displayName: defaultDisplayName,
               photoURL: authUser.photoURL,
+              username: baseUsername, // Add username
+              bio: '', // Add empty bio
               createdAt: serverTimestamp(),
               role: authUser.email === 'zibasazi.com@gmail.com' ? 'super-admin' : 'user',
             };

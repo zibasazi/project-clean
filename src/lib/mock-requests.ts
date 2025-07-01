@@ -25,6 +25,8 @@ export interface UserProfile {
   phoneNumber: string | null;
   displayName: string | null;
   photoURL?: string | null;
+  username: string; // The unique @id
+  bio?: string;
   createdAt: number; // Storing as number (milliseconds) for serialization safety
   role: 'user' | 'business' | 'admin' | 'super-admin';
 }
