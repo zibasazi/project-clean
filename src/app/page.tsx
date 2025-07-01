@@ -24,7 +24,6 @@ import {
   PlusCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { Dock } from '@/components/ui/dock-two';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import dayjs from 'dayjs';
@@ -41,6 +40,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BookmarkIconButton } from '@/components/ui/bookmark-icon-button';
 import { AddRequestDialog } from '@/components/add-request-dialog';
+import { InteractiveMenu, type InteractiveMenuItem } from '@/components/ui/modern-mobile-menu';
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -275,12 +275,12 @@ export default function HomePage() {
     });
   }
 
-  const dockItems = [
-    { icon: Home, label: 'خانه', onClick: () => window.scrollTo(0, 0) },
-    { icon: Bell, label: 'اعلانات', onClick: () => handleToast('اعلانات') },
-    { icon: PlusCircle, label: 'افزودن', onClick: () => setIsAddRequestDialogOpen(true) },
-    { icon: MessageSquare, label: 'چت', href: '/chat' },
-    { icon: User, label: 'پروفایل', href: '/profile' },
+  const menuItems: InteractiveMenuItem[] = [
+    { label: 'خانه', icon: Home, onClick: () => window.scrollTo(0, 0) },
+    { label: 'اعلانات', icon: Bell, onClick: () => handleNotifClick() },
+    { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
+    { label: 'چت', icon: MessageSquare, href: '/chat' },
+    { label: 'پروفایل', icon: User, href: '/profile' },
   ];
 
   return (
@@ -480,8 +480,8 @@ export default function HomePage() {
         {hasMore && !loading && <div ref={ref} className="h-10" />}
       </div>
 
-       <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center">
-         <Dock items={dockItems} />
+       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
+         <InteractiveMenu items={menuItems} accentColor="hsl(var(--primary))" />
        </div>
 
       <AddRequestDialog 

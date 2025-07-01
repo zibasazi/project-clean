@@ -52,6 +52,13 @@
     --sidebar-accent-foreground: 210 40% 10%;
     --sidebar-border: 208 30% 80%;
     --sidebar-ring: 220 79% 66%;
+    
+    --component-inactive-color: hsl(var(--muted-foreground));
+    --component-bg: hsl(var(--card));
+    --component-shadow: hsl(var(--border));
+    --component-active-bg: hsl(var(--secondary));
+    --component-line-inactive-color: hsl(var(--border));
+    --component-active-color-default: hsl(var(--accent-foreground));
   }
 
   .dark {
@@ -100,6 +107,13 @@
     --sidebar-accent-foreground: 208 100% 97%;
     --sidebar-border: 210 20% 25%;
     --sidebar-ring: 220 79% 66%;
+    
+    --component-inactive-color: hsl(var(--muted-foreground));
+    --component-bg: var(--card);
+    --component-shadow: hsl(var(--border));
+    --component-active-bg: hsl(var(--secondary));
+    --component-line-inactive-color: hsl(var(--muted-foreground));
+    --component-active-color-default: hsl(var(--accent-foreground));
   }
 }
 
@@ -113,5 +127,64 @@
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-headline;
+  }
+}
+
+@layer utilities {
+  @keyframes iconBounce {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    20% {
+      transform: translateY(-0.3em);
+    }
+    40% {
+      transform: translateY(0);
+    }
+    60% {
+      transform: translateY(-0.1em);
+    }
+    80% {
+      transform: translateY(0);
+    }
+  }
+
+  .menu {
+    @apply flex items-center justify-center p-2 backdrop-blur-lg border shadow-lg bg-background/80 border-border rounded-full;
+  }
+  .menu__item {
+    @apply relative flex items-center cursor-pointer bg-transparent border-none rounded-full p-3 transition-colors duration-300 ease-in-out;
+    color: var(--component-inactive-color);
+  }
+  .menu__item.active {
+    color: var(--component-active-color, var(--component-active-color-default));
+  }
+  .menu__item.active .menu__icon {
+    animation: iconBounce 0.6s ease;
+  }
+  .menu__item::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 3px;
+    background-color: var(--component-line-inactive-color);
+    transition: width 0.4s ease;
+    border-radius: 2px;
+  }
+  .menu__item.active::after {
+    width: var(--lineWidth);
+    background-color: var(--component-active-color, var(--component-active-color-default));
+  }
+  .menu__icon {
+    @apply flex items-center justify-center flex-shrink-0 z-10;
+  }
+  .menu__icon .icon {
+    @apply w-6 h-6;
+  }
+  .menu__text {
+    @apply font-semibold text-sm whitespace-nowrap transition-all duration-300 ease-in-out;
   }
 }
