@@ -17,10 +17,9 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CategoryCombobox } from '@/components/ui/category-combobox';
-import ProgressIndicator from '@/components/ui/progress-indicator';
 import Link from 'next/link';
 
 const step1Schema = z.object({
@@ -85,28 +84,6 @@ export default function AddRequestPage() {
     setSelectedCategory(category || null);
   };
   
-  const handleContinue = async () => {
-    const isValid = await form.trigger(['categoryValue', 'title', 'description']);
-    if (isValid) {
-      if (selectedCategory && selectedCategory.specificFields && selectedCategory.specificFields.length > 0) {
-        setStep(2);
-      } else {
-        // If no specific fields, skip to submit
-        onSubmit(form.getValues());
-      }
-    }
-  };
-
-  const handleBack = () => {
-    if (step > 1) {
-      setStep(step - 1);
-    }
-  };
-  
-  const handleSkipOrSubmit = () => {
-      onSubmit(form.getValues());
-  }
-
   const onSubmit = async (data: AddRequestFormValues) => {
     setIsSubmitting(true);
     const category = flatCategories.find(c => c.value === data.categoryValue);
@@ -140,6 +117,26 @@ export default function AddRequestPage() {
     } else {
         toast({ title: "خطا", description: result.message, variant: "destructive" });
         setIsSubmitting(false);
+    }
+  };
+
+  const processStep1 = async () => {
+    const isValid = await form.trigger(['categoryValue', 'title', 'description']);
+    if (isValid) {
+        const currentValues = form.getValues();
+        const category = flatCategories.find(c => c.value === currentValues.categoryValue);
+        if (category && category.specificFields && category.specificFields.length > 0) {
+            setStep(2);
+        } else {
+            // If no specific fields, submit directly
+            await onSubmit(currentValues);
+        }
+    }
+  };
+
+  const handleBack = () => {
+    if (step > 1) {
+      setStep(step - 1);
     }
   };
   
@@ -196,8 +193,8 @@ export default function AddRequestPage() {
                 </Button>
             </div>
 
-            <Card className="w-full shadow-2xl rounded-xl">
-                 <form onSubmit={form.handleSubmit(onSubmit)}>
+            <form onSubmit={form.handleSubmit(onSubmit)}>
+                <Card className="w-full shadow-2xl rounded-xl">
                     <CardHeader>
                         <CardTitle className="text-2xl font-bold">
                            {step === 1 ? 'ثبت نیازمندی جدید' : 'جزئیات بیشتر (اختیاری)'}
@@ -261,25 +258,42 @@ export default function AddRequestPage() {
                             )}
                         </AnimatePresence>
                     </CardContent>
-                 </form>
-            </Card>
-
-            <div className="mt-8 flex justify-center w-full">
-                {isSubmitting ? (
-                    <div className="flex flex-col items-center gap-2 text-primary">
-                        <Loader2 className="w-8 h-8 animate-spin" />
-                        <p>در حال ثبت آگهی...</p>
-                    </div>
-                ) : (
-                    <ProgressIndicator
-                        step={step}
-                        isFirstStep={step === 1}
-                        onContinue={step === 1 ? handleContinue : handleSkipOrSubmit}
-                        onBack={handleBack}
-                        hasSpecifics={!!selectedCategory?.specificFields?.length}
-                    />
-                )}
-            </div>
+                    
+                    <CardFooter className="flex flex-col gap-2 pt-6">
+                        {isSubmitting ? (
+                            <div className="flex flex-col items-center gap-2 text-primary py-4">
+                                <Loader2 className="w-8 h-8 animate-spin" />
+                                <p>در حال ثبت آگهی...</p>
+                            </div>
+                        ) : (
+                            <>
+                                {step === 1 && (
+                                    <Button type="button" onClick={processStep1} className="w-full h-11 text-base">
+                                        ادامه
+                                    </Button>
+                                )}
+                                {step === 2 && (
+                                    <div className="w-full space-y-2">
+                                        <div className="flex w-full gap-2">
+                                            <Button type="button" variant="outline" onClick={handleBack} className="w-1/3 h-11">
+                                                بازگشت
+                                            </Button>
+                                            <Button type="submit" className="flex-grow h-11 text-base">
+                                                ثبت نهایی آگهی
+                                            </Button>
+                                        </div>
+                                        {selectedCategory?.specificFields && selectedCategory.specificFields.length > 0 && (
+                                            <Button type="submit" variant="link" className="w-full text-muted-foreground">
+                                                رد کردن و ثبت آگهی
+                                            </Button>
+                                        )}
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </CardFooter>
+                </Card>
+            </form>
         </div>
     </div>
   );
