@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -143,6 +144,7 @@ export default function HomePage() {
   const [nestedCategories, setNestedCategories] = React.useState<Category[]>([]);
   const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
   const { filters, setFilters } = useFilters();
+  const [searchInputValue, setSearchInputValue] = React.useState('');
 
   const [isCategorySelectorOpen, setCategorySelectorOpen] = React.useState(false);
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
@@ -227,6 +229,7 @@ export default function HomePage() {
       sort: filters.sort,
       location: filters.location === 'کل ایران' ? null : filters.location,
       category: filters.category === 'all' ? null : filters.category,
+      q: filters.q || undefined,
       specificFilters: filters.specificFilters,
     };
     
@@ -285,6 +288,17 @@ export default function HomePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
   
+  // Debounce search input
+  React.useEffect(() => {
+    const handler = setTimeout(() => {
+      setFilters(prev => ({ ...prev, q: searchInputValue }));
+    }, 500); // 500ms delay
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [searchInputValue, setFilters]);
+
   const handleFilterChange = (key: 'category' | 'sort', value: string) => {
     setFilters(prev => {
         const newFilters = { ...prev, [key]: value };
@@ -294,6 +308,15 @@ export default function HomePage() {
         return newFilters;
     });
   };
+  
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchInputValue(e.target.value);
+  };
+
+  const clearSearch = () => {
+    setSearchInputValue('');
+  };
+
 
   const handleSelectCategory = (categoryValue: string) => {
     handleFilterChange('category', categoryValue);
@@ -311,10 +334,12 @@ export default function HomePage() {
   };
   
   const clearAllFilters = () => {
+    setSearchInputValue('');
     setFilters(prev => ({
         ...prev,
         category: 'all',
         sort: 'newest',
+        q: '',
         specificFilters: {},
     }));
   }
@@ -402,7 +427,7 @@ export default function HomePage() {
       {/* Filter Bar */}
       <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
-            <div className="flex items-center gap-2 overflow-x-auto py-2">
+            <div className="flex items-center gap-2 overflow-x-auto py-2 flex-grow">
                 
                 {isDesktop ? (
                     <Popover open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
@@ -419,7 +444,26 @@ export default function HomePage() {
                         </SheetContent>
                     </Sheet>
                 )}
-
+                
+                <div className="relative flex-grow min-w-[200px] max-w-xs">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder="جستجو در عنوان آگهی‌ها..."
+                        value={searchInputValue}
+                        onChange={handleSearchChange}
+                        className="rounded-full ps-4 pe-10"
+                    />
+                    {searchInputValue && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full"
+                            onClick={clearSearch}
+                        >
+                            <X className="h-4 w-4" />
+                        </Button>
+                    )}
+                </div>
 
                 <Separator orientation="vertical" className="h-8 mx-1" />
 
@@ -459,7 +503,7 @@ export default function HomePage() {
                     </div>
                 ))}
                 
-                {activeFilterCount > 0 && (
+                {(activeFilterCount > 0 || filters.q) && (
                   <Button variant="ghost" size="sm" className="text-xs rounded-full" onClick={clearAllFilters}>پاک کردن همه</Button>
                 )}
 

@@ -7,6 +7,7 @@ interface Filters {
   location: string;
   category: string;
   sort: 'newest' | 'oldest';
+  q: string; // Search query
   specificFilters: Record<string, string>;
 }
 
@@ -22,6 +23,7 @@ export const FilterProvider = ({ children }: { children: React.ReactNode }) => {
     location: 'کل ایران',
     category: 'all',
     sort: 'newest',
+    q: '',
     specificFilters: {},
   });
 

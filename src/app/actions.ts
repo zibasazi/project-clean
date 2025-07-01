@@ -137,6 +137,7 @@ const FilterSchema = z.object({
   category: z.string().optional().nullable(),
   location: z.string().optional().nullable(),
   sort: z.enum(['newest', 'oldest']).default('newest'),
+  q: z.string().optional(),
   specificFilters: z.record(z.string()).optional(),
 });
 
@@ -160,45 +161,53 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     if (!validatedParams.success) {
       throw new Error('Invalid request parameters');
     }
-    const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
+    const { lastDocId, category, location, sort, q, specificFilters } = validatedParams.data;
 
     
-    let q: Query = query(requestsCollection, where('status', '==', 'approved'));
+    let dbQuery: Query = query(requestsCollection, where('status', '==', 'approved'));
 
     if (category && category !== 'all') {
-      q = query(
-        q,
+      dbQuery = query(
+        dbQuery,
         where('category', '>=', category),
         where('category', '<=', category + '\uf8ff')
       );
     }
     if (location && location !== 'کل ایران') {
-      q = query(q, where('location', '==', location));
+      dbQuery = query(dbQuery, where('location', '==', location));
+    }
+    
+    if (q) {
+      dbQuery = query(
+        dbQuery,
+        where('title', '>=', q),
+        where('title', '<=', q + '\uf8ff')
+      );
     }
 
     if (specificFilters) {
       for (const key in specificFilters) {
         const value = specificFilters[key];
         if (value && typeof value === 'string' && value.trim() !== '') {
-          q = query(q, where(`specifics.${key}`, '==', value));
+          dbQuery = query(dbQuery, where(`specifics.${key}`, '==', value));
         }
       }
     }
 
     const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
-    q = query(q, orderBy('timestamp', sortOrder));
+    dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
 
     if (lastDocId && lastDocId !== 'mock-cursor') {
       const lastDocRef = doc(db, 'requests', lastDocId);
       const lastDocSnapshot = await getDoc(lastDocRef);
       if (lastDocSnapshot.exists()) {
-        q = query(q, startAfter(lastDocSnapshot));
+        dbQuery = query(dbQuery, startAfter(lastDocSnapshot));
       }
     }
 
-    q = query(q, limit(PAGE_SIZE));
+    dbQuery = query(dbQuery, limit(PAGE_SIZE));
 
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await getDocs(dbQuery);
 
     const requests = querySnapshot.docs.map((docSnapshot) => {
       const data = docSnapshot.data();
