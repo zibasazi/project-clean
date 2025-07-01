@@ -79,7 +79,7 @@ const ChatListItem = ({
 
 export function ChatList({ chats, selectedChatId, onChatSelect, currentUser, isLoading }: ChatListProps) {
   return (
-    <div className="hidden md:flex h-full w-full max-w-xs flex-col border-l border-zinc-700 bg-zinc-900 text-white">
+    <div className="flex h-full w-full flex-col border-l border-zinc-700 bg-zinc-900 text-white">
       <div className="p-3">
         <div className="relative">
           <Input placeholder="جستجو..." className="rounded-full bg-zinc-800 border-zinc-700 text-white placeholder:text-zinc-400 h-9" />

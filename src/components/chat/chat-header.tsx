@@ -10,9 +10,10 @@ import { useToast } from '@/hooks/use-toast';
 
 interface ChatHeaderProps {
   user: UserProfile;
+  onBack?: () => void;
 }
 
-export function ChatHeader({ user }: ChatHeaderProps) {
+export function ChatHeader({ user, onBack }: ChatHeaderProps) {
   const { toast } = useToast();
 
   const handleFeatureClick = () => {
@@ -25,7 +26,7 @@ export function ChatHeader({ user }: ChatHeaderProps) {
   return (
     <div className="flex items-center justify-between p-3 border-b border-zinc-700 bg-zinc-800 text-white">
       <div className="flex items-center gap-3">
-         <Button variant="ghost" size="icon" className="md:hidden">
+         <Button variant="ghost" size="icon" className="md:hidden" onClick={onBack}>
             <ArrowLeft className="h-5 w-5" />
             <span className="sr-only">بازگشت به لیست چت‌ها</span>
         </Button>

@@ -346,7 +346,7 @@ export default function HomePage() {
                             <div className="flex-1 p-6">
                                 {activeCategory ? (
                                     <ScrollArea className="h-[60vh]">
-                                    <div className="columns-2 md:columns-3 lg:columns-4 gap-x-8 p-1">
+                                    <div className="columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-x-8 p-1">
                                         {activeCategory.subCategories?.map((subCatL2) => (
                                             <div key={subCatL2.id} className="mb-6 break-inside-avoid">
                                                 <button
@@ -480,7 +480,7 @@ export default function HomePage() {
         {hasMore && !loading && <div ref={ref} className="h-10" />}
       </div>
 
-       <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center">
+       <div className="fixed bottom-0 left-0 right-0 z-50 flex justify-center md:hidden">
          <Dock items={dockItems} />
        </div>
 

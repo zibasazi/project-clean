@@ -16,9 +16,10 @@ import { db } from '@/lib/firebase';
 interface ChatPanelProps {
   chat: Chat;
   currentUser: UserProfile;
+  onBack?: () => void;
 }
 
-export function ChatPanel({ chat, currentUser }: ChatPanelProps) {
+export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
   const [messages, setMessages] = React.useState<Message[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [replyTo, setReplyTo] = React.useState<Message | null>(null);
@@ -112,7 +113,7 @@ export function ChatPanel({ chat, currentUser }: ChatPanelProps) {
 
   return (
     <div className="flex flex-col h-full bg-zinc-800">
-      <ChatHeader user={chat.companion} />
+      <ChatHeader user={chat.companion} onBack={onBack} />
       <ChatMessagesList
         messages={messages}
         currentUser={currentUser}
