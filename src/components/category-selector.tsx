@@ -2,138 +2,118 @@
 'use client';
 
 import * as React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils';
 import type { Category } from '@/lib/constants';
-import { ChevronLeft, SlidersHorizontal, ArrowLeft } from 'lucide-react';
+import { ChevronLeft, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
 
 interface CategorySelectorProps {
   nestedCategories: Category[];
   onSelectCategory: (categoryValue: string) => void;
   categoryIcons: { [key: string]: React.ElementType };
-  isDesktop: boolean;
 }
 
 export function CategorySelector({
   nestedCategories,
   onSelectCategory,
   categoryIcons,
-  isDesktop,
 }: CategorySelectorProps) {
-  const [activeCategory, setActiveCategory] = React.useState<Category | null>(null);
+  const [history, setHistory] = React.useState<Category[]>([]);
+  const [direction, setDirection] = React.useState(1);
 
-  // Set the first category as active by default
-  React.useEffect(() => {
-    if (nestedCategories.length > 0 && !activeCategory) {
-      setActiveCategory(nestedCategories[0]);
+  const currentParent = history.length > 0 ? history[history.length - 1] : null;
+  const categoriesToShow = currentParent ? currentParent.subCategories ?? [] : nestedCategories;
+  const title = currentParent ? currentParent.name : "همه دسته‌بندی‌ها";
+
+  const handleSelect = (category: Category) => {
+    if (category.subCategories && category.subCategories.length > 0) {
+      setDirection(1);
+      setHistory(prev => [...prev, category]);
+    } else {
+      onSelectCategory(category.value);
     }
-  }, [nestedCategories, activeCategory]);
+  };
 
-  const handleSetActiveCategory = (category: Category) => {
-    setActiveCategory(category);
+  const handleSelectCurrent = () => {
+    onSelectCategory(currentParent?.value || 'all');
+  };
+
+  const handleBack = () => {
+    setDirection(-1);
+    setHistory(prev => prev.slice(0, -1));
   };
   
-  const MainCategoryButton = ({ category }: { category: Category }) => {
-    const Icon = categoryIcons[category.slug] || SlidersHorizontal;
-    const isActive = category.id === activeCategory?.id;
-
-    return (
+  const FADE_IN_VARIANTS = {
+    initial: (direction: number) => ({ opacity: 0, x: direction > 0 ? '50%' : '-50%' }),
+    animate: { opacity: 1, x: 0 },
+    exit: (direction: number) => ({ opacity: 0, x: direction > 0 ? '-50%' : '50%' }),
+  };
+  
+  const ListView = ({ categories, parent }: { categories: Category[], parent: Category | null }) => (
+    <div className="flex flex-col">
       <button
-        onMouseEnter={isDesktop ? () => handleSetActiveCategory(category) : undefined}
-        onClick={() => handleSetActiveCategory(category)}
-        className={cn(
-          "flex items-center justify-between w-full p-3 rounded-md text-sm transition-colors text-right",
-          isActive ? "bg-muted text-primary font-semibold" : "hover:bg-muted"
-        )}
+        onClick={handleSelectCurrent}
+        className="flex w-full items-center p-4 text-left transition-colors hover:bg-muted text-primary font-semibold"
       >
-        <div className="flex items-center gap-3">
-          <Icon className="h-5 w-5" />
-          <span className="truncate">{category.name}</span>
-        </div>
-        <ChevronLeft className="h-4 w-4 text-muted-foreground shrink-0" />
+        همه آگهی‌های {parent ? parent.name : 'دسته‌بندی‌ها'}
       </button>
-    )
-  }
+      <Separator />
+
+      {categories.map((category) => {
+        const Icon = parent === null ? categoryIcons[category.slug] : undefined;
+        const hasSubcategories = category.subCategories && category.subCategories.length > 0;
+        
+        return (
+          <React.Fragment key={category.id}>
+            <button
+              onClick={() => handleSelect(category)}
+              className="flex w-full items-center justify-between p-4 text-left transition-colors hover:bg-muted"
+            >
+              <div className="flex items-center gap-3">
+                <span className="font-medium">{category.name}</span>
+                {Icon && <Icon className="h-5 w-5 text-muted-foreground" />}
+              </div>
+              {hasSubcategories && <ChevronLeft className="h-5 w-5 text-muted-foreground" />}
+            </button>
+            <Separator />
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
 
   return (
-    <div className="flex w-full h-full">
-      {/* Right Panel (Main Categories) */}
-      <div className="w-1/3 max-w-[240px] border-l border-border/50">
-        <ScrollArea className="h-full p-2">
-          <div className="space-y-1">
-            <Button
-                variant="ghost"
-                onClick={() => onSelectCategory('all')}
-                className="flex items-center justify-between w-full p-3 font-semibold text-sm"
-              >
-                <span>همه آگهی‌ها</span>
-                <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <Separator className="my-2" />
-            {nestedCategories.map((category) => (
-              <div key={category.id}>
-                <MainCategoryButton category={category} />
-              </div>
-            ))}
-          </div>
-        </ScrollArea>
-      </div>
+    <div className="flex h-full w-full flex-col overflow-hidden">
+        <div className="flex flex-shrink-0 items-center border-b p-2">
+            {history.length > 0 && (
+                <Button variant="ghost" size="icon" onClick={handleBack} aria-label="بازگشت">
+                    <ArrowRight className="h-5 w-5" />
+                </Button>
+            )}
+            <h3 className="flex-1 text-center text-lg font-bold">{title}</h3>
+            {history.length === 0 && <div className="w-10 h-10" />}
+        </div>
 
-      {/* Left Panel (Subcategories) - Redesigned */}
-      <div className="flex-1 flex flex-col bg-background/50">
-        <ScrollArea className="flex-grow p-6">
-          {activeCategory ? (
-            <div className="space-y-6">
-                 <Button 
-                    variant="link" 
-                    className="w-full justify-start text-lg font-bold p-0 h-auto text-foreground hover:text-primary hover:no-underline"
-                    onClick={() => onSelectCategory(activeCategory.value)}
-                 >
-                    همه آگهی‌های {activeCategory.name}
-                 </Button>
-                 <Separator/>
-                 
-                 {activeCategory.subCategories && activeCategory.subCategories.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
-                         {activeCategory.subCategories.map((subCatL2) => (
-                            <div key={subCatL2.id} className="space-y-3 flex flex-col items-start">
-                                <Button
-                                    variant="ghost"
-                                    onClick={() => onSelectCategory(subCatL2.value)}
-                                    className="text-base font-semibold hover:text-primary justify-start h-auto p-0 w-full text-right"
-                                >
-                                    {subCatL2.name}
-                                </Button>
-                                <div className="flex flex-col items-start space-y-2">
-                                    {subCatL2.subCategories?.map((subCatL3) => (
-                                    <Button
-                                        key={subCatL3.id}
-                                        variant="ghost"
-                                        onClick={() => onSelectCategory(subCatL3.value)}
-                                        className="text-sm text-muted-foreground hover:text-primary justify-start h-auto p-0 w-full text-right"
-                                    >
-                                        {subCatL3.name}
-                                    </Button>
-                                    ))}
-                                </div>
-                            </div>
-                         ))}
-                    </div>
-                ) : (
-                    <div className="flex h-full items-center justify-center text-muted-foreground p-6">
-                        <p>برای این دسته، زیرشاخه‌ای تعریف نشده است.</p>
-                    </div>
-                )}
-            </div>
-          ) : (
-            <div className="flex h-full items-center justify-center text-muted-foreground p-6">
-              <p>برای مشاهده زیردسته‌ها، یک دسته را انتخاب کنید.</p>
-            </div>
-          )}
-        </ScrollArea>
-      </div>
+        <div className="relative flex-1">
+            <AnimatePresence initial={false} custom={direction}>
+                <motion.div
+                    key={currentParent?.id || 'root'}
+                    custom={direction}
+                    variants={FADE_IN_VARIANTS}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    transition={{ type: 'tween', ease: 'easeInOut', duration: 0.3 }}
+                    className="absolute inset-0 h-full w-full"
+                >
+                    <ScrollArea className="h-full">
+                       <ListView categories={categoriesToShow} parent={currentParent} />
+                    </ScrollArea>
+                </motion.div>
+            </AnimatePresence>
+        </div>
     </div>
   );
 }

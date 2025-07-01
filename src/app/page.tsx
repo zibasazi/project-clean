@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInView } from 'react-intersection-observer';
 import { 
-  Home, MessageSquare, User, Bell, Loader2, ArrowUpDown, X, SlidersHorizontal,
+  Home, MessageSquare, User, Bell, Loader2, ArrowUpDown, X,
   Car,
   Laptop,
   Armchair,
@@ -349,27 +349,22 @@ export default function HomePage() {
                 {isDesktop ? (
                     <Popover open={isCategoryPopoverOpen} onOpenChange={setCategoryPopoverOpen}>
                         <PopoverTrigger asChild>{CategoryTriggerButton}</PopoverTrigger>
-                        <PopoverContent className="w-[90vw] max-w-4xl h-[60vh] p-0" dir="rtl" align="start">
+                        <PopoverContent className="w-[90vw] max-w-xl h-[70vh] p-0" dir="rtl" align="start">
                             <CategorySelector 
                                 nestedCategories={nestedCategories}
                                 onSelectCategory={handleSelectCategory}
                                 categoryIcons={categoryIcons}
-                                isDesktop={true}
                             />
                         </PopoverContent>
                     </Popover>
                 ) : (
                      <Sheet open={isCategorySheetOpen} onOpenChange={setCategorySheetOpen}>
                         <SheetTrigger asChild>{CategoryTriggerButton}</SheetTrigger>
-                        <SheetContent side="right" className="w-[85vw] max-w-sm p-0">
-                            <SheetHeader className="p-4 border-b">
-                                <SheetTitle>انتخاب دسته‌بندی</SheetTitle>
-                            </SheetHeader>
-                             <CategorySelector 
+                        <SheetContent side="right" className="w-full max-w-md p-0">
+                            <CategorySelector 
                                 nestedCategories={nestedCategories}
                                 onSelectCategory={handleSelectCategory}
                                 categoryIcons={categoryIcons}
-                                isDesktop={false}
                             />
                         </SheetContent>
                     </Sheet>
