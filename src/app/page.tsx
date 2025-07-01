@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { getRequests, getCategories } from '@/app/actions';
+import { getRequests, getCategories, createNotificationSubscription } from '@/app/actions';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -19,7 +19,6 @@ import {
   Users,
   Briefcase,
   ChevronLeft,
-  AlertCircle,
   ArrowLeft,
   PlusCircle,
 } from 'lucide-react';
@@ -41,6 +40,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { BookmarkIconButton } from '@/components/ui/bookmark-icon-button';
 import { AddRequestDialog } from '@/components/add-request-dialog';
 import { InteractiveMenu, type InteractiveMenuItem } from '@/components/ui/modern-mobile-menu';
+import { useAuth } from '@/hooks/useAuth';
+import { useAuthModal } from '@/hooks/useAuthModal';
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -122,6 +123,9 @@ function RequestCardSkeleton() {
 
 export default function HomePage() {
   const { toast } = useToast();
+  const { userProfile } = useAuth();
+  const { openAuthModal } = useAuthModal();
+  
   const [requests, setRequests] = React.useState<RequestData[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [hasMore, setHasMore] = React.useState(true);
@@ -135,6 +139,7 @@ export default function HomePage() {
   const [isCategoryPopoverOpen, setCategoryPopoverOpen] = React.useState(false);
   const [activeCategoryId, setActiveCategoryId] = React.useState<string | null>(null);
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
+  const [isNotifSubscribing, setIsNotifSubscribing] = React.useState(false);
   
   const activeCategory = activeCategoryId
     ? nestedCategories.find((c) => c.id === activeCategoryId)
@@ -260,20 +265,46 @@ export default function HomePage() {
   const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + 
                              (filters.location !== 'همه ایران' ? 1 : 0) +
                              Object.values(filters.specificFilters || {}).filter(Boolean).length;
-
-  const handleToast = (feature: string) => {
-    toast({
-      title: 'قابلیت در حال توسعه',
-      description: `ویژگی "${feature}" به زودی اضافه خواهد شد.`,
-    });
-  };
   
-  const handleNotifClick = () => {
-    toast({
-        title: "قابلیت در حال توسعه",
-        description: "سیستم اعلان‌ها (نوتیف) به زودی فعال خواهد شد. شما می‌توانید برای فیلترهای موردنظرتان اشتراک ایجاد کنید تا از آگهی‌های جدید باخبر شوید."
-    });
-  }
+  const handleNotifClick = async () => {
+    if (!userProfile) {
+      openAuthModal();
+      return;
+    }
+
+    const hasActiveFilters = filters.category !== 'all' || 
+                             filters.location !== 'همه ایران' || 
+                             Object.values(filters.specificFilters || {}).filter(Boolean).length > 0;
+
+    if (!hasActiveFilters) {
+        toast({
+            title: "راهنمایی",
+            description: "ابتدا حداقل یک فیلتر (دسته، موقعیت و...) را انتخاب کنید، سپس برای آن اعلان بسازید.",
+            variant: "default"
+        });
+        return;
+    }
+
+    setIsNotifSubscribing(true);
+    try {
+        const result = await createNotificationSubscription({
+            userId: userProfile.uid,
+            filters: filters,
+        });
+        
+        toast({
+            title: result.success ? "موفق" : "توجه",
+            description: result.message,
+            variant: result.success ? "default" : "destructive",
+        });
+
+    } catch (error) {
+        console.error("Subscription error:", error);
+        toast({ title: "خطا", description: "مشکلی در ثبت اعلان پیش آمد.", variant: "destructive" });
+    } finally {
+        setIsNotifSubscribing(false);
+    }
+  };
 
   const menuItems: InteractiveMenuItem[] = [
     { label: 'خانه', icon: Home, onClick: () => window.scrollTo(0, 0) },
@@ -442,9 +473,18 @@ export default function HomePage() {
                     {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
                 </Button>
                 
-                <Button variant="outline" className="rounded-full shrink-0" onClick={handleNotifClick}>
-                    <Bell className="ms-2 h-4 w-4" />
-                    نوتیف
+                <Button 
+                    variant="outline" 
+                    className="rounded-full shrink-0" 
+                    onClick={handleNotifClick}
+                    disabled={isNotifSubscribing}
+                >
+                    {isNotifSubscribing ? (
+                        <Loader2 className="ms-2 h-4 w-4 animate-spin" />
+                    ) : (
+                        <Bell className="ms-2 h-4 w-4" />
+                    )}
+                    {isNotifSubscribing ? 'در حال ثبت...' : 'نوتیف'}
                 </Button>
             </div>
         </div>

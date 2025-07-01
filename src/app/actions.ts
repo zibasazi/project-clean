@@ -1068,3 +1068,50 @@ export async function sendMessage(data: SendMessageData): Promise<{ success: boo
         return { success: false, error: "Failed to send message." };
     }
 }
+
+
+// --- NOTIFICATION ACTIONS ---
+
+const NotificationSubscriptionSchema = z.object({
+    userId: z.string(),
+    filters: FilterSchema.omit({ lastDocId: true }),
+});
+type NotificationSubscriptionData = z.infer<typeof NotificationSubscriptionSchema>;
+
+export async function createNotificationSubscription(data: NotificationSubscriptionData): Promise<{ success: boolean; message: string }> {
+    const validation = NotificationSubscriptionSchema.safeParse(data);
+    if (!validation.success) {
+        console.error("Invalid notification subscription data:", validation.error);
+        return { success: false, message: "اطلاعات ارسال شده برای ثبت اعلان نامعتبر است." };
+    }
+
+    const { userId, filters } = validation.data;
+    const subscriptionsCollection = collection(db, 'notification_subscriptions');
+
+    try {
+        // Check for existing identical subscription for this user
+        const q = query(
+            subscriptionsCollection, 
+            where('userId', '==', userId), 
+            where('filters', '==', filters)
+        );
+        const existingSubscription = await getDocs(q);
+
+        if (!existingSubscription.empty) {
+            return { success: false, message: "شما قبلاً برای این مجموعه فیلتر، اعلان ثبت کرده‌اید." };
+        }
+
+        // Add new subscription
+        await addDoc(subscriptionsCollection, {
+            userId,
+            filters,
+            createdAt: serverTimestamp(),
+        });
+
+        return { success: true, message: "اشتراک شما برای دریافت اعلان ثبت شد. به محض یافتن آگهی جدید، به شما اطلاع داده خواهد شد." };
+
+    } catch (error) {
+        console.error("Error creating notification subscription:", error);
+        return { success: false, message: "مشکلی در فرآیند ثبت اعلان شما پیش آمد." };
+    }
+}
