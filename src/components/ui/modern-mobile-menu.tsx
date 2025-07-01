@@ -3,9 +3,9 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { AnimatePresence, motion } from 'framer-motion';
 
 export interface InteractiveMenuItem {
   label: string;
@@ -17,7 +17,6 @@ export interface InteractiveMenuItem {
 const defaultAccentColor = 'var(--component-active-color-default)';
 
 export const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentColor?: string }> = ({ items = [], accentColor }) => {
-  const router = useRouter();
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
@@ -62,6 +61,14 @@ export const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentCol
       return { '--component-active-color': activeColor } as React.CSSProperties;
   }, [accentColor]);
 
+  const spanVariants = {
+      initial: { width: 0, opacity: 0 },
+      animate: { width: "auto", opacity: 1 },
+      exit: { width: 0, opacity: 0 },
+  };
+
+  const transition = { delay: 0.1, type: "spring", bounce: 0, duration: 0.6 };
+
   return (
     <nav
       className="menu"
@@ -83,14 +90,23 @@ export const InteractiveMenu: React.FC<{ items: InteractiveMenuItem[], accentCol
         const content = (
             <>
                 <div className="menu__icon">
-                <IconComponent className="icon" />
+                  <IconComponent className="icon" />
                 </div>
-                <strong
-                className={`menu__text ${isActive ? 'active' : ''}`}
-                ref={(el) => (textRefs.current[index] = el)}
-                >
-                {item.label}
-                </strong>
+                <AnimatePresence>
+                    {isActive && (
+                        <motion.strong
+                            variants={spanVariants}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            transition={transition}
+                            className="menu__text active overflow-hidden"
+                            ref={(el) => (textRefs.current[index] = el)}
+                        >
+                            {item.label}
+                        </motion.strong>
+                    )}
+                </AnimatePresence>
             </>
         );
 
