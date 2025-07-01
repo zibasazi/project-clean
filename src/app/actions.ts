@@ -529,7 +529,6 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
                   { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
                   { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
               ]},
-              { name: 'year', label: 'سال ساخت', type: 'number', placeholder: 'مثلاً: ۱۳۸۸' },
             ]
           },
           { 
@@ -555,7 +554,6 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
                   { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
                   { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
               ]},
-              { name: 'floor', label: 'طبقه', type: 'number', placeholder: 'مثلاً: ۳'},
             ]
           },
           { 
@@ -563,7 +561,6 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
             slug: 'villa-rent',
              specificFields: [
               { name: 'buildingArea', label: 'متراژ بنا (متر)', type: 'number', placeholder: 'مثلاً: ۲۵۰' },
-              { name: 'landArea', label: 'متراژ زمین (متر)', type: 'number', placeholder: 'مثلاً: ۱۰۰۰' },
               { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
                   { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
                   { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
@@ -572,6 +569,33 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
           },
         ],
       },
+      {
+        name: 'فروش اداری و تجاری',
+        slug: 'commercial-sale',
+        subCategories: [
+            { name: 'دفتر کار، اتاق اداری و مطب', slug: 'office-sale' },
+            { name: 'مغازه و غرفه', slug: 'shop-sale' },
+            { name: 'صنعتی، کشاورزی و تجاری', slug: 'industrial-sale' }
+        ]
+      },
+      {
+        name: 'اجاره اداری و تجاری',
+        slug: 'commercial-rent',
+        subCategories: [
+            { name: 'دفتر کار، اتاق اداری و مطب', slug: 'office-rent' },
+            { name: 'مغازه و غرفه', slug: 'shop-rent' },
+            { name: 'صنعتی، کشاورزی و تجاری', slug: 'industrial-rent' }
+        ]
+      },
+      {
+        name: 'خدمات املاک',
+        slug: 'real-estate-services',
+        subCategories: [
+            { name: 'آژانس املاک', slug: 'agency' },
+            { name: 'مشارکت در ساخت', slug: 'construction-partnership' },
+            { name: 'پیش‌فروش', slug: 'pre-sale' }
+        ]
+      }
     ],
   },
   {
@@ -594,11 +618,20 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
                 },
                 { name: 'سنگین', slug: 'car-heavy' },
                 { name: 'کلاسیک', slug: 'car-classic' },
+                { name: 'اجاره‌ای', slug: 'car-rental' },
             ]
         },
-        { name: 'موتورسیکلت', slug: 'motorcycle' },
-        { name: 'قطعات یدکی', slug: 'spare-parts' },
-        { name: 'قایق', slug: 'boat' }
+        { 
+            name: 'موتورسیکلت', 
+            slug: 'motorcycle',
+            specificFields: [
+                { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: هوندا' },
+                { name: 'model', label: 'مدل', type: 'text', placeholder: 'مثلاً: کلیک' },
+                { name: 'mileage', label: 'کارکرد (کیلومتر)', type: 'number', placeholder: 'مثلاً: ۲۰۰۰۰' },
+            ]
+        },
+        { name: 'قطعات یدکی و لوازم جانبی', slug: 'spare-parts' },
+        { name: 'قایق و لوازم جانبی', slug: 'boat' }
     ]
   },
   {
@@ -616,7 +649,6 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
                     { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Apple' },
                     { name: 'storage', label: 'حافظه داخلی', type: 'text', placeholder: 'مثلاً: 256GB' },
                     { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 8GB' },
-                    { name: 'color', label: 'رنگ', type: 'text', placeholder: 'مثلاً: Deep Purple' },
                   ]
                 },
                 { name: 'تبلت', slug: 'tablet' },
@@ -635,43 +667,110 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
                     { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Asus' },
                     { name: 'cpu', label: 'پردازنده', type: 'text', placeholder: 'مثلاً: Core i7' },
                     { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 16GB' },
-                    { name: 'storage', label: 'حافظه داخلی', type: 'text', placeholder: 'مثلاً: 1TB SSD' },
                   ]
                 },
                 { name: 'قطعات و لوازم جانبی', slug: 'computer-parts' },
             ]
         },
-        { name: 'کنسول بازی', slug: 'game-console' },
+        { 
+            name: 'کنسول، بازی‌ ویدئویی و آنلاین', 
+            slug: 'game-console',
+            specificFields: [
+                { name: 'platform', label: 'پلتفرم', type: 'select', options: [
+                    { value: 'ps5', label: 'PlayStation 5' },
+                    { value: 'ps4', label: 'PlayStation 4' },
+                    { value: 'xbox', label: 'Xbox' },
+                    { value: 'nintendo', label: 'Nintendo Switch' },
+                    { value: 'pc', label: 'PC' },
+                ]}
+            ]
+        },
+        { name: 'صوتی و تصویری', slug: 'audio-video' },
+        { name: 'دوربین عکاسی و فیلم‌برداری', slug: 'camera' },
     ]
   },
-  { name: 'مربوط به خانه', slug: 'home-appliances' },
+  {
+    name: 'مربوط به خانه',
+    slug: 'home-appliances',
+    subCategories: [
+        {
+            name: 'وسایل آشپزخانه',
+            slug: 'kitchen-appliances',
+            subCategories: [
+                { name: 'یخچال و فریزر', slug: 'refrigerator' },
+                { name: 'ماشین لباسشویی و ظرفشویی', slug: 'washing-machine' },
+                { name: 'اجاق گاز و مایکروویو', slug: 'stove-microwave' },
+                { name: 'لوازم پخت و پز', slug: 'cooking-utensils' },
+            ]
+        },
+        {
+            name: 'مبلمان و دکوراسیون',
+            slug: 'furniture-decor',
+            subCategories: [
+                { name: 'مبل و صندلی', slug: 'sofa-chair' },
+                { name: 'میز و کمد', slug: 'table-closet' },
+                { name: 'نور و روشنایی', slug: 'lighting' },
+                { name: 'تزیینی و آثار هنری', slug: 'decorative-art' },
+            ]
+        },
+        { name: 'فرش و موکت', slug: 'rugs' },
+        { name: 'لوازم ساختمانی و صنعتی', slug: 'building-industrial' }
+    ]
+  },
   {
     name: 'خدمات',
     slug: 'services',
     subCategories: [
-        { name: 'نظافت', slug: 'cleaning' }
+        { name: 'نظافت', slug: 'cleaning' },
+        { name: 'تعمیرات', slug: 'repairs' },
+        { name: 'حمل و نقل', slug: 'transportation' },
+        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
+        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
+        { name: 'آموزش', slug: 'education' },
     ]
   },
   {
     name: 'وسایل شخصی',
     slug: 'personal-items',
     subCategories: [
-        { name: 'کیف، کفش و لباس', slug: 'clothing' }
+        { name: 'کیف، کفش و لباس', slug: 'clothing' },
+        { name: 'زیورآلات و ساعت', slug: 'jewelry-watches' },
+        { name: 'آرایشی، بهداشتی و درمانی', slug: 'cosmetics-health' },
+        { name: 'کودک و نوزاد', slug: 'kids-baby' },
     ]
   },
   {
     name: 'سرگرمی و فراغت',
     slug: 'entertainment',
     subCategories: [
-        { name: 'کتاب و مجله', slug: 'books' }
+        { name: 'کتاب و مجله', slug: 'books' },
+        { name: 'بلیط (کنسرت، سینما و...)' , slug: 'tickets' },
+        { name: 'تور و چارتر', slug: 'tours' },
+        { name: 'ورزش و تناسب اندام', slug: 'sports-fitness' },
+        { name: 'حیوانات خانگی', slug: 'pets' },
+        { name: 'آلات موسیقی', slug: 'musical-instruments' },
     ]
   },
-  { name: 'اجتماعی', slug: 'social' },
+  { 
+    name: 'اجتماعی', 
+    slug: 'social',
+    subCategories: [
+        { name: 'رویداد', slug: 'events' },
+        { name: 'داوطلبانه', slug: 'volunteering' },
+        { name: 'گم‌شده‌ها', slug: 'lost-found' },
+    ]
+  },
   {
     name: 'استخدام و کاریابی',
     slug: 'jobs',
     subCategories: [
-      { name: 'رایانه و فناوری اطلاعات', slug: 'it' }
+      { name: 'اداری و مدیریت', slug: 'admin-management' },
+      { name: 'رایانه و فناوری اطلاعات', slug: 'it' },
+      { name: 'مالی و حسابداری و حقوقی', slug: 'finance-legal' },
+      { name: 'بازاریابی و فروش', slug: 'marketing-sales' },
+      { name: 'فنی و مهندسی', slug: 'engineering' },
+      { name: 'هنر و رسانه', slug: 'art-media' },
+      { name: 'درمانی، زیبایی و بهداشتی', slug: 'health-beauty' },
     ]
   },
 ];
