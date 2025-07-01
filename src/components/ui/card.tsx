@@ -1,25 +1,20 @@
-
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
-import { LiquidGlass } from "./liquid-glass";
 
 const Card = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, children, ...props }, ref) => (
+>(({ className, ...props }, ref) => (
   <div
     ref={ref}
     className={cn(
-      "relative rounded-lg text-card-foreground shadow-sm overflow-hidden",
+      "rounded-lg border bg-card text-card-foreground shadow-sm backdrop-blur-sm",
       className
     )}
     {...props}
-  >
-    <LiquidGlass className="absolute inset-0 size-full z-[-1] rounded-lg" />
-    <div className="relative z-0">{children}</div>
-  </div>
-));
+  />
+))
 Card.displayName = "Card"
 
 const CardHeader = React.forwardRef<

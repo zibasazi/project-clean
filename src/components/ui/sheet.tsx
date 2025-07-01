@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -7,7 +6,6 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { LiquidGlass } from "./liquid-glass"
 
 const Sheet = SheetPrimitive.Root
 
@@ -63,11 +61,10 @@ const SheetContent = React.forwardRef<
     <SheetOverlay />
     <SheetPrimitive.Content
       ref={ref}
-      className={cn(sheetVariants({ side }), "overflow-hidden", className)}
+      className={cn(sheetVariants({ side }), "bg-card", className)}
       {...props}
     >
-        <LiquidGlass className="absolute inset-0 size-full z-[-1]" />
-        <div className="relative z-0 h-full">{children}</div>
+        {children}
         <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary z-10">
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
