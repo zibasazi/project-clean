@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -69,7 +70,8 @@ export const LiquidGlass = React.forwardRef<HTMLDivElement, React.ComponentProps
         const feImageRef = useRef<SVGFEImageElement | null>(null);
         const feDisplacementMapRef = useRef<SVGFEDisplacementMapElement | null>(null);
 
-        const filterId = useRef(`liquid-glass-${Math.random().toString(36).substr(2, 9)}`);
+        const uniqueId = React.useId();
+        const filterId = `liquid-glass-${uniqueId}`;
     
         const updateShader = useCallback(() => {
             if (
@@ -186,7 +188,7 @@ export const LiquidGlass = React.forwardRef<HTMLDivElement, React.ComponentProps
                 >
                     <defs>
                         <filter
-                            id={filterId.current}
+                            id={filterId}
                             filterUnits="userSpaceOnUse"
                             colorInterpolationFilters="sRGB"
                             x="0"
@@ -198,12 +200,12 @@ export const LiquidGlass = React.forwardRef<HTMLDivElement, React.ComponentProps
                                 ref={feImageRef}
                                 width={width}
                                 height={height}
-                                result={filterId.current + "_map"}
+                                result={filterId + "_map"}
                             />
                             <feDisplacementMap
                                 ref={feDisplacementMapRef}
                                 in="SourceGraphic"
-                                in2={filterId.current + "_map"}
+                                in2={filterId + "_map"}
                                 xChannelSelector="R"
                                 yChannelSelector="G"
                                 scale="0"
@@ -215,7 +217,7 @@ export const LiquidGlass = React.forwardRef<HTMLDivElement, React.ComponentProps
                 <div
                     ref={combinedRef}
                     style={{
-                        filter: `url(#${filterId.current}) blur(0.25px) contrast(1.2) brightness(1.05) saturate(1.1)`,
+                        filter: `url(#${filterId}) blur(0.25px) contrast(1.2) brightness(1.05) saturate(1.1)`,
                         boxShadow: "0 4px 8px rgba(0, 0, 0, 0.25), 0 -10px 25px inset rgba(0, 0, 0, 0.15)",
                     }}
                     className={cn(
