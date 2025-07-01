@@ -1,28 +1,9 @@
-'use client';
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, User, Package, Rocket, Shield } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Separator } from '@/components/ui/separator';
-import type { Request as RequestData } from '@/lib/mock-requests';
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
-} from '@/components/ui/select';
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
-import { useToast } from '@/hooks/use-toast';
-import { Skeleton } from '@/components/ui/skeleton';
-import ProfileClientPage from './ProfileClientPage';
 import type { Metadata } from 'next';
 import { getUserRequests } from '@/app/actions';
+import ProfileClientPage from './ProfileClientPage';
 
+// MOCK_USER is a placeholder. In a real app, user data should be fetched from a server session.
 const MOCK_USER = {
     uid: 'mock-user-id-12345',
     displayName: 'کاربر تستی',
@@ -30,18 +11,22 @@ const MOCK_USER = {
     photoURL: 'https://placehold.co/128x128.png',
 };
 
+// Metadata must be exported from a Server Component. 
+// By removing 'use client', this file becomes a valid place for this export.
 export const metadata: Metadata = {
   title: `پروفایل کاربری - ${MOCK_USER.displayName}`,
   description: `صفحه پروفایل و مدیریت آگهی‌های کاربر ${MOCK_USER.displayName} در نیازفایندر.`,
   robots: {
-    index: false, // Don't index profile pages by default
+    index: false,
     follow: true,
   }
 };
 
+// This is now a pure Server Component.
 export default async function ProfilePage() {
-    // Fetch user requests on the server
+    // Fetch user requests on the server using the mock user's ID.
     const requests = await getUserRequests(MOCK_USER.uid);
 
+    // Pass the server-fetched data to the client component for rendering.
     return <ProfileClientPage initialRequests={requests} />;
 }
