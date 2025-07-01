@@ -104,17 +104,17 @@ export function CategorySelector({
       <div className="flex-1">
         <ScrollArea className="h-full">
           {activeCategory ? (
-            <div className="flex flex-row flex-wrap items-start content-start p-6">
+            <div className="grid grid-flow-col auto-cols-max gap-x-8 p-6">
               {activeCategory.subCategories?.map((subCatL2) => {
                 const isL2Subscribed = subscribedCategories.includes(subCatL2.value);
                 return (
-                  <div key={subCatL2.id} className="w-1/2 md:w-1/3 lg:w-1/4 p-2 break-inside-avoid-column">
+                  <div key={subCatL2.id} className="space-y-3">
                     <button
                       onClick={() => onSelectCategory(subCatL2.value)}
-                      className="font-semibold text-foreground hover:text-primary transition-colors w-full mb-3 text-base flex justify-start items-center gap-2"
+                      className="font-semibold text-foreground hover:text-primary transition-colors w-full text-base flex items-center justify-between"
                     >
                       <span>{subCatL2.name}</span>
-                      {isL2Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
+                      {isL2Subscribed && <Bell className="h-3.5 w-3.5 text-primary shrink-0" />}
                     </button>
                     <ul className="space-y-2.5">
                       {subCatL2.subCategories?.map((subCatL3) => {
@@ -123,10 +123,10 @@ export function CategorySelector({
                           <li key={subCatL3.id}>
                             <button
                               onClick={() => onSelectCategory(subCatL3.value)}
-                              className="text-sm text-muted-foreground hover:text-primary transition-colors w-full flex justify-start items-center gap-2"
+                              className="text-sm text-muted-foreground hover:text-primary transition-colors w-full flex items-center justify-between"
                             >
                               <span>{subCatL3.name}</span>
-                              {isL3Subscribed && <Bell className="h-3.5 w-3.5 text-primary" />}
+                              {isL3Subscribed && <Bell className="h-3.5 w-3.5 text-primary shrink-0" />}
                             </button>
                           </li>
                         );
@@ -146,4 +146,3 @@ export function CategorySelector({
     </div>
   );
 }
-
