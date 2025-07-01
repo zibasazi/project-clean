@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { Request as RequestData } from '@/lib/mock-requests';
@@ -101,7 +100,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                                 </div>
                             </div>
                             <div className="text-sm text-muted-foreground mt-2">
-                                دسته بندی: <Badge variant="secondary">{request.categoryPath}</Badge>
+                                دسته بندی: <Badge variant="secondary">{request.categoryPath || 'دسته‌بندی نشده'}</Badge>
                             </div>
                         </CardHeader>
                         <CardContent className="p-6">

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -22,7 +21,7 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
             <div className="p-3 rounded-lg hover:bg-muted/50 transition-colors border border-border/30 flex justify-between items-center">
                 <div>
                     <p className="font-semibold text-sm text-foreground truncate">{request.title}</p>
-                    <p className="text-xs text-muted-foreground mt-1">{request.categoryPath}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{request.categoryPath || 'دسته‌بندی نشده'}</p>
                 </div>
                 {request.jumps && request.jumps > 0 && (
                      <div className="flex items-center text-xs text-amber-600 dark:text-amber-400 gap-1 flex-shrink-0 ml-2">

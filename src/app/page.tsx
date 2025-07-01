@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -68,7 +67,7 @@ function RequestCard({ request }: { request: RequestData }) {
             variant="outline"
             className="shrink-0"
           >
-            {request.categoryPath.split(' / ').slice(-2).join(' / ')}
+            {request.categoryPath ? request.categoryPath.split(' / ').slice(-2).join(' / ') : 'دسته‌بندی نشده'}
           </Badge>
         </CardHeader>
         <CardContent className="p-4 pt-0 flex-grow">
