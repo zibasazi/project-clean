@@ -23,6 +23,8 @@ import {
   PlusCircle,
   Check,
   LayoutList,
+  Home as HomeIcon,
+  HardHat,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -127,8 +129,7 @@ export default function HomePage() {
   const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
   const { filters, setFilters } = useFilters();
 
-  const [isCategoryPopoverOpen, setCategoryPopoverOpen] = React.useState(false);
-  const [isCategorySheetOpen, setCategorySheetOpen] = React.useState(false);
+  const [isCategorySelectorOpen, setCategorySelectorOpen] = React.useState(false);
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
   const [isNotifSubscribing, setIsNotifSubscribing] = React.useState(false);
   const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
@@ -154,7 +155,7 @@ export default function HomePage() {
 
 
   const categoryIcons: { [key: string]: React.ElementType } = {
-    'real-estate': Home,
+    'real-estate': HomeIcon,
     'vehicles': Car,
     'electronics': Laptop,
     'home-appliances': Armchair,
@@ -163,6 +164,7 @@ export default function HomePage() {
     'entertainment': Ticket,
     'social': Users,
     'jobs': Briefcase,
+    'industrial-equipment': HardHat,
   };
   
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
@@ -244,11 +246,7 @@ export default function HomePage() {
 
   const handleSelectCategory = (categoryValue: string) => {
     handleFilterChange('category', categoryValue);
-    if(isDesktop) {
-        setCategoryPopoverOpen(false);
-    } else {
-        setCategorySheetOpen(false);
-    }
+    setCategorySelectorOpen(false);
   };
   
   const handleSpecificFilterChange = (key: string, value: string) => {
@@ -339,6 +337,15 @@ export default function HomePage() {
     </Button>
   );
 
+  const categorySelectorContent = (
+    <CategorySelector 
+        nestedCategories={nestedCategories}
+        onSelectCategory={handleSelectCategory}
+        onClose={() => setCategorySelectorOpen(false)}
+        categoryIcons={categoryIcons}
+    />
+  );
+
   return (
     <div dir="rtl">
       {/* Filter Bar */}
@@ -347,25 +354,17 @@ export default function HomePage() {
             <div className="flex items-center gap-2 overflow-x-auto py-2">
                 
                 {isDesktop ? (
-                    <Popover open={isCategoryPopoverOpen} onOpenChange={setCategoryPopoverOpen}>
+                    <Popover open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
                         <PopoverTrigger asChild>{CategoryTriggerButton}</PopoverTrigger>
-                        <PopoverContent className="w-[90vw] max-w-xl h-[70vh] p-0" dir="rtl" align="start">
-                            <CategorySelector 
-                                nestedCategories={nestedCategories}
-                                onSelectCategory={handleSelectCategory}
-                                categoryIcons={categoryIcons}
-                            />
+                        <PopoverContent className="w-[450px] h-[80vh] p-0" dir="rtl" align="start">
+                           {categorySelectorContent}
                         </PopoverContent>
                     </Popover>
                 ) : (
-                     <Sheet open={isCategorySheetOpen} onOpenChange={setCategorySheetOpen}>
+                     <Sheet open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
                         <SheetTrigger asChild>{CategoryTriggerButton}</SheetTrigger>
-                        <SheetContent side="right" className="w-full max-w-md p-0">
-                            <CategorySelector 
-                                nestedCategories={nestedCategories}
-                                onSelectCategory={handleSelectCategory}
-                                categoryIcons={categoryIcons}
-                            />
+                        <SheetContent side="right" className="w-full max-w-md p-0" withCloseButton={false}>
+                           {categorySelectorContent}
                         </SheetContent>
                     </Sheet>
                 )}
@@ -489,4 +488,3 @@ export default function HomePage() {
     </div>
   );
 }
-

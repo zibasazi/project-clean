@@ -5,27 +5,40 @@ import * as React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import type { Category } from '@/lib/constants';
-import { ChevronLeft, ArrowRight } from 'lucide-react';
+import { ChevronLeft, ArrowRight, X, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import { Input } from '@/components/ui/input';
 
 interface CategorySelectorProps {
   nestedCategories: Category[];
   onSelectCategory: (categoryValue: string) => void;
+  onClose: () => void;
   categoryIcons: { [key: string]: React.ElementType };
 }
 
 export function CategorySelector({
   nestedCategories,
   onSelectCategory,
+  onClose,
   categoryIcons,
 }: CategorySelectorProps) {
   const [history, setHistory] = React.useState<Category[]>([]);
   const [direction, setDirection] = React.useState(1);
+  const [searchTerm, setSearchTerm] = React.useState('');
 
   const currentParent = history.length > 0 ? history[history.length - 1] : null;
   const categoriesToShow = currentParent ? currentParent.subCategories ?? [] : nestedCategories;
-  const title = currentParent ? currentParent.name : "همه دسته‌بندی‌ها";
+
+  const filteredCategories = React.useMemo(() => {
+    if (!searchTerm) return categoriesToShow;
+    const lowercasedFilter = searchTerm.toLowerCase().trim();
+    if (!lowercasedFilter) return categoriesToShow;
+
+    return categoriesToShow.filter(category =>
+      category.name.toLowerCase().includes(lowercasedFilter)
+    );
+  }, [searchTerm, categoriesToShow]);
+
 
   const handleSelect = (category: Category) => {
     if (category.subCategories && category.subCategories.length > 0) {
@@ -36,8 +49,10 @@ export function CategorySelector({
     }
   };
 
-  const handleSelectCurrent = () => {
-    onSelectCategory(currentParent?.value || 'all');
+  const handleSelectParentCategory = () => {
+    if (currentParent) {
+      onSelectCategory(currentParent.value);
+    }
   };
 
   const handleBack = () => {
@@ -51,33 +66,33 @@ export function CategorySelector({
     exit: (direction: number) => ({ opacity: 0, x: direction > 0 ? '-50%' : '50%' }),
   };
   
-  const ListView = ({ categories, parent }: { categories: Category[], parent: Category | null }) => (
+  const ListView = ({ categories }: { categories: Category[] }) => (
     <div className="flex flex-col">
-      <button
-        onClick={handleSelectCurrent}
-        className="flex w-full items-center p-4 text-left transition-colors hover:bg-muted text-primary font-semibold"
-      >
-        همه آگهی‌های {parent ? parent.name : 'دسته‌بندی‌ها'}
-      </button>
-      <Separator />
+      {currentParent && (
+         <button
+            onClick={handleSelectParentCategory}
+            className="flex w-full items-center p-4 text-left transition-colors hover:bg-muted text-primary font-semibold text-base"
+          >
+            همه آگهی‌های {currentParent.name}
+        </button>
+      )}
 
       {categories.map((category) => {
-        const Icon = parent === null ? categoryIcons[category.slug] : undefined;
+        const Icon = !currentParent ? categoryIcons[category.slug] : undefined;
         const hasSubcategories = category.subCategories && category.subCategories.length > 0;
         
         return (
           <React.Fragment key={category.id}>
             <button
               onClick={() => handleSelect(category)}
-              className="flex w-full items-center justify-between p-4 text-left transition-colors hover:bg-muted"
+              className="flex w-full items-center justify-between p-4 text-left transition-colors hover:bg-muted border-b"
             >
-              <div className="flex items-center gap-3">
-                <span className="font-medium">{category.name}</span>
-                {Icon && <Icon className="h-5 w-5 text-muted-foreground" />}
+              <div className="flex items-center gap-4">
+                {Icon && <Icon className="h-6 w-6 text-muted-foreground" />}
+                <span className="font-medium text-base">{category.name}</span>
               </div>
               {hasSubcategories && <ChevronLeft className="h-5 w-5 text-muted-foreground" />}
             </button>
-            <Separator />
           </React.Fragment>
         );
       })}
@@ -85,15 +100,27 @@ export function CategorySelector({
   );
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
-        <div className="flex flex-shrink-0 items-center border-b p-2">
-            {history.length > 0 && (
-                <Button variant="ghost" size="icon" onClick={handleBack} aria-label="بازگشت">
-                    <ArrowRight className="h-5 w-5" />
-                </Button>
-            )}
-            <h3 className="flex-1 text-center text-lg font-bold">{title}</h3>
-            {history.length === 0 && <div className="w-10 h-10" />}
+    <div className="flex h-full w-full flex-col overflow-hidden bg-background">
+        <header className="flex flex-shrink-0 items-center justify-between border-b p-2">
+            <Button variant="ghost" size="icon" onClick={history.length > 0 ? handleBack : onClose} aria-label="بازگشت">
+                {history.length > 0 ? <ArrowRight className="h-5 w-5" /> : <X className="h-5 w-5" />}
+            </Button>
+            <h3 className="flex-1 text-center text-lg font-bold">
+                {currentParent ? currentParent.name : 'دسته‌ها'}
+            </h3>
+             <div className="w-10" />
+        </header>
+
+         <div className="p-4 border-b">
+            <div className="relative">
+                <Input
+                    placeholder="جستجو در دسته‌ها..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="h-11 ps-10"
+                />
+                 <Search className="absolute top-1/2 right-3 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            </div>
         </div>
 
         <div className="relative flex-1">
@@ -109,7 +136,7 @@ export function CategorySelector({
                     className="absolute inset-0 h-full w-full"
                 >
                     <ScrollArea className="h-full">
-                       <ListView categories={categoriesToShow} parent={currentParent} />
+                       <ListView categories={filteredCategories} />
                     </ScrollArea>
                 </motion.div>
             </AnimatePresence>
