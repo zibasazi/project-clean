@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   AlertCircle,
   ArrowLeft,
+  PlusCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Dock } from '@/components/ui/dock-two';
@@ -275,6 +276,7 @@ export default function HomePage() {
   const dockItems = [
     { icon: Home, label: 'خانه', onClick: () => window.scrollTo(0, 0) },
     { icon: Bell, label: 'اعلانات', onClick: () => handleToast('اعلانات') },
+    { icon: PlusCircle, label: 'افزودن', href: '/add-request' },
     { icon: MessageSquare, label: 'چت', href: '/chat' },
     { icon: User, label: 'پروفایل', href: '/profile' },
   ];
