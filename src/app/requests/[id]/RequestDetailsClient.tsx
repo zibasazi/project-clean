@@ -5,7 +5,7 @@ import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, MessageSquare, Loader2, User, Clock } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Loader2, User, Clock, Phone } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import dayjs from 'dayjs';
@@ -64,6 +64,14 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         }
     }
 
+    const handleShowContactInfo = () => {
+        toast({
+            title: "در حال توسعه",
+            description: "این قابلیت به زودی اضافه خواهد شد. در صورت تایید آگهی‌دهنده، اطلاعات تماس او نمایش داده می‌شود.",
+            duration: 3000,
+        });
+    };
+
     return (
         <div className="bg-muted/30 min-h-screen py-8" dir="rtl">
             <div className="container mx-auto max-w-3xl">
@@ -115,14 +123,18 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                             </>
                         )}
                     </CardContent>
-                    <CardFooter className="p-6 bg-muted/30">
-                        <Button size="lg" className="w-full" onClick={handleStartChat} disabled={isRedirecting}>
+                    <CardFooter className="p-6 bg-muted/30 flex items-center justify-between gap-4">
+                        <Button size="lg" className="flex-1" onClick={handleStartChat} disabled={isRedirecting}>
                             {isRedirecting ? (
                                 <Loader2 className="animate-spin" />
                             ) : (
                                 <MessageSquare />
                             )}
-                            {isRedirecting ? 'در حال انتقال...' : 'ارسال پیشنهاد'}
+                            {isRedirecting ? 'در حال انتقال...' : 'چت و ارسال پیشنهاد'}
+                        </Button>
+                        <Button size="lg" variant="outline" className="flex-1" onClick={handleShowContactInfo}>
+                            <Phone />
+                            اطلاعات تماس
                         </Button>
                     </CardFooter>
                 </Card>
