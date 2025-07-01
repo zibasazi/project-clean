@@ -39,7 +39,7 @@ export function ChatHeader({ user, onBack }: ChatHeaderProps) {
         </Avatar>
         <div>
           <h2 className="font-semibold text-base">{user.displayName}</h2>
-          <p className="text-xs text-zinc-400">آنلاین</p>
+          <p className="text-xs text-zinc-400 font-mono" dir="ltr">@{user.username}</p>
         </div>
       </div>
       <div className="flex items-center gap-1">
