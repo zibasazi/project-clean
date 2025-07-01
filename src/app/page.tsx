@@ -352,7 +352,6 @@ export default function HomePage() {
                         <PopoverContent className="w-[90vw] max-w-4xl h-[60vh] p-0" dir="rtl" align="start">
                             <CategorySelector 
                                 nestedCategories={nestedCategories}
-                                subscribedCategories={subscribedCategories}
                                 onSelectCategory={handleSelectCategory}
                                 categoryIcons={categoryIcons}
                                 isDesktop={true}
@@ -368,7 +367,6 @@ export default function HomePage() {
                             </SheetHeader>
                              <CategorySelector 
                                 nestedCategories={nestedCategories}
-                                subscribedCategories={subscribedCategories}
                                 onSelectCategory={handleSelectCategory}
                                 categoryIcons={categoryIcons}
                                 isDesktop={false}
