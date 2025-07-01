@@ -7,8 +7,13 @@ import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import type { Category } from '@/lib/constants';
 import { ChevronLeft, SlidersHorizontal, ArrowLeft } from 'lucide-react';
-import Image from 'next/image';
 import { Button } from '@/components/ui/button';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion"
 
 interface CategorySelectorProps {
   nestedCategories: Category[];
@@ -25,6 +30,7 @@ export function CategorySelector({
 }: CategorySelectorProps) {
   const [activeCategory, setActiveCategory] = React.useState<Category | null>(null);
 
+  // Set the first category as active by default
   React.useEffect(() => {
     if (nestedCategories.length > 0 && !activeCategory) {
       setActiveCategory(nestedCategories[0]);
@@ -34,10 +40,6 @@ export function CategorySelector({
   const handleSetActiveCategory = (category: Category) => {
     setActiveCategory(category);
   };
-
-  const handleMainCategoryClick = (category: Category) => {
-    handleSetActiveCategory(category);
-  };
   
   const MainCategoryButton = ({ category }: { category: Category }) => {
     const Icon = categoryIcons[category.slug] || SlidersHorizontal;
@@ -46,7 +48,7 @@ export function CategorySelector({
     return (
       <button
         onMouseEnter={isDesktop ? () => handleSetActiveCategory(category) : undefined}
-        onClick={() => handleMainCategoryClick(category)}
+        onClick={() => handleSetActiveCategory(category)}
         className={cn(
           "flex items-center justify-between w-full p-3 rounded-md text-sm transition-colors text-right",
           isActive ? "bg-muted text-primary font-semibold" : "hover:bg-muted"
@@ -66,53 +68,71 @@ export function CategorySelector({
       {/* Right Panel (Main Categories) */}
       <div className="w-1/3 max-w-[240px] border-l border-border/50">
         <ScrollArea className="h-full p-2">
-          <ul className="space-y-1">
-            <li>
-              <button
+          <div className="space-y-1">
+            <Button
+                variant="ghost"
                 onClick={() => onSelectCategory('all')}
-                className="flex items-center justify-between w-full p-3 rounded-md font-semibold hover:bg-muted transition-colors text-sm"
+                className="flex items-center justify-between w-full p-3 font-semibold text-sm"
               >
                 <span>همه آگهی‌ها</span>
                 <ArrowLeft className="h-4 w-4" />
-              </button>
-            </li>
+            </Button>
             <Separator className="my-2" />
             {nestedCategories.map((category) => (
-              <li key={category.id}>
+              <div key={category.id}>
                 <MainCategoryButton category={category} />
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         </ScrollArea>
       </div>
 
-      {/* Left Panel (Subcategories and Image) */}
+      {/* Left Panel (Subcategories) - Redesigned */}
       <div className="flex-1 flex flex-col bg-background/50">
-        <ScrollArea className="flex-grow">
-          {activeCategory && activeCategory.subCategories && activeCategory.subCategories.length > 0 ? (
-            <div className="flex flex-row items-start gap-x-12 p-6">
-              {activeCategory.subCategories.map((subCatL2) => (
-                <div key={subCatL2.id} className="flex flex-col space-y-4">
-                  <button
-                    onClick={() => onSelectCategory(subCatL2.value)}
-                    className="font-semibold text-foreground hover:text-primary transition-colors text-base text-right"
-                  >
-                    {subCatL2.name}
-                  </button>
-                  <ul className="space-y-3">
-                    {subCatL2.subCategories?.map((subCatL3) => (
-                      <li key={subCatL3.id}>
-                        <button
-                          onClick={() => onSelectCategory(subCatL3.value)}
-                          className="text-sm text-muted-foreground hover:text-primary transition-colors text-right w-full"
-                        >
-                          {subCatL3.name}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+        <ScrollArea className="flex-grow p-4">
+          {activeCategory ? (
+            <div className="space-y-2">
+                 <Button 
+                    variant="link" 
+                    className="w-full justify-start text-base font-bold p-0 h-auto mb-4 text-foreground hover:text-primary hover:no-underline"
+                    onClick={() => onSelectCategory(activeCategory.value)}
+                 >
+                    همه آگهی‌های {activeCategory.name}
+                 </Button>
+                 
+                 {activeCategory.subCategories && activeCategory.subCategories.length > 0 ? (
+                    <Accordion type="multiple" className="w-full">
+                         {activeCategory.subCategories.map((subCatL2) => (
+                            <AccordionItem value={subCatL2.id} key={subCatL2.id}>
+                                <AccordionTrigger 
+                                    className="p-2 rounded-md hover:no-underline hover:bg-muted font-semibold text-right justify-between"
+                                >
+                                    <span className="flex-1 text-right" onClick={(e) => { e.stopPropagation(); onSelectCategory(subCatL2.value); }}>
+                                        {subCatL2.name}
+                                    </span>
+                                </AccordionTrigger>
+                                <AccordionContent>
+                                    <div className="pt-2 pr-4 space-y-1 border-r-2 border-muted">
+                                        {subCatL2.subCategories?.map((subCatL3) => (
+                                        <Button
+                                            key={subCatL3.id}
+                                            variant="ghost"
+                                            onClick={() => onSelectCategory(subCatL3.value)}
+                                            className="text-sm text-muted-foreground hover:text-primary justify-start h-auto py-1.5 px-2 w-full text-right"
+                                        >
+                                            {subCatL3.name}
+                                        </Button>
+                                        ))}
+                                    </div>
+                                </AccordionContent>
+                            </AccordionItem>
+                         ))}
+                    </Accordion>
+                ) : (
+                    <div className="flex h-full items-center justify-center text-muted-foreground p-6">
+                        <p>برای این دسته، زیرشاخه‌ای تعریف نشده است.</p>
+                    </div>
+                )}
             </div>
           ) : (
             <div className="flex h-full items-center justify-center text-muted-foreground p-6">
@@ -120,24 +140,6 @@ export function CategorySelector({
             </div>
           )}
         </ScrollArea>
-        {activeCategory && (
-            <div className="flex items-end justify-between p-4 border-t border-border/50 bg-muted/20">
-              <div className="w-40 h-auto">
-                <Image 
-                    src={`https://placehold.co/200x150.png`} 
-                    alt={`${activeCategory.name} illustration`} 
-                    width={200} 
-                    height={150}
-                    className="object-contain"
-                    data-ai-hint="real estate buildings"
-                />
-              </div>
-              <Button variant="ghost" className="text-sm" onClick={() => onSelectCategory(activeCategory.value)}>
-                همه آگهی‌های {activeCategory.name}
-                <ArrowLeft className="h-4 w-4 mr-2" />
-              </Button>
-            </div>
-        )}
       </div>
     </div>
   );
