@@ -503,7 +503,7 @@ export default function HomePage() {
         <section aria-labelledby="requests-heading" className="flex justify-between items-center mb-6">
           <h1 id="requests-heading" className="text-2xl font-bold">تازه‌ترین نیازها</h1>
           <Button
-            variant={isSubscribed ? "secondary" : "outline"}
+            variant={isSubscribed ? "default" : "outline"}
             size="sm"
             onClick={handleNotifClick}
             disabled={isNotifSubscribing || isSubscribed}
@@ -516,7 +516,7 @@ export default function HomePage() {
             ) : (
                 <Bell className="ms-2 h-4 w-4" />
             )}
-            {isSubscribed ? 'اعلان فعال شد' : isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
+            {isSubscribed ? 'اعلان فعال است' : isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
           </Button>
         </section>
         
