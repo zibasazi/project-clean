@@ -2,7 +2,7 @@
 'use client'
 
 import * as React from 'react';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, CheckCircle, XCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import type { Request as RequestData } from '@/lib/mock-requests';
@@ -21,14 +21,16 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getAdminRequests, deleteRequest } from '@/app/actions';
+import { getAdminRequests, deleteRequest, updateRequestStatus } from '@/app/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -45,23 +47,29 @@ interface FormattedRequest extends RequestData {
 
 const RequestTableRow = ({ 
     request, 
-    onDelete 
+    onDelete,
+    onStatusChange
 }: { 
     request: FormattedRequest,
-    onDelete: (id: string) => void 
+    onDelete: (id: string) => void,
+    onStatusChange: (id: string, status: 'approved' | 'rejected') => void 
 }) => {
+  const statusBadges: Record<RequestData['status'], React.ReactNode> = {
+    pending: <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">در انتظار</Badge>,
+    approved: <Badge variant="default" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">تایید شده</Badge>,
+    rejected: <Badge variant="destructive" className="bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">رد شده</Badge>,
+  };
+
   return (
     <TableRow>
       <TableCell className="font-medium">{getTruncatedText(request.title)}</TableCell>
       <TableCell className="hidden sm:table-cell">{request.userName}</TableCell>
       <TableCell>
-        <Badge variant="outline">{getTruncatedText(request.category, 25)}</Badge>
+        <Badge variant="outline">{getTruncatedText(request.categoryPath, 25)}</Badge>
       </TableCell>
       <TableCell>{request.formattedDate}</TableCell>
       <TableCell className="hidden md:table-cell">
-        <Badge variant={request.jumps && request.jumps > 0 ? "default" : "secondary"}>
-          {request.jumps && request.jumps > 0 ? "دارای پرش" : "عادی"}
-        </Badge>
+        {statusBadges[request.status] || <Badge variant="outline">نامشخص</Badge>}
       </TableCell>
       <TableCell>
         <DropdownMenu>
@@ -73,8 +81,21 @@ const RequestTableRow = ({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>عملیات</DropdownMenuLabel>
+            {request.status !== 'approved' && (
+                <DropdownMenuItem onClick={() => onStatusChange(request.id, 'approved')}>
+                    <CheckCircle className="w-4 h-4 text-green-500 ml-2" />
+                    تایید کردن
+                </DropdownMenuItem>
+            )}
+            {request.status !== 'rejected' && (
+                <DropdownMenuItem onClick={() => onStatusChange(request.id, 'rejected')}>
+                    <XCircle className="w-4 h-4 text-red-500 ml-2" />
+                    رد کردن
+                </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
             <DropdownMenuItem disabled>ویرایش</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onDelete(request.id)} className="text-destructive focus:text-destructive">حذف</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onDelete(request.id)} className="text-destructive focus:text-destructive">حذف دائمی</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </TableCell>
@@ -129,6 +150,19 @@ export default function AdminRequestsPage() {
     fetchRequests(nextCursor);
   };
 
+  const handleStatusChange = async (id: string, status: 'approved' | 'rejected') => {
+    const originalRequests = [...requests];
+    setRequests(prev => prev.map(r => r.id === id ? { ...r, status } : r));
+    
+    const result = await updateRequestStatus(id, status);
+    if (result.success) {
+      toast({ title: "موفق", description: result.message });
+    } else {
+      setRequests(originalRequests);
+      toast({ title: "خطا", description: result.message, variant: "destructive" });
+    }
+  };
+
   const handleDelete = async (id: string) => {
     const originalRequests = [...requests];
     setRequests(prev => prev.filter(req => req.id !== id));
@@ -153,16 +187,16 @@ export default function AdminRequestsPage() {
 
   return (
     <div dir="rtl">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+      <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">مدیریت درخواست‌ها</h1>
-          <p className="text-muted-foreground">مشاهده، ویرایش و حذف درخواست‌های ثبت شده.</p>
+          <h1 className="text-xl md:text-3xl font-bold tracking-tight">مدیریت درخواست‌ها</h1>
+          <p className="text-muted-foreground">تایید، رد، ویرایش و حذف درخواست‌های ثبت شده.</p>
         </div>
         <Button disabled>
           <PlusCircle className="ms-2 h-4 w-4" />
           افزودن درخواست جدید
         </Button>
-      </div>
+      </header>
 
       <Card>
         <CardHeader>
@@ -207,7 +241,8 @@ export default function AdminRequestsPage() {
                 <RequestTableRow 
                   key={request.id} 
                   request={request} 
-                  onDelete={handleDelete} 
+                  onDelete={handleDelete}
+                  onStatusChange={handleStatusChange}
                 />
               ))}
               {!loading && requests.length === 0 && (

@@ -15,6 +15,7 @@ export type Request = {
   timestamp: number; // Changed from Timestamp to number (milliseconds for serialization)
   location: string;
   jumps?: number;
+  status: 'pending' | 'approved' | 'rejected';
   specifics?: { [key: string]: any }; // Structured data for specific fields
 };
 

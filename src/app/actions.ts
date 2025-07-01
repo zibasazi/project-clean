@@ -163,7 +163,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
 
     
-    let q: Query = query(requestsCollection);
+    let q: Query = query(requestsCollection, where('status', '==', 'approved'));
 
     if (category && category !== 'all') {
       q = query(
@@ -172,7 +172,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         where('category', '<=', category + '\uf8ff')
       );
     }
-    if (location && location !== 'همه ایران') {
+    if (location && location !== 'کل ایران') {
       q = query(q, where('location', '==', location));
     }
 
@@ -228,6 +228,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       avatarImage: mockUser.avatarImage,
       avatarFallback: mockUser.avatarFallback,
       timestamp: Date.now() - Math.floor(Math.random() * 30 * 24 * 60 * 60 * 1000),
+      status: 'approved' as const,
     }));
     const hasMore = mockRequestsData.length > PAGE_SIZE;
     return {
@@ -417,6 +418,19 @@ export async function deleteRequest(id: string): Promise<{ success: boolean, mes
     }
 }
 
+export async function updateRequestStatus(id: string, status: 'approved' | 'rejected'): Promise<{ success: boolean; message: string }> {
+  try {
+    const requestDocRef = doc(db, 'requests', id);
+    await updateDoc(requestDocRef, { status });
+    const statusText = status === 'approved' ? 'تایید شده' : 'رد شده';
+    return { success: true, message: `وضعیت درخواست با موفقیت به '${statusText}' تغییر یافت.` };
+  } catch (error) {
+    console.error("Error updating request status:", error);
+    return { success: false, message: "مشکلی در به‌روزرسانی وضعیت درخواست پیش آمد." };
+  }
+}
+
+
 const CreateRequestSchema = z.object({
     title: z.string().min(3, 'عنوان آگهی باید حداقل ۳ کاراکتر باشد.'),
     category: z.string(),
@@ -450,8 +464,9 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
             avatarImage: user.avatarImage || null,
             avatarFallback: user.avatarFallback,
             timestamp: serverTimestamp(),
+            status: 'pending', // New requests need approval
         });
-        return { success: true, message: "درخواست شما با موفقیت در سامانه ثبت گردید." };
+        return { success: true, message: "درخواست شما با موفقیت ثبت شد و پس از تایید مدیر، در سایت نمایش داده خواهد شد." };
     } catch (error) {
         console.error("Error adding document: ", error);
         return { success: false, message: "مشکلی در هنگام ثبت درخواست شما پیش آمد. لطفاً دوباره تلاش کنید." };
@@ -470,6 +485,7 @@ async function seedInitialRequests() {
             userName: mockUser.userName,
             avatarImage: mockUser.avatarImage,
             avatarFallback: mockUser.avatarFallback,
+            status: 'approved', // Seeded data is pre-approved
             timestamp: new Timestamp(Math.floor(Date.now() / 1000) - Math.floor(Math.random() * 30 * 24 * 60 * 60), 0), // Random timestamp in the last 30 days
         });
     }

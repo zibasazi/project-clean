@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -152,7 +153,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     });
     
     if(result.success) {
-        toast({ title: "موفق!", description: result.message });
+        toast({ title: "موفق!", description: result.message, duration: 5000 });
         onSuccess(); // Call success callback to refresh parent
         onOpenChange(false); // Close dialog
     } else {
