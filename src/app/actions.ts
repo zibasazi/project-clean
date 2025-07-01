@@ -425,6 +425,12 @@ const CreateRequestSchema = z.object({
     specifics: z.record(z.any()),
     location: z.string(),
     jumps: z.number(),
+    user: z.object({
+        userId: z.string(),
+        userName: z.string(),
+        avatarImage: z.string().url().optional().nullable(),
+        avatarFallback: z.string(),
+    }),
 });
 
 export async function createRequest(data: z.infer<typeof CreateRequestSchema>): Promise<{ success: boolean; message: string }> {
@@ -434,20 +440,15 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
         return { success: false, message: "اطلاعات ارسال شده نامعتبر است." };
     }
     
-    const mockUser = {
-      userId: 'mock-user-id-12345',
-      userName: 'کاربر تستی',
-      avatarImage: `https://placehold.co/100x100.png?text=${encodeURIComponent('کاربر')}`,
-      avatarFallback: 'ک',
-    };
+    const { user, ...requestData } = validatedData.data;
 
     try {
         await addDoc(collection(db, 'requests'), {
-            ...validatedData.data,
-            userId: mockUser.userId,
-            userName: mockUser.userName,
-            avatarImage: mockUser.avatarImage,
-            avatarFallback: mockUser.avatarFallback,
+            ...requestData,
+            userId: user.userId,
+            userName: user.userName,
+            avatarImage: user.avatarImage || null,
+            avatarFallback: user.avatarFallback,
             timestamp: serverTimestamp(),
         });
         return { success: true, message: "درخواست شما با موفقیت در سامانه ثبت گردید." };

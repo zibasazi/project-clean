@@ -24,6 +24,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { useAuth } from '@/hooks/useAuth';
+import { useAuthModal } from '@/hooks/useAuthModal';
 
 const step1Schema = z.object({
   categoryValue: z.string().min(1, 'انتخاب دسته‌بندی الزامی است.'),
@@ -47,6 +49,9 @@ interface AddRequestDialogProps {
 
 export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDialogProps) {
   const { toast } = useToast();
+  const { userProfile } = useAuth();
+  const { openAuthModal } = useAuthModal();
+
   const [step, setStep] = React.useState(1);
   const [categories, setCategories] = React.useState<Category[]>([]);
   const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
@@ -105,6 +110,16 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   };
   
   const onSubmit = async (data: AddRequestFormValues) => {
+    if (!userProfile) {
+      toast({
+        title: 'ورود الزامی است',
+        description: 'برای ثبت آگهی، ابتدا باید وارد حساب کاربری خود شوید.',
+        variant: 'destructive',
+      });
+      onOpenChange(false); // close this dialog
+      openAuthModal(); // open the login dialog
+      return;
+    }
     setIsSubmitting(true);
     const category = flatCategories.find(c => c.value === data.categoryValue);
     if (!category) {
@@ -127,7 +142,13 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
         categoryPath: getPath(category).join(' / '),
         specifics: data.specifics || {},
         location: 'تهران', // Placeholder, needs UI
-        jumps: 0
+        jumps: 0,
+        user: {
+          userId: userProfile.uid,
+          userName: userProfile.displayName || 'کاربر',
+          avatarImage: userProfile.photoURL,
+          avatarFallback: userProfile.displayName?.charAt(0) || 'ک',
+        },
     });
     
     if(result.success) {

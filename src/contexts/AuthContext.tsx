@@ -8,7 +8,7 @@ import {
   ReactNode
 } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { UserProfile } from '@/lib/mock-requests';
 
@@ -36,9 +36,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(authUser); // Set Firebase user immediately
         const userDocRef = doc(db, 'users', authUser.uid);
         
-        // Use a one-time getDoc for initial load and profile creation.
-        // For real-time updates on role changes, a listener can be added here,
-        // but for now, this simplifies the logic and reduces listener overhead.
         try {
           const docSnap = await getDoc(userDocRef);
           if (docSnap.exists()) {
@@ -54,16 +51,34 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             let defaultDisplayName = 'کاربر جدید';
             if (authUser.displayName) {
               defaultDisplayName = authUser.displayName;
-            } else if (authUser.phoneNumber) {
-              defaultDisplayName = `کاربر ${authUser.phoneNumber.slice(-4)}`;
             } else if (authUser.email) {
               defaultDisplayName = authUser.email.split('@')[0];
             }
 
-            // Generate a likely unique username
-            const baseUsername = (authUser.email?.split('@')[0] || `user${Date.now()}`)
+            const baseUsername = (authUser.email?.split('@')[0] || `user`)
               .toLowerCase()
-              .replace(/[^a-z0-9_]/g, '');
+              .replace(/[^a-z0-9_.]/g, '')
+              .substring(0, 15);
+
+            const usersCollection = collection(db, 'users');
+            let finalUsername = baseUsername;
+            let isUnique = false;
+            let attempts = 0;
+            // Ensure username is unique
+            while (!isUnique && attempts < 10) {
+                const usernameQuery = query(usersCollection, where('username', '==', finalUsername));
+                const querySnapshot = await getDocs(usernameQuery);
+                if (querySnapshot.empty) {
+                    isUnique = true;
+                } else {
+                    finalUsername = `${baseUsername}${Math.floor(Math.random() * 1000)}`;
+                }
+                attempts++;
+            }
+            // As a final fallback, use UID which is guaranteed to be unique
+            if (!isUnique) {
+                finalUsername = authUser.uid;
+            }
 
             const newUserProfileData = {
               uid: authUser.uid,
@@ -71,17 +86,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               phoneNumber: authUser.phoneNumber,
               displayName: defaultDisplayName,
               photoURL: authUser.photoURL,
-              username: baseUsername, // Add username
-              bio: '', // Add empty bio
+              username: finalUsername, // Use the unique username
+              bio: '',
               createdAt: serverTimestamp(),
               role: authUser.email === 'zibasazi.com@gmail.com' ? 'super-admin' : 'user',
             };
             await setDoc(userDocRef, newUserProfileData);
             
-            // Set profile in state after creation
             setUserProfile({
               ...newUserProfileData,
-              createdAt: Date.now(), // Use current time as a temporary value
+              createdAt: Date.now(),
             } as UserProfile);
           }
         } catch (error) {
