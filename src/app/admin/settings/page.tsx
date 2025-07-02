@@ -69,7 +69,7 @@ type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 function CategoryManagement() {
     const { toast } = useToast();
     const [categories, setCategories] = React.useState<Category[]>([]);
-    const [flatCategories, setFlatCategories] = React.useState<Pick<Category, 'id' | 'name'>[]>([]);
+    const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [editingCategory, setEditingCategory] = React.useState<Category | null>(null);
@@ -90,10 +90,10 @@ function CategoryManagement() {
             const fetchedCategories = await getCategories();
             setCategories(fetchedCategories);
 
-            const flattened: { id: string; name: string }[] = [];
+            const flattened: Category[] = [];
             const flatten = (cats: Category[], prefix = '') => {
                 for (const cat of cats) {
-                    flattened.push({ id: cat.id, name: `${prefix}${cat.name}` });
+                    flattened.push({ ...cat, name: `${prefix}${cat.name}` }); // Store full object with prefixed name
                     if (cat.subCategories && cat.subCategories.length > 0) {
                         flatten(cat.subCategories, `${prefix}— `);
                     }
@@ -133,9 +133,21 @@ function CategoryManagement() {
 
     const handleEditClick = (category: Category) => {
       setEditingCategory(category);
+      
+      let leafSlug = category.slug;
+      if (category.parentId) {
+        const parent = flatCategories.find(c => c.id === category.parentId);
+        // The parent slug we get from flatCategories might have a display prefix, so we use the raw slug from the found parent.
+        const parentFromDb = categories.flatMap(c => [c, ...(c.subCategories || [])]).find(c => c.id === category.parentId);
+
+        if (parent && parentFromDb && category.slug.startsWith(parentFromDb.slug + '-')) {
+          leafSlug = category.slug.substring(parentFromDb.slug.length + 1);
+        }
+      }
+
       form.reset({
         name: category.name,
-        slug: category.slug,
+        slug: leafSlug, // Set only the leaf slug
         parentId: category.parentId || 'none',
         description: category.description || ''
       });

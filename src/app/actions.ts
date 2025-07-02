@@ -859,20 +859,33 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
     return { success: false, message: validatedData.error.errors.map(e => e.message).join('\n') };
   }
   
-  const slugQuery = query(categoryCollection, where('slug', '==', validatedData.data.slug));
+  const { name, slug, parentId, description } = validatedData.data;
+
+  let finalSlug = slug;
+  if (parentId && parentId !== 'none') {
+    const parentDoc = await getDoc(doc(db, 'categories', parentId));
+    if (parentDoc.exists()) {
+      const parentSlug = parentDoc.data().slug;
+      finalSlug = `${parentSlug}-${slug}`;
+    } else {
+      return { success: false, message: 'دسته والد انتخاب شده معتبر نیست.' };
+    }
+  }
+  
+  const slugQuery = query(categoryCollection, where('slug', '==', finalSlug));
   const slugSnapshot = await getDocs(slugQuery);
   if (!slugSnapshot.empty) {
-    return { success: false, message: 'این نامک قبلاً استفاده شده است.' };
+    return { success: false, message: 'این نامک قبلاً در این مسیر استفاده شده است.' };
   }
   
   try {
     await addDoc(categoryCollection, {
-      name: validatedData.data.name,
-      label: validatedData.data.name, 
-      value: validatedData.data.slug, 
-      slug: validatedData.data.slug,
-      parentId: validatedData.data.parentId || null,
-      description: validatedData.data.description || null,
+      name: name,
+      label: name, 
+      value: finalSlug, 
+      slug: finalSlug,
+      parentId: parentId || null,
+      description: description || null,
       specificFields: [], 
     });
     return { success: true, message: 'دسته‌بندی با موفقیت ایجاد شد.' };
@@ -892,25 +905,72 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
     return { success: false, message: validatedData.error.errors.map(e => e.message).join('\n') };
   }
   
-  const { id, ...updateData } = validatedData.data;
+  const { id, name, slug, parentId, description } = validatedData.data;
   
-  const slugQuery = query(categoryCollection, where('slug', '==', updateData.slug));
-  const slugSnapshot = await getDocs(slugQuery);
-  if (!slugSnapshot.empty && slugSnapshot.docs[0].id !== id) {
-    return { success: false, message: 'این نامک قبلاً استفاده شده است.' };
+  const docRef = doc(db, 'categories', id);
+  const docSnap = await getDoc(docRef);
+  if (!docSnap.exists()) {
+    return { success: false, message: 'دسته مورد نظر برای ویرایش یافت نشد.' };
+  }
+  const oldData = docSnap.data() as Category;
+  
+  // 1. Calculate the new full slug
+  let newFinalSlug = slug;
+  if (parentId && parentId !== 'none') {
+    if (parentId === id) {
+        return { success: false, message: 'یک دسته‌بندی نمی‌تواند والد خودش باشد.' };
+    }
+    const parentDoc = await getDoc(doc(db, 'categories', parentId));
+    if (parentDoc.exists()) {
+      const parentSlug = parentDoc.data().slug;
+      newFinalSlug = `${parentSlug}-${slug}`;
+    } else {
+      return { success: false, message: 'دسته والد انتخاب شده معتبر نیست.' };
+    }
+  }
+
+  // 2. Check for slug uniqueness if it has changed
+  if (newFinalSlug !== oldData.slug) {
+      const slugQuery = query(categoryCollection, where('slug', '==', newFinalSlug));
+      const slugSnapshot = await getDocs(slugQuery);
+      if (!slugSnapshot.empty) {
+          // It's okay if the found doc is the one we're editing, but this check is for a completely different doc.
+          const conflictingDoc = slugSnapshot.docs[0];
+          if (conflictingDoc.id !== id) {
+              return { success: false, message: 'این نامک قبلاً در این مسیر استفاده شده است.' };
+          }
+      }
   }
   
   try {
-    const docRef = doc(db, 'categories', id);
-    await updateDoc(docRef, {
-      name: updateData.name,
-      label: updateData.name,
-      value: updateData.slug,
-      slug: updateData.slug,
-      parentId: updateData.parentId || null,
-      description: updateData.description || null,
+    const batch = writeBatch(db);
+
+    // 3. Update the category itself
+    batch.update(docRef, {
+      name: name,
+      label: name,
+      value: newFinalSlug,
+      slug: newFinalSlug,
+      parentId: parentId || null,
+      description: description || null,
     });
-    return { success: true, message: 'دسته‌بندی با موفقیت به‌روزرسانی شد.' };
+    
+    // 4. If slug has changed, update all descendants
+    if (newFinalSlug !== oldData.slug) {
+        const descendantsQuery = query(categoryCollection, where('slug', '>=', oldData.slug), where('slug', '<', oldData.slug + '\uf8ff'));
+        const descendantsSnapshot = await getDocs(descendantsQuery);
+
+        for (const childDoc of descendantsSnapshot.docs) {
+            if (childDoc.id === id) continue; // Skip the document we just updated
+            const childData = childDoc.data();
+            // Replace the old prefix with the new prefix
+            const newChildSlug = childData.slug.replace(oldData.slug, newFinalSlug);
+            batch.update(childDoc.ref, { slug: newChildSlug, value: newChildSlug });
+        }
+    }
+
+    await batch.commit();
+    return { success: true, message: 'دسته‌بندی و تمام زیرشاخه‌های آن با موفقیت به‌روزرسانی شدند.' };
   } catch (error) {
     console.error("Error updating category:", error);
     return { success: false, message: 'خطایی در به‌روزرسانی دسته‌بندی رخ داد.' };
