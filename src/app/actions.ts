@@ -57,6 +57,13 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   try {
     const requestsCollection = collection(db, 'requests');
     
+    // One-time check to seed the database if it's empty
+    const countSnapshot = await getCountFromServer(requestsCollection);
+    if (countSnapshot.data().count === 0) {
+      console.log("Requests collection is empty, seeding initial data...");
+      await seedInitialRequests();
+    }
+
     const validatedParams = FilterSchema.safeParse(params);
     if (!validatedParams.success) {
       throw new Error('Invalid request parameters');
@@ -105,12 +112,12 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         dbQuery = query(dbQuery, orderBy('title'));
     } else {
         // If filtering by category (which is a range filter), we must order by category first.
-        if (category && category !== 'all') {
-            dbQuery = query(dbQuery, orderBy('category'));
-        }
-        // Then, apply the user-selected sorting.
         const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
-        dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
+        if (category && category !== 'all') {
+            dbQuery = query(dbQuery, orderBy('category'), orderBy('timestamp', sortOrder));
+        } else {
+            dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
+        }
     }
 
 
@@ -743,6 +750,105 @@ async function seedInitialCategories() {
   console.log("Firestore categories seeded successfully.");
 }
 
+async function seedInitialRequests() {
+  const requestsCollection = collection(db, "requests");
+  const batch = writeBatch(db);
+
+  const mockRequests = [
+    {
+      title: "خریدار آپارتمان 100 متری در سعادت آباد",
+      userId: "mock-user-1",
+      userName: "علی رضایی",
+      avatarFallback: "ع",
+      avatarImage: "https://placehold.co/100x100.png",
+      category: "real-estate-residential-sale-apartment-sale",
+      categoryPath: "املاک / فروش مسکونی / آپارتمان",
+      description: "به دنبال یک آپارتمان دو خوابه با نورگیر عالی و دسترسی مناسب به مترو در منطقه سعادت آباد هستم. سن بنا زیر ۵ سال باشد.",
+      location: "تهران",
+      status: "approved",
+      specifics: { area: "100", rooms: "2", year: "1398", floor: "4" },
+      timestamp: Timestamp.fromMillis(Date.now() - 1 * 24 * 60 * 60 * 1000),
+    },
+    {
+      title: "نیازمند خودرو پژو ۲۰۷ مدل ۱۴۰۱",
+      userId: "mock-user-2",
+      userName: "سارا محمدی",
+      avatarFallback: "س",
+      avatarImage: "https://placehold.co/100x100.png",
+      category: "vehicles-car-car-ride",
+      categoryPath: "وسایل نقلیه / خودرو / سواری",
+      description: "خریدار پژو 207 سفید، بدون رنگ و با کارکرد زیر 30 هزار کیلومتر. لطفاً فقط مصرف‌کننده تماس بگیرد.",
+      location: "اصفهان",
+      status: "approved",
+      specifics: { brand: "پژو", model: "207", mileage: "25000", color: "سفید" },
+      timestamp: Timestamp.fromMillis(Date.now() - 2 * 24 * 60 * 60 * 1000),
+    },
+    {
+      title: "استخدام برنامه‌نویس React.js دورکار",
+      userId: "mock-user-3",
+      userName: "شرکت تکنو",
+      avatarFallback: "ش",
+      avatarImage: "https://placehold.co/100x100.png",
+      category: "jobs-it",
+      categoryPath: "استخدام و کاریابی / رایانه و فناوری اطلاعات",
+      description: "یک شرکت معتبر جهت تکمیل کادر فنی خود به دنبال استخدام برنامه‌نویس Mid-level React.js به صورت دورکاری و تمام وقت می‌باشد. تسلط به TypeScript و Next.js مزیت محسوب می‌شود.",
+      location: "کل ایران",
+      status: "approved",
+      specifics: {},
+      timestamp: Timestamp.fromMillis(Date.now() - 3 * 24 * 60 * 60 * 1000),
+    },
+    {
+      title: "درخواست خدمات نظافت منزل",
+      userId: "mock-user-4",
+      userName: "مریم احمدی",
+      avatarFallback: "م",
+      avatarImage: "https://placehold.co/100x100.png",
+      category: "services-cleaning",
+      categoryPath: "خدمات / نظافت",
+      description: "برای یک واحد 90 متری در محدوده پونک به خدمات نظافت کامل منزل (دیوار، کف، پنجره‌ها) نیازمندم. لطفاً شرکت‌های معتبر پیشنهاد خود را ارسال کنند.",
+      location: "تهران",
+      status: "approved",
+      specifics: {},
+      timestamp: Timestamp.fromMillis(Date.now() - 5 * 24 * 60 * 60 * 1000),
+    },
+    {
+      title: "نیازمند لپ‌تاپ Macbook Air M1 دست دوم",
+      userId: "mock-user-5",
+      userName: "دانشجو کامپیوتر",
+      avatarFallback: "د",
+      avatarImage: "https://placehold.co/100x100.png",
+      category: "electronics-computer-laptop",
+      categoryPath: "لوازم الکترونیکی / رایانه / لپ‌تاپ",
+      description: "خریدار لپ‌تاپ مک‌بوک ایر M1 در حد نو، بدون خط و خش و با سایکل باتری پایین. رنگ خاکستری یا نقره‌ای.",
+      location: "شیراز",
+      status: "approved",
+      specifics: { brand: "Apple", cpu: "M1", ram: "8GB" },
+      timestamp: Timestamp.fromMillis(Date.now() - 7 * 24 * 60 * 60 * 1000),
+    },
+    {
+      title: "واگذاری گربه پرشین خانگی",
+      userId: "mock-user-6",
+      userName: "خانواده نادری",
+      avatarFallback: "خ",
+      avatarImage: "https://placehold.co/100x100.png",
+      category: "entertainment-pets",
+      categoryPath: "سرگرمی و فراغت / حیوانات خانگی",
+      description: "به دلیل مهاجرت، گربه پرشین ۲ ساله، واکسینه شده و بسیار آرام به یک خانواده مهربان و حیوان‌دوست واگذار می‌شود.",
+      location: "کرج",
+      status: "approved",
+      specifics: {},
+      timestamp: Timestamp.fromMillis(Date.now() - 4 * 24 * 60 * 60 * 1000),
+    }
+  ];
+
+  for (const req of mockRequests) {
+    const docRef = doc(requestsCollection); // auto-generate ID
+    batch.set(docRef, req);
+  }
+
+  await batch.commit();
+  console.log("Firestore requests seeded successfully.");
+}
 
 export async function getCategories(): Promise<Category[]> {
   try {
