@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -42,12 +41,12 @@ const DesktopView = ({
         isActive: boolean,
         hasSub: boolean,
     }) => {
-        const Icon = categoryIcons[category.slug] || Dot;
+        const Icon = categoryIcons[category.value] || Dot;
         return (
             <Button
                 variant="ghost"
                 className={cn(
-                    "w-full justify-between h-10 px-3",
+                    "w-full justify-start h-10 px-3",
                     isActive && "bg-muted font-semibold"
                 )}
                 onMouseEnter={onHover}
@@ -57,7 +56,7 @@ const DesktopView = ({
                     <Icon className="w-4 h-4 text-muted-foreground" />
                     <span>{category.name}</span>
                 </div>
-                {hasSub && <ChevronLeft className="h-4 w-4" />}
+                {hasSub && <ChevronLeft className="h-4 w-4 ms-auto" />}
             </Button>
         );
     };
@@ -67,6 +66,16 @@ const DesktopView = ({
             {/* Column 1 */}
             <div className="w-1/3 border-l">
                 <ScrollArea className="h-full p-2">
+                    <Button
+                        variant="ghost"
+                        className={cn(
+                            "w-full justify-start h-10 px-3 text-base font-bold",
+                        )}
+                        onClick={() => onSelectCategory('all')}
+                    >
+                        همه دسته‌بندی‌ها
+                    </Button>
+                    <Separator className="my-1" />
                     {nestedCategories.map(cat => (
                         <MenuItem
                             key={cat.id}
@@ -93,6 +102,16 @@ const DesktopView = ({
                         className="h-full"
                     >
                          <ScrollArea className="h-full p-2">
+                             <Button
+                                variant="ghost"
+                                className={cn(
+                                    "w-full justify-start h-10 px-3 font-semibold",
+                                )}
+                                onClick={() => onSelectCategory(activeCol1.value)}
+                            >
+                                همه موارد {activeCol1.name}
+                            </Button>
+                            <Separator className="my-1" />
                              {col2Categories.map(cat => (
                                 <MenuItem
                                     key={cat.id}
@@ -119,6 +138,16 @@ const DesktopView = ({
                             className="h-full"
                         >
                              <ScrollArea className="h-full p-2">
+                                <Button
+                                    variant="ghost"
+                                    className={cn(
+                                        "w-full justify-start h-10 px-3 font-semibold",
+                                    )}
+                                    onClick={() => onSelectCategory(activeCol2.value)}
+                                >
+                                    همه موارد {activeCol2.name}
+                                </Button>
+                                <Separator className="my-1" />
                                 {col3Categories.map(cat => (
                                     <MenuItem
                                         key={cat.id}
@@ -126,7 +155,7 @@ const DesktopView = ({
                                         onHover={() => {}}
                                         onClick={() => onSelectCategory(cat.value)}
                                         isActive={false}
-                                        hasSub={false}
+                                        hasSub={!!cat.subCategories && cat.subCategories.length > 0}
                                     />
                                 ))}
                             </ScrollArea>
@@ -147,7 +176,22 @@ const MobileView = ({
     const [history, setHistory] = React.useState<Category[][]>([nestedCategories]);
     const [direction, setDirection] = React.useState(1); // 1 for forward, -1 for back
     const currentLevel = history[history.length - 1];
-    const parentCategoryName = history.length > 1 ? (history[history.length-2].find(c => c.subCategories === currentLevel))?.name : "همه دسته‌بندی‌ها";
+    
+    // Find the parent category of the current level to display its name in the header
+    const findParentCategory = (levels: Category[][]): Category | null => {
+        if (levels.length <= 1) return null;
+        const currentItems = levels[levels.length - 1];
+        if (!currentItems || currentItems.length === 0) return null;
+        
+        const parentId = currentItems[0].parentId;
+        if (!parentId) return null;
+
+        const previousLevel = levels[levels.length - 2];
+        return previousLevel.find(cat => cat.id === parentId) || null;
+    };
+    
+    const parentCategory = findParentCategory(history);
+    const parentCategoryName = parentCategory ? parentCategory.name : "همه دسته‌بندی‌ها";
 
     const handleSelect = (category: Category) => {
         if (category.subCategories && category.subCategories.length > 0) {
@@ -155,6 +199,7 @@ const MobileView = ({
             setHistory(prev => [...prev, category.subCategories!]);
         } else {
             onSelectCategory(category.value);
+            onClose();
         }
     }
 
@@ -166,6 +211,15 @@ const MobileView = ({
             onClose();
         }
     }
+    
+    const handleSelectAll = () => {
+        if (parentCategory) {
+            onSelectCategory(parentCategory.value);
+        } else {
+            onSelectCategory('all');
+        }
+        onClose();
+    };
 
     const slideVariants = {
         enter: (direction: number) => ({
@@ -207,21 +261,29 @@ const MobileView = ({
                     >
                          <ScrollArea className="h-full">
                             <div className="p-2 space-y-1">
+                                <Button
+                                    variant="ghost"
+                                    className="w-full justify-start h-12 px-3 text-base"
+                                    onClick={handleSelectAll}
+                                >
+                                    همه موارد {parentCategoryName}
+                                </Button>
+                                <Separator />
                                 {currentLevel.map(cat => {
-                                    const Icon = categoryIcons[cat.slug] || Dot;
+                                    const Icon = categoryIcons[cat.value] || Dot;
                                     const hasSub = !!cat.subCategories && cat.subCategories.length > 0;
                                     return (
                                         <Button
                                             key={cat.id}
                                             variant="ghost"
-                                            className="w-full justify-between h-12 px-3 text-base"
+                                            className="w-full justify-start h-12 px-3 text-base"
                                             onClick={() => handleSelect(cat)}
                                         >
                                             <div className="flex items-center gap-3">
                                                 <Icon className="w-5 h-5 text-muted-foreground" />
                                                 <span>{cat.name}</span>
                                             </div>
-                                            {hasSub && <ChevronLeft className="h-5 w-5" />}
+                                            {hasSub && <ChevronLeft className="h-5 h-5 ms-auto" />}
                                         </Button>
                                     );
                                 })}
