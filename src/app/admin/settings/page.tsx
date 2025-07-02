@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -10,7 +10,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit, Loader2, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Table,
   TableBody,
@@ -34,6 +33,15 @@ import {
   DialogFooter,
   DialogClose,
 } from '@/components/ui/dialog';
+import { 
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { 
   getCategories, 
   createCategory,
@@ -181,56 +189,87 @@ function CategoryManagement() {
                         <CardTitle>{editingCategory ? "ویرایش دسته‌بندی" : "افزودن دسته‌بندی جدید"}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="cat-name">نام</Label>
-                                <Input id="cat-name" placeholder="مثلاً: تکنولوژی" {...form.register('name')} />
-                                {form.formState.errors.name && <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>}
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="cat-slug">نامک (Slug)</Label>
-                                <Input id="cat-slug" placeholder="مثلاً: technology" {...form.register('slug')} />
-                                <p className="text-xs text-muted-foreground pt-1">نامک نسخه لاتین و مناسب برای آدرس اینترنتی است.</p>
-                                {form.formState.errors.slug && <p className="text-xs text-destructive">{form.formState.errors.slug.message}</p>}
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="cat-parent">دسته والد</Label>
-                                <Controller
-                                    name="parentId"
+                        <Form {...form}>
+                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                                <FormField
                                     control={form.control}
+                                    name="name"
                                     render={({ field }) => (
-                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value || 'none'}>
-                                            <SelectTrigger id="cat-parent">
-                                                <SelectValue placeholder="انتخاب کنید..." />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="none">بدون والد (دسته‌بندی اصلی)</SelectItem>
-                                                {flatCategories
-                                                    .filter(cat => !editingCategory || cat.id !== editingCategory.id)
-                                                    .map(cat => (
-                                                        <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                                                    ))
-                                                }
-                                            </SelectContent>
-                                        </Select>
+                                        <FormItem>
+                                            <FormLabel>نام</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="مثلاً: تکنولوژی" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
                                     )}
                                 />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="cat-desc">توضیحات</Label>
-                                <Textarea id="cat-desc" placeholder="توضیحات کوتاه در مورد این دسته‌بندی..." {...form.register('description')} />
-                            </div>
-                            <div className="flex flex-col gap-2">
-                               <Button type="submit" className="w-full" disabled={isSubmitting}>
-                                  {isSubmitting ? <Loader2 className="animate-spin" /> : editingCategory ? "به‌روزرسانی دسته‌بندی" : "افزودن دسته‌بندی"}
-                               </Button>
-                               {editingCategory && (
-                                 <Button type="button" variant="outline" className="w-full" onClick={handleCancelEdit}>
-                                   انصراف
-                                 </Button>
-                               )}
-                            </div>
-                        </form>
+                                <FormField
+                                    control={form.control}
+                                    name="slug"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>نامک (Slug)</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="مثلاً: technology" {...field} />
+                                            </FormControl>
+                                            <FormDescription>نامک نسخه لاتین و مناسب برای آدرس اینترنتی است.</FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="parentId"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>دسته والد</FormLabel>
+                                            <Select dir="rtl" onValueChange={field.onChange} value={field.value || 'none'}>
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="انتخاب کنید..." />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="none">بدون والد (دسته‌بندی اصلی)</SelectItem>
+                                                    {flatCategories
+                                                        .filter(cat => !editingCategory || cat.id !== editingCategory.id)
+                                                        .map(cat => (
+                                                            <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                                                        ))
+                                                    }
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="description"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>توضیحات</FormLabel>
+                                            <FormControl>
+                                                <Textarea placeholder="توضیحات کوتاه در مورد این دسته‌بندی..." {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <div className="flex flex-col gap-2 pt-4">
+                                   <Button type="submit" className="w-full" disabled={isSubmitting}>
+                                      {isSubmitting ? <Loader2 className="animate-spin" /> : editingCategory ? "به‌روزرسانی دسته‌بندی" : "افزودن دسته‌بندی"}
+                                   </Button>
+                                   {editingCategory && (
+                                     <Button type="button" variant="outline" className="w-full" onClick={handleCancelEdit}>
+                                       انصراف
+                                     </Button>
+                                   )}
+                                </div>
+                            </form>
+                        </Form>
                     </CardContent>
                 </Card>
             </div>
@@ -440,32 +479,40 @@ function LocationManagement() {
                            {editingLocation ? `نام "${editingLocation.name}" را ویرایش کنید.` : `نام ${dialogType === 'province' ? 'استان' : 'شهر'} جدید را وارد نمایید.`}
                         </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={form.handleSubmit(onSubmit)}>
-                        <div className="py-4">
-                            {dialogType === 'city' && !editingLocation && (
-                               <div className="space-y-2 mb-4">
-                                  <Label>استان</Label>
-                                  <p className="font-semibold">{locations.find(p => p.id === selectedProvinceId)?.name}</p>
-                                </div>
-                            )}
-                            <div className="space-y-2">
-                                <Label htmlFor="name">نام</Label>
-                                <Input id="name" {...form.register('name')} autoFocus/>
-                                {form.formState.errors.name && (
-                                    <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                            <div className="py-4 space-y-4">
+                                {dialogType === 'city' && !editingLocation && (
+                                   <div className="space-y-2">
+                                      <FormLabel>استان</FormLabel>
+                                      <p className="font-semibold">{locations.find(p => p.id === selectedProvinceId)?.name}</p>
+                                    </div>
                                 )}
+                                <FormField
+                                    control={form.control}
+                                    name="name"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>نام</FormLabel>
+                                            <FormControl>
+                                                <Input {...field} autoFocus />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
                             </div>
-                        </div>
-                        <DialogFooter>
-                            <DialogClose asChild>
-                                <Button type="button" variant="outline">انصراف</Button>
-                            </DialogClose>
-                            <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
-                                {editingLocation ? 'ذخیره تغییرات' : 'افزودن'}
-                            </Button>
-                        </DialogFooter>
-                    </form>
+                            <DialogFooter>
+                                <DialogClose asChild>
+                                    <Button type="button" variant="outline">انصراف</Button>
+                                </DialogClose>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                                    {editingLocation ? 'ذخیره تغییرات' : 'افزودن'}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
                 </DialogContent>
             </Dialog>
         </Card>
@@ -513,21 +560,21 @@ export default function AdminSettingsPage() {
                 </Alert>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2">
-                  <Label htmlFor="primary-color">رنگ اصلی (Primary)</Label>
+                  <FormLabel htmlFor="primary-color">رنگ اصلی (Primary)</FormLabel>
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(220 79% 66%)' }}></div>
                     <Input id="primary-color" defaultValue="220 79% 66%" disabled />
                   </div>
                 </div>
                  <div className="space-y-2">
-                  <Label htmlFor="background-color">رنگ پس‌زمینه (Background)</Label>
+                  <FormLabel htmlFor="background-color">رنگ پس‌زمینه (Background)</FormLabel>
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(208 100% 97%)' }}></div>
                     <Input id="background-color" defaultValue="208 100% 97%" disabled />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="accent-color">رنگ تأکید (Accent)</Label>
+                  <FormLabel htmlFor="accent-color">رنگ تأکید (Accent)</FormLabel>
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(271 76% 54%)' }}></div>
                     <Input id="accent-color" defaultValue="271 76% 54%" disabled />
