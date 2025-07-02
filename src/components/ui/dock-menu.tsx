@@ -19,8 +19,6 @@ export interface DockMenuItem {
   onClick?: () => void;
 }
 
-const MotionLink = motion(Link);
-
 const DockItem = ({
   item,
   mouseX,
@@ -68,18 +66,19 @@ const DockItem = ({
         transition={{ type: 'spring', stiffness: 300, damping: 10 }}
       >
         {item.href ? (
-          <MotionLink
-            ref={itemRef as React.Ref<HTMLAnchorElement>}
-            href={item.href}
-            className={commonClass}
-            style={{ width }}
-            onClick={onItemClick}
-          >
-            {content}
-          </MotionLink>
+          <Link href={item.href} asChild>
+            <motion.a
+              ref={itemRef as React.Ref<HTMLAnchorElement>}
+              className={commonClass}
+              style={{ width }}
+              onClick={onItemClick}
+            >
+              {content}
+            </motion.a>
+          </Link>
         ) : (
-          <motion.button 
-            ref={itemRef as React.Ref<HTMLButtonElement>}
+          <motion.button
+            ref={itemRef}
             className={commonClass}
             style={{ width }}
             onClick={onItemClick}

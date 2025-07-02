@@ -99,15 +99,13 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     }
 
 
-    const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
-    dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
-     
     // If there was a search query, we also need to order by title for the inequality to work.
     // This can be complex with Firestore limitations.
     // For this implementation, search will ignore sorting by date.
     if (q && q.trim().length > 0) {
         dbQuery = query(dbQuery, orderBy('title'));
     } else {
+        const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
         dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
     }
 
@@ -632,18 +630,6 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
     ]
   },
   {
-    name: 'خدمات',
-    slug: 'services',
-    subCategories: [
-        { name: 'نظافت', slug: 'cleaning' },
-        { name: 'تعمیرات', slug: 'repairs' },
-        { name: 'حمل و نقل', slug: 'transportation' },
-        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
-        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
-        { name: 'آموزش', slug: 'education' },
-    ]
-  },
-  {
     name: 'مربوط به خانه',
     slug: 'home-appliances',
     subCategories: [
@@ -669,6 +655,18 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
         },
         { name: 'فرش و موکت', slug: 'rugs' },
         { name: 'لوازم ساختمانی و صنعتی', slug: 'building-industrial' }
+    ]
+  },
+  {
+    name: 'خدمات',
+    slug: 'services',
+    subCategories: [
+        { name: 'نظافت', slug: 'cleaning' },
+        { name: 'تعمیرات', slug: 'repairs' },
+        { name: 'حمل و نقل', slug: 'transportation' },
+        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
+        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
+        { name: 'آموزش', slug: 'education' },
     ]
   },
   {
