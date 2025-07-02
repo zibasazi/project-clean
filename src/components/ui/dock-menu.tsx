@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -69,7 +70,7 @@ const DockItem = ({
         transition={{ type: 'spring', stiffness: 300, damping: 10 }}
       >
         {item.href ? (
-          <Link href={item.href} asChild>
+          <Link href={item.href} passHref legacyBehavior>
             <motion.a {...commonProps}>
               {content}
             </motion.a>
