@@ -41,7 +41,7 @@ const DesktopView = ({
         isActive: boolean,
         hasSub: boolean,
     }) => {
-        const Icon = categoryIcons[category.value] || Dot;
+        const Icon = categoryIcons[category.slug] || Dot;
         return (
             <Button
                 variant="ghost"
@@ -270,7 +270,7 @@ const MobileView = ({
                                 </Button>
                                 <Separator />
                                 {currentLevel.map(cat => {
-                                    const Icon = categoryIcons[cat.value] || Dot;
+                                    const Icon = categoryIcons[cat.slug] || Dot;
                                     const hasSub = !!cat.subCategories && cat.subCategories.length > 0;
                                     return (
                                         <Button
@@ -283,7 +283,7 @@ const MobileView = ({
                                                 <Icon className="w-5 h-5 text-muted-foreground" />
                                                 <span>{cat.name}</span>
                                             </div>
-                                            {hasSub && <ChevronLeft className="h-5 h-5 ms-auto" />}
+                                            {hasSub && <ChevronLeft className="h-5 w-5 ms-auto" />}
                                         </Button>
                                     );
                                 })}
