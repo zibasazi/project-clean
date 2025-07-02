@@ -415,6 +415,7 @@ export default function HomePage() {
 
   const categorySelectorContent = (
     <CategorySelector 
+        isDesktop={isDesktop}
         nestedCategories={nestedCategories}
         onSelectCategory={handleSelectCategory}
         onClose={() => setCategorySelectorOpen(false)}
@@ -432,14 +433,14 @@ export default function HomePage() {
                 {isDesktop ? (
                     <Popover open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
                         <PopoverTrigger asChild>{CategoryTriggerButton}</PopoverTrigger>
-                        <PopoverContent className="w-[450px] h-[80vh] p-0" dir="rtl" align="start">
+                        <PopoverContent className="w-[700px] p-0" dir="rtl" align="start">
                            {categorySelectorContent}
                         </PopoverContent>
                     </Popover>
                 ) : (
                      <Sheet open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
                         <SheetTrigger asChild>{CategoryTriggerButton}</SheetTrigger>
-                        <SheetContent side="right" className="w-full max-w-md p-0" withCloseButton={false}>
+                        <SheetContent side="right" className="w-full max-w-sm p-0" withCloseButton={false}>
                            {categorySelectorContent}
                         </SheetContent>
                     </Sheet>

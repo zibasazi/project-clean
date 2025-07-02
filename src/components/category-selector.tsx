@@ -3,113 +3,248 @@
 
 import * as React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, Dot } from 'lucide-react';
+import { ChevronLeft, Dot, ArrowLeft } from 'lucide-react';
 import type { Category } from '@/lib/constants';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ExpandableTabs } from '@/components/ui/expandable-tabs';
 import { Button } from './ui/button';
+import { cn } from '@/lib/utils';
+import { Separator } from './ui/separator';
 
 interface CategorySelectorProps {
+  isDesktop: boolean;
   nestedCategories: Category[];
   onSelectCategory: (categoryValue: string) => void;
   onClose: () => void;
   categoryIcons: { [key: string]: React.ElementType };
 }
 
-const contentVariants = {
-    initial: { opacity: 0, y: 10 },
-    animate: { opacity: 1, y: 0, transition: { staggerChildren: 0.05, duration: 0.3 } },
-    exit: { opacity: 0, y: -10, transition: { duration: 0.2 } },
+const DesktopView = ({
+    nestedCategories,
+    onSelectCategory,
+    categoryIcons,
+}: Omit<CategorySelectorProps, 'isDesktop' | 'onClose'>) => {
+    const [activeCol1, setActiveCol1] = React.useState<Category | null>(null);
+    const [activeCol2, setActiveCol2] = React.useState<Category | null>(null);
+
+    React.useEffect(() => {
+        if(nestedCategories.length > 0 && !activeCol1) {
+            setActiveCol1(nestedCategories[0]);
+        }
+    }, [nestedCategories, activeCol1]);
+
+    const col2Categories = activeCol1?.subCategories || [];
+    const col3Categories = activeCol2?.subCategories || [];
+
+    const MenuItem = ({ category, onHover, onClick, isActive, hasSub }: {
+        category: Category,
+        onHover: () => void,
+        onClick: () => void,
+        isActive: boolean,
+        hasSub: boolean,
+    }) => {
+        const Icon = categoryIcons[category.slug] || Dot;
+        return (
+            <Button
+                variant="ghost"
+                className={cn(
+                    "w-full justify-between h-10 px-3",
+                    isActive && "bg-muted font-semibold"
+                )}
+                onMouseEnter={onHover}
+                onClick={onClick}
+            >
+                <div className="flex items-center gap-2">
+                    <Icon className="w-4 h-4 text-muted-foreground" />
+                    <span>{category.name}</span>
+                </div>
+                {hasSub && <ChevronLeft className="h-4 w-4" />}
+            </Button>
+        );
+    };
+
+    return (
+        <div className="flex h-[450px]" onMouseLeave={() => setActiveCol2(null)}>
+            {/* Column 1 */}
+            <div className="w-1/3 border-l">
+                <ScrollArea className="h-full p-2">
+                    {nestedCategories.map(cat => (
+                        <MenuItem
+                            key={cat.id}
+                            category={cat}
+                            onHover={() => {
+                                setActiveCol1(cat);
+                                setActiveCol2(null);
+                            }}
+                            onClick={() => onSelectCategory(cat.value)}
+                            isActive={activeCol1?.id === cat.id}
+                            hasSub={!!cat.subCategories && cat.subCategories.length > 0}
+                        />
+                    ))}
+                </ScrollArea>
+            </div>
+            {/* Column 2 */}
+            <div className="w-1/3 border-l">
+                <AnimatePresence>
+                {activeCol1 && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.2 }}
+                        className="h-full"
+                    >
+                         <ScrollArea className="h-full p-2">
+                             {col2Categories.map(cat => (
+                                <MenuItem
+                                    key={cat.id}
+                                    category={cat}
+                                    onHover={() => setActiveCol2(cat)}
+                                    onClick={() => onSelectCategory(cat.value)}
+                                    isActive={activeCol2?.id === cat.id}
+                                    hasSub={!!cat.subCategories && cat.subCategories.length > 0}
+                                />
+                             ))}
+                        </ScrollArea>
+                    </motion.div>
+                )}
+                </AnimatePresence>
+            </div>
+            {/* Column 3 */}
+            <div className="w-1/3">
+                 <AnimatePresence>
+                    {activeCol2 && (
+                       <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.2 }}
+                            className="h-full"
+                        >
+                             <ScrollArea className="h-full p-2">
+                                {col3Categories.map(cat => (
+                                    <MenuItem
+                                        key={cat.id}
+                                        category={cat}
+                                        onHover={() => {}}
+                                        onClick={() => onSelectCategory(cat.value)}
+                                        isActive={false}
+                                        hasSub={false}
+                                    />
+                                ))}
+                            </ScrollArea>
+                       </motion.div>
+                    )}
+                 </AnimatePresence>
+            </div>
+        </div>
+    );
 };
 
-const itemVariants = {
-    initial: { opacity: 0, x: 10 },
-    animate: { opacity: 1, x: 0 },
-};
+const MobileView = ({
+  nestedCategories,
+  onSelectCategory,
+  categoryIcons,
+  onClose
+}: Omit<CategorySelectorProps, 'isDesktop'>) => {
+    const [history, setHistory] = React.useState<Category[][]>([nestedCategories]);
+    const [direction, setDirection] = React.useState(1); // 1 for forward, -1 for back
+    const currentLevel = history[history.length - 1];
+    const parentCategoryName = history.length > 1 ? (history[history.length-2].find(c => c.subCategories === currentLevel))?.name : "همه دسته‌بندی‌ها";
+
+    const handleSelect = (category: Category) => {
+        if (category.subCategories && category.subCategories.length > 0) {
+            setDirection(1);
+            setHistory(prev => [...prev, category.subCategories!]);
+        } else {
+            onSelectCategory(category.value);
+        }
+    }
+
+    const handleBack = () => {
+        if(history.length > 1) {
+            setDirection(-1);
+            setHistory(prev => prev.slice(0, -1));
+        } else {
+            onClose();
+        }
+    }
+
+    const slideVariants = {
+        enter: (direction: number) => ({
+            x: direction > 0 ? '100%' : '-100%',
+            opacity: 0,
+        }),
+        center: {
+            x: 0,
+            opacity: 1,
+        },
+        exit: (direction: number) => ({
+            x: direction < 0 ? '100%' : '-100%',
+            opacity: 0,
+        }),
+    };
+
+    return (
+        <div className="flex h-full flex-col">
+            <header className="flex items-center p-4 border-b">
+                <Button variant="ghost" size="icon" onClick={handleBack} className="flex-shrink-0">
+                    <ArrowLeft className="w-5 h-5" />
+                </Button>
+                <div className="flex-grow text-center">
+                   <h2 className="font-semibold">{parentCategoryName}</h2>
+                </div>
+                <div className="w-10 flex-shrink-0"></div>
+            </header>
+            <div className="relative flex-1 overflow-hidden">
+                <AnimatePresence initial={false} custom={direction}>
+                    <motion.div
+                        key={history.length}
+                        custom={direction}
+                        variants={slideVariants}
+                        initial="enter"
+                        animate="center"
+                        exit="exit"
+                        transition={{ type: "tween", ease: "easeInOut", duration: 0.3 }}
+                        className="absolute inset-0"
+                    >
+                         <ScrollArea className="h-full">
+                            <div className="p-2 space-y-1">
+                                {currentLevel.map(cat => {
+                                    const Icon = categoryIcons[cat.slug] || Dot;
+                                    const hasSub = !!cat.subCategories && cat.subCategories.length > 0;
+                                    return (
+                                        <Button
+                                            key={cat.id}
+                                            variant="ghost"
+                                            className="w-full justify-between h-12 px-3 text-base"
+                                            onClick={() => handleSelect(cat)}
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <Icon className="w-5 h-5 text-muted-foreground" />
+                                                <span>{cat.name}</span>
+                                            </div>
+                                            {hasSub && <ChevronLeft className="h-5 w-5" />}
+                                        </Button>
+                                    );
+                                })}
+                            </div>
+                        </ScrollArea>
+                    </motion.div>
+                </AnimatePresence>
+            </div>
+        </div>
+    );
+}
 
 export function CategorySelector({
+  isDesktop,
   nestedCategories,
   onSelectCategory,
   onClose,
   categoryIcons,
 }: CategorySelectorProps) {
-  const [activeRootCategoryIndex, setActiveRootCategoryIndex] = React.useState<number | null>(0);
 
-  const tabs = nestedCategories.map(cat => ({
-    title: cat.name,
-    icon: categoryIcons[cat.slug] || Dot,
-  }));
-  
-  const activeCategory =
-    activeRootCategoryIndex !== null ? nestedCategories[activeRootCategoryIndex] : null;
+  if (isDesktop) {
+    return <DesktopView nestedCategories={nestedCategories} onSelectCategory={onSelectCategory} categoryIcons={categoryIcons} />
+  }
 
-  return (
-    <div className="flex h-full w-full flex-col bg-background p-4">
-      <div className="flex justify-center">
-        <ExpandableTabs tabs={tabs} onChange={setActiveRootCategoryIndex} />
-      </div>
-
-      <div className="relative mt-4 flex-1">
-        <AnimatePresence mode="wait">
-          {activeCategory && (
-            <motion.div
-              key={activeCategory.id}
-              variants={contentVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="absolute inset-0"
-            >
-              <ScrollArea className="h-full pe-4">
-                <div className="space-y-4">
-                   <Button
-                      variant="ghost"
-                      className="w-full justify-between font-bold text-primary text-base h-12"
-                      onClick={() => onSelectCategory(activeCategory.value)}
-                    >
-                      همه آگهی‌های {activeCategory.name}
-                      <ChevronLeft className="h-5 w-5" />
-                    </Button>
-                  {activeCategory.subCategories?.map(subCat1 => {
-                    const Icon1 = categoryIcons[subCat1.slug] || Dot;
-                    return (
-                        <motion.div key={subCat1.id} variants={itemVariants} className="space-y-1">
-                            <Button
-                                variant="ghost"
-                                className="w-full justify-start font-semibold text-muted-foreground gap-3 h-11"
-                                onClick={() => onSelectCategory(subCat1.value)}
-                            >
-                                <Icon1 className="w-5 h-5" />
-                                {subCat1.name}
-                            </Button>
-
-                            {subCat1.subCategories && subCat1.subCategories.length > 0 && (
-                                <div className="flex flex-col items-start gap-1 border-r-2 border-primary/20 ps-4 ms-5">
-                                    {subCat1.subCategories.map(subCat2 => {
-                                        const Icon2 = categoryIcons[subCat2.slug] || Dot;
-                                        return (
-                                            <Button
-                                                key={subCat2.id}
-                                                variant="ghost"
-                                                className="w-full justify-start h-9 text-foreground/80 hover:text-foreground gap-3"
-                                                onClick={() => onSelectCategory(subCat2.value)}
-                                            >
-                                                <Icon2 className="w-4 h-4" />
-                                                <span>{subCat2.name}</span>
-                                            </Button>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                        </motion.div>
-                    );
-                })}
-                </div>
-              </ScrollArea>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
-  );
+  return <MobileView nestedCategories={nestedCategories} onSelectCategory={onSelectCategory} categoryIcons={categoryIcons} onClose={onClose} />
 }
