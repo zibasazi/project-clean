@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -525,7 +526,7 @@ export default function HomePage() {
                 {isDesktop ? (
                     <Popover open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
                         <PopoverTrigger asChild>{CategoryTriggerButton}</PopoverTrigger>
-                        <PopoverContent className="w-[700px] p-0" dir="rtl" align="start">
+                        <PopoverContent className="w-[840px] p-0" dir="rtl" align="start">
                            {categorySelectorContent}
                         </PopoverContent>
                     </Popover>
@@ -656,3 +657,5 @@ export default function HomePage() {
     </div>
   );
 }
+
+    

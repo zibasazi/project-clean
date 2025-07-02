@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -434,7 +435,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
-                                            <PopoverContent className="w-[700px] p-0" align="start">
+                                            <PopoverContent className="w-[840px] p-0" align="start">
                                                 {categorySelectorContent}
                                             </PopoverContent>
                                         </Popover>
@@ -551,3 +552,5 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     </Dialog>
   );
 }
+
+    
