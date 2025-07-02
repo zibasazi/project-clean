@@ -6,7 +6,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { 
+    Loader2, 
+    ChevronsUpDown,
+    HomeIcon, Car, Laptop, Armchair, Wrench, Shirt, Ticket, Users as UsersIcon, Briefcase, Building2, House, Store, Handshake, LandPlot, Bike, Smartphone, Gamepad2, Clapperboard, Camera, Sparkles, GraduationCap, BookOpen, Dog, Music
+} from 'lucide-react';
 
 import type { Category, FormFieldDefinition } from '@/lib/constants';
 import { getCategories, createRequest } from '@/app/actions';
@@ -14,7 +18,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CategoryCombobox } from '@/components/ui/category-combobox';
 import {
   Dialog,
   DialogContent,
@@ -33,6 +36,10 @@ import {
 } from '@/components/ui/form';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
+import { useMediaQuery } from 'usehooks-ts';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
+import { CategorySelector } from './category-selector';
 
 const step1Schema = z.object({
   categoryValue: z.string().min(1, 'انتخاب دسته‌بندی الزامی است.'),
@@ -59,6 +66,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   const { toast } = useToast();
   const { userProfile } = useAuth();
   const { openAuthModal } = useAuthModal();
+  const isDesktop = useMediaQuery('(min-width: 768px)');
 
   const [step, setStep] = React.useState(1);
   const [categories, setCategories] = React.useState<Category[]>([]);
@@ -66,6 +74,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   const [selectedCategory, setSelectedCategory] = React.useState<Category | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isCategorySelectorOpen, setCategorySelectorOpen] = React.useState(false);
 
   const form = useForm<AddRequestFormValues>({
     resolver: zodResolver(step === 1 ? step1Schema : fullSchema),
@@ -111,10 +120,26 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     fetchInitialData();
   }, [toast]);
 
-  const handleCategoryChange = (value: string) => {
+  const categoryIcons: { [key: string]: React.ElementType } = {
+    'real-estate': HomeIcon, 'jobs': Briefcase, 'vehicles': Car, 'electronics': Laptop,
+    'home-appliances': Armchair, 'services': Wrench, 'personal-items': Shirt,
+    'entertainment': Ticket, 'social': UsersIcon, 'real-estate-residential-sale': Building2,
+    'real-estate-residential-rent': House, 'real-estate-commercial-sale': Store,
+    'real-estate-commercial-rent': Store, 'real-estate-real-estate-services': Handshake,
+    'real-estate-residential-sale-apartment-sale': Building2, 'real-estate-residential-sale-villa-sale': House,
+    'real-estate-residential-sale-land-sale': LandPlot, 'vehicles-car': Car, 'vehicles-motorcycle': Bike,
+    'electronics-mobile-tablet': Smartphone, 'electronics-computer': Laptop, 'electronics-game-console': Gamepad2,
+    'electronics-audio-video': Clapperboard, 'electronics-camera': Camera, 'services-cleaning': Sparkles,
+    'services-repairs': Wrench, 'services-transportation': Car, 'services-beauty-health': Sparkles,
+    'services-events-catering': Ticket, 'services-education': GraduationCap, 'entertainment-books': BookOpen,
+    'entertainment-pets': Dog, 'entertainment-musical-instruments': Music,
+};
+
+  const handleCategorySelect = (value: string) => {
     form.setValue('categoryValue', value, { shouldValidate: true });
     const category = flatCategories.find(c => c.value === value);
     setSelectedCategory(category || null);
+    setCategorySelectorOpen(false); // Close popover/sheet on select
   };
   
   const onSubmit = async (data: AddRequestFormValues) => {
@@ -234,6 +259,33 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     exit: { opacity: 0, x: 30 },
   };
 
+  const categorySelectorContent = (
+    <CategorySelector 
+        isDesktop={isDesktop}
+        nestedCategories={categories}
+        onSelectCategory={handleCategorySelect}
+        onClose={() => setCategorySelectorOpen(false)}
+        categoryIcons={categoryIcons}
+    />
+  );
+  
+  const categoryDisplayName = React.useMemo(() => {
+    if (!selectedCategory) return "انتخاب دسته‌بندی...";
+
+    const path: string[] = [selectedCategory.name];
+    let current = selectedCategory;
+    while(current.parentId) {
+        const parent = flatCategories.find(c => c.id === current.parentId);
+        if (parent) {
+            path.unshift(parent.name);
+            current = parent;
+        } else {
+            break;
+        }
+    }
+    return path.join(' / ');
+  }, [selectedCategory, flatCategories]);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl p-0" dir="rtl">
@@ -252,65 +304,93 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
                     <AnimatePresence mode="wait">
                     {step === 1 && (
                         <motion.div
-                        key="step1"
-                        variants={FADE_IN_VARIANTS}
-                        initial="hidden"
-                        animate="visible"
-                        exit="exit"
-                        transition={{ duration: 0.3 }}
-                        className="space-y-6"
+                            key="step1"
+                            variants={FADE_IN_VARIANTS}
+                            initial="hidden"
+                            animate="visible"
+                            exit="exit"
+                            transition={{ duration: 0.3 }}
+                            className="space-y-6"
                         >
-                        <FormField
-                            control={form.control}
-                            name="categoryValue"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>دسته‌بندی</FormLabel>
-                                <FormControl>
-                                {isLoading ? (
-                                    <div className="w-full h-10 rounded-md bg-muted animate-pulse" />
-                                ) : (
-                                    <CategoryCombobox
-                                    categories={categories}
-                                    value={field.value}
-                                    onSelect={handleCategoryChange}
-                                    />
+                            <FormField
+                                control={form.control}
+                                name="categoryValue"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>دسته‌بندی</FormLabel>
+                                    {isLoading ? (
+                                        <div className="w-full h-10 rounded-md bg-muted animate-pulse" />
+                                    ) : isDesktop ? (
+                                        <Popover open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className="w-full justify-between"
+                                                    >
+                                                        <span className="truncate">{categoryDisplayName}</span>
+                                                        <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[700px] p-0" align="start">
+                                                {categorySelectorContent}
+                                            </PopoverContent>
+                                        </Popover>
+                                    ) : (
+                                        <Sheet open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
+                                            <SheetTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className="w-full justify-between"
+                                                    >
+                                                        <span className="truncate">{categoryDisplayName}</span>
+                                                        <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </SheetTrigger>
+                                            <SheetContent side="right" className="w-full max-w-sm p-0" withCloseButton={false}>
+                                                {categorySelectorContent}
+                                            </SheetContent>
+                                        </Sheet>
+                                    )}
+                                    <FormMessage />
+                                </FormItem>
                                 )}
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="title"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>عنوان نیازمندی</FormLabel>
-                                <FormControl>
-                                <Input placeholder="مثلاً: خریدار فوری آپارتمان دو خوابه" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="description"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>توضیحات کامل</FormLabel>
-                                <FormControl>
-                                <Textarea
-                                    placeholder="تمام جزئیاتی که برای شما مهم است را اینجا بنویسید..."
-                                    rows={5}
-                                    {...field}
-                                />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                            />
+                            <FormField
+                                control={form.control}
+                                name="title"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>عنوان نیازمندی</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="مثلاً: خریدار فوری آپارتمان دو خوابه" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="description"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>توضیحات کامل</FormLabel>
+                                    <FormControl>
+                                    <Textarea
+                                        placeholder="تمام جزئیاتی که برای شما مهم است را اینجا بنویسید..."
+                                        rows={5}
+                                        {...field}
+                                    />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                         </motion.div>
                     )}
                     {step === 2 && (
