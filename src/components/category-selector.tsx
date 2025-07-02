@@ -48,18 +48,16 @@ const DesktopView = ({
                 role="button"
                 tabIndex={0}
                 className={cn(
-                    "flex w-full items-center justify-between h-10 px-3 rounded-md cursor-pointer",
+                    "flex w-full items-center h-10 px-3 rounded-md cursor-pointer",
                     isActive ? "bg-muted font-semibold" : "hover:bg-muted/50"
                 )}
                 onMouseEnter={onHover}
                 onClick={onClick}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}
             >
-                <div className="flex items-center gap-2">
-                    <Icon className="w-4 h-4 text-muted-foreground" />
-                    <span>{category.name}</span>
-                </div>
-                {hasSub && <ChevronLeft className="h-4 w-4" />}
+                <Icon className="w-4 h-4 text-muted-foreground" />
+                <span className="truncate mr-2">{category.name}</span>
+                {hasSub && <ChevronLeft className="h-4 w-4 mr-auto" />}
             </div>
         );
     };
@@ -267,7 +265,7 @@ const MobileView = ({
                                 <div
                                     role="button"
                                     tabIndex={0}
-                                    className="flex w-full items-center justify-start text-right h-12 px-3 text-base rounded-md cursor-pointer hover:bg-muted/50"
+                                    className="flex w-full items-center text-right h-12 px-3 text-base rounded-md cursor-pointer hover:bg-muted/50"
                                     onClick={handleSelectAll}
                                     onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelectAll()}
                                 >
@@ -282,15 +280,13 @@ const MobileView = ({
                                             key={cat.id}
                                             role="button"
                                             tabIndex={0}
-                                            className="flex w-full items-center justify-between h-12 px-3 text-base rounded-md cursor-pointer hover:bg-muted/50"
+                                            className="flex w-full items-center h-12 px-3 text-base rounded-md cursor-pointer hover:bg-muted/50"
                                             onClick={() => handleSelect(cat)}
                                             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelect(cat)}
                                         >
-                                            <div className="flex items-center gap-3">
-                                                <Icon className="w-5 h-5 text-muted-foreground" />
-                                                <span>{cat.name}</span>
-                                            </div>
-                                            {hasSub && <ChevronLeft className="h-5 w-5" />}
+                                            <Icon className="w-5 h-5 text-muted-foreground" />
+                                            <span className="truncate mr-3">{cat.name}</span>
+                                            {hasSub && <ChevronLeft className="h-5 w-5 mr-auto" />}
                                         </div>
                                     );
                                 })}
