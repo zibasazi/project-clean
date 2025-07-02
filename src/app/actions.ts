@@ -38,100 +38,6 @@ const mockUser = {
   avatarFallback: 'ک',
 };
 
-const mockRequestsData = [
-  {
-    title: 'خریدار پژو ۲۰۶ تیپ ۵',
-    category: 'vehicles-car-car-ride',
-    categoryPath: 'وسایل نقلیه / خودرو / سواری',
-    description: 'خریدار پژو ۲۰۶ تیپ ۵، رنگ سفید، کارکرد زیر ۱۰۰ هزار کیلومتر، مدل بالای ۹۸. فنی سالم و بدون رنگ.',
-    location: 'تهران',
-    jumps: 5,
-    specifics: { brand: 'پژو', model: '۲۰۶ تیپ ۵', mileage: '100000', color: 'سفید' },
-  },
-  {
-    title: 'آپارتمان دو خوابه در سعادت آباد',
-    category: 'real-estate-residential-sale-apartment-sale',
-    categoryPath: 'املاک / فروش مسکونی / آپارتمان',
-    description: 'نیازمند آپارتمان دو خوابه در منطقه سعادت آباد تهران، با پارکینگ و آسانسور. نورگیر عالی و دسترسی مناسب.',
-    location: 'تهران',
-    jumps: 0,
-    specifics: { area: '110', rooms: '2', year: '1398', floor: '4' },
-  },
-  {
-    title: 'لپ‌تاپ MacBook Air M1',
-    category: 'electronics-computer-laptop',
-    categoryPath: 'لوازم الکترونیکی / رایانه / لپ‌تاپ',
-    description: 'به دنبال لپ‌تاپ MacBook Air M1 با حافظه ۵۱۲ گیگ هستم. تمیز و بدون خط و خش باشد. جعبه و لوازم کامل.',
-    location: 'اصفهان',
-    jumps: 2,
-    specifics: { brand: 'Apple', cpu: 'M1', ram: '8GB', storage: '512GB SSD' },
-  },
-  {
-    title: 'استخدام توسعه دهنده فرانت‌اند',
-    category: 'jobs-it',
-    categoryPath: 'استخدام و کاریابی / رایانه و فناوری اطلاعات',
-    description: 'به یک توسعه دهنده فرانت‌اند مسلط به React و Next.js برای یک پروژه بلندمدت نیازمندیم. امکان دورکاری فراهم است. ارسال رزومه الزامی است.',
-    location: 'کل ایران',
-    jumps: 0,
-    specifics: {},
-  },
-  {
-    title: 'اجاره ویلا استخردار در شمال',
-    category: 'real-estate-residential-rent-villa-rent',
-    categoryPath: 'املاک / اجاره مسکونی / خانه و ویلا',
-    description: 'نیازمند اجاره ویلای دوخوابه استخردار در شمال، نزدیک به دریا برای آخر هفته. منطقه رامسر یا متل قو.',
-    location: 'مازندران',
-    jumps: 0,
-    specifics: { buildingArea: '150', landArea: '500', rooms: '2' },
-  },
-  {
-    title: 'نیاز به نظافت کامل منزل',
-    category: 'services-cleaning',
-    categoryPath: 'خدمات / نظافت',
-    description: 'نیاز به نظافت کامل منزل دو خوابه واقع در پونک. شامل شستشوی دیوارها و پنجره‌ها.',
-    location: 'تهران',
-    jumps: 0,
-    specifics: {},
-  },
-  {
-    title: 'خریدار کتونی نایکی ایرفورس',
-    category: 'personal-items-clothing',
-    categoryPath: 'وسایل شخصی / کیف، کفش و لباس',
-    description: 'خریدار کتونی نایکی سایز ۴۲ مردانه، مدل ایرفورس. رنگ سفید یا مشکی.',
-    location: 'شیراز',
-    jumps: 0,
-    specifics: {},
-  },
-  {
-    title: 'خریدار گوشی سامسونگ S23 Ultra',
-    category: 'electronics-mobile-tablet-mobile-phone',
-    categoryPath: 'لوازم الکترونیکی / موبایل و تبلت / گوشی موبایل',
-    description: 'خریدار گوشی سامسونگ S23 Ultra در حد نو، بدون هیچگونه خط و خش و با سلامت باتری بالای ۹۵ درصد.',
-    location: 'مشهد',
-    jumps: 1,
-    specifics: { brand: 'Samsung', storage: '256GB', ram: '12GB', color: 'مشکی' },
-  },
-  {
-    title: 'زمین مسکونی در کردان',
-    category: 'real-estate-residential-sale-land-sale',
-    categoryPath: 'املاک / فروش مسکونی / زمین و کلنگی',
-    description: 'خریدار زمین مسکونی با ابعاد مناسب جهت ساخت ویلا در اطراف کردان. دسترسی به آب و برق داشته باشد.',
-    location: 'البرز',
-    jumps: 0,
-    specifics: { area: '400', zoning: 'مسکونی' },
-  },
-  {
-    title: 'مجموعه کتاب‌های هری پاتر',
-    category: 'entertainment-books',
-    categoryPath: 'سرگرمی و فراغت / کتاب و مجله',
-    description: 'به دنبال مجموعه کامل کتاب‌های هری پاتر با ترجمه ویدا اسلامیه هستم. نسخه تمیز و سالم.',
-    location: 'کل ایران',
-    jumps: 0,
-    specifics: {},
-  },
-];
-
-
 const FilterSchema = z.object({
   lastDocId: z.string().optional().nullable(),
   category: z.string().optional().nullable(),
@@ -150,12 +56,6 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 }> {
   try {
     const requestsCollection = collection(db, 'requests');
-    const countSnapshot = await getCountFromServer(requestsCollection);
-    
-    if (countSnapshot.data().count === 0) {
-        console.log("Requests collection is empty, seeding initial data.");
-        await seedInitialRequests();
-    }
     
     const validatedParams = FilterSchema.safeParse(params);
     if (!validatedParams.success) {
@@ -166,35 +66,51 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     
     let dbQuery: Query = query(requestsCollection, where('status', '==', 'approved'));
 
-    if (q) {
+    if (q && q.trim().length > 0) {
+      // Note: Firestore doesn't support case-insensitive search natively.
+      // For a robust search, a third-party service like Algolia or Elasticsearch is recommended.
+      // This is a basic prefix search.
       dbQuery = query(
         dbQuery,
         where('title', '>=', q),
         where('title', '<=', q + '\uf8ff')
       );
-    } else if (category && category !== 'all') {
-      dbQuery = query(
-        dbQuery,
-        where('category', '>=', category),
-        where('category', '<=', category + '\uf8ff')
-      );
-      
-      if (specificFilters) {
-        for (const key in specificFilters) {
-          const value = specificFilters[key];
-          if (value && typeof value === 'string' && value.trim() !== '') {
-            dbQuery = query(dbQuery, where(`specifics.${key}`, '==', value));
-          }
+    } else {
+        // Only apply other filters if there is no search query
+        if (category && category !== 'all') {
+            dbQuery = query(
+                dbQuery,
+                where('category', '>=', category),
+                where('category', '<=', category + '\uf8ff')
+            );
+            
+            if (specificFilters) {
+                for (const key in specificFilters) {
+                const value = specificFilters[key];
+                if (value && typeof value === 'string' && value.trim() !== '') {
+                    dbQuery = query(dbQuery, where(`specifics.${key}`, '==', value));
+                }
+                }
+            }
         }
-      }
+        if (location && location !== 'کل ایران') {
+            dbQuery = query(dbQuery, where('location', '==', location));
+        }
     }
 
-    if (location && location !== 'کل ایران') {
-      dbQuery = query(dbQuery, where('location', '==', location));
-    }
 
     const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
     dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
+     
+    // If there was a search query, we also need to order by title for the inequality to work.
+    // This can be complex with Firestore limitations.
+    // For this implementation, search will ignore sorting by date.
+    if (q && q.trim().length > 0) {
+        dbQuery = query(dbQuery, orderBy('title'));
+    } else {
+        dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
+    }
+
 
     if (lastDocId) {
       const lastDocRef = doc(db, 'requests', lastDocId);
@@ -236,10 +152,9 @@ const SearchRequestSchema = z.object({
 });
 
 export async function searchRequests(params: z.infer<typeof SearchRequestSchema>): Promise<RequestData[]> {
-  const { query } = SearchRequestSchema.parse(params);
-  const searchQuery = query.trim();
+  const { query: searchQuery } = SearchRequestSchema.parse(params);
 
-  if (!searchQuery || searchQuery.length < 2) {
+  if (!searchQuery || searchQuery.trim().length < 2) {
     return [];
   }
 
@@ -508,27 +423,6 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
     }
 }
 
-async function seedInitialRequests() {
-    const batch = writeBatch(db);
-    const requestsCollection = collection(db, 'requests');
-    
-    for (const reqData of mockRequestsData) {
-        const docRef = doc(requestsCollection); // auto-generate ID
-        batch.set(docRef, {
-            ...reqData,
-            userId: mockUser.userId,
-            userName: mockUser.userName,
-            avatarImage: mockUser.avatarImage,
-            avatarFallback: mockUser.avatarFallback,
-            status: 'approved', // Seeded data is pre-approved
-            timestamp: new Timestamp(Math.floor(Date.now() / 1000) - Math.floor(Math.random() * 30 * 24 * 60 * 60), 0), // Random timestamp in the last 30 days
-        });
-    }
-
-    await batch.commit();
-    console.log("Firestore requests seeded successfully.");
-}
-
 // --- CATEGORY ACTIONS ---
 const categoryCollection = collection(db, 'categories');
 
@@ -634,6 +528,19 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
     ],
   },
   {
+    name: 'استخدام و کاریابی',
+    slug: 'jobs',
+    subCategories: [
+      { name: 'اداری و مدیریت', slug: 'admin-management' },
+      { name: 'رایانه و فناوری اطلاعات', slug: 'it' },
+      { name: 'مالی و حسابداری و حقوقی', slug: 'finance-legal' },
+      { name: 'بازاریابی و فروش', slug: 'marketing-sales' },
+      { name: 'فنی و مهندسی', slug: 'engineering' },
+      { name: 'هنر و رسانه', slug: 'art-media' },
+      { name: 'درمانی، زیبایی و بهداشتی', slug: 'health-beauty' },
+    ]
+  },
+  {
     name: 'وسایل نقلیه',
     slug: 'vehicles',
     subCategories: [
@@ -725,6 +632,18 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
     ]
   },
   {
+    name: 'خدمات',
+    slug: 'services',
+    subCategories: [
+        { name: 'نظافت', slug: 'cleaning' },
+        { name: 'تعمیرات', slug: 'repairs' },
+        { name: 'حمل و نقل', slug: 'transportation' },
+        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
+        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
+        { name: 'آموزش', slug: 'education' },
+    ]
+  },
+  {
     name: 'مربوط به خانه',
     slug: 'home-appliances',
     subCategories: [
@@ -750,18 +669,6 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
         },
         { name: 'فرش و موکت', slug: 'rugs' },
         { name: 'لوازم ساختمانی و صنعتی', slug: 'building-industrial' }
-    ]
-  },
-  {
-    name: 'خدمات',
-    slug: 'services',
-    subCategories: [
-        { name: 'نظافت', slug: 'cleaning' },
-        { name: 'تعمیرات', slug: 'repairs' },
-        { name: 'حمل و نقل', slug: 'transportation' },
-        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
-        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
-        { name: 'آموزش', slug: 'education' },
     ]
   },
   {
@@ -793,19 +700,6 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
         { name: 'رویداد', slug: 'events' },
         { name: 'داوطلبانه', slug: 'volunteering' },
         { name: 'گم‌شده‌ها', slug: 'lost-found' },
-    ]
-  },
-  {
-    name: 'استخدام و کاریابی',
-    slug: 'jobs',
-    subCategories: [
-      { name: 'اداری و مدیریت', slug: 'admin-management' },
-      { name: 'رایانه و فناوری اطلاعات', slug: 'it' },
-      { name: 'مالی و حسابداری و حقوقی', slug: 'finance-legal' },
-      { name: 'بازاریابی و فروش', slug: 'marketing-sales' },
-      { name: 'فنی و مهندسی', slug: 'engineering' },
-      { name: 'هنر و رسانه', slug: 'art-media' },
-      { name: 'درمانی، زیبایی و بهداشتی', slug: 'health-beauty' },
     ]
   },
 ];
@@ -859,17 +753,35 @@ export async function getCategories(): Promise<Category[]> {
       id: doc.id,
       ...doc.data(),
     } as Category));
+    
+    // This part is crucial: we get the defined order from our initialCategories array
+    const orderedTopLevelSlugs = initialCategories.map(cat => cat.slug);
 
     const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as Category[] }]));
-    const nestedCategories: Category[] = [];
+    
+    let nestedCategories: Category[] = [];
 
     allCategories.forEach(cat => {
       const catWithSubcategories = categoryMap.get(cat.id)!;
       if (cat.parentId && categoryMap.has(cat.parentId)) {
-        categoryMap.get(cat.parentId)?.subCategories.push(catWithSubcategories);
+        const parent = categoryMap.get(cat.parentId)!;
+        if (!parent.subCategories) {
+            parent.subCategories = [];
+        }
+        parent.subCategories.push(catWithSubcategories);
       } else {
         nestedCategories.push(catWithSubcategories);
       }
+    });
+    
+    // Sort top-level categories based on our predefined order
+    nestedCategories.sort((a, b) => {
+        const indexA = orderedTopLevelSlugs.indexOf(a.slug);
+        const indexB = orderedTopLevelSlugs.indexOf(b.slug);
+        // If a slug is not in our order list, push it to the end
+        if (indexA === -1) return 1;
+        if (indexB === -1) return -1;
+        return indexA - indexB;
     });
 
     return nestedCategories;
@@ -1444,3 +1356,5 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
     return {};
   }
 }
+
+    
