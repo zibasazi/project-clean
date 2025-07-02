@@ -46,7 +46,7 @@ const DesktopView = ({
             <Button
                 variant="ghost"
                 className={cn(
-                    "w-full justify-start h-10 px-3",
+                    "w-full justify-between h-10 px-3",
                     isActive && "bg-muted font-semibold"
                 )}
                 onMouseEnter={onHover}
@@ -56,7 +56,7 @@ const DesktopView = ({
                     <Icon className="w-4 h-4 text-muted-foreground" />
                     <span>{category.name}</span>
                 </div>
-                {hasSub && <ChevronLeft className="h-4 w-4 ms-auto" />}
+                {hasSub && <ChevronLeft className="h-4 w-4" />}
             </Button>
         );
     };
@@ -276,14 +276,14 @@ const MobileView = ({
                                         <Button
                                             key={cat.id}
                                             variant="ghost"
-                                            className="w-full justify-start h-12 px-3 text-base"
+                                            className="w-full justify-between h-12 px-3 text-base"
                                             onClick={() => handleSelect(cat)}
                                         >
                                             <div className="flex items-center gap-3">
                                                 <Icon className="w-5 h-5 text-muted-foreground" />
                                                 <span>{cat.name}</span>
                                             </div>
-                                            {hasSub && <ChevronLeft className="h-5 w-5 ms-auto" />}
+                                            {hasSub && <ChevronLeft className="h-5 w-5" />}
                                         </Button>
                                     );
                                 })}
