@@ -198,7 +198,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
     dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
 
-    if (lastDocId && lastDocId !== 'mock-cursor') {
+    if (lastDocId) {
       const lastDocRef = doc(db, 'requests', lastDocId);
       const lastDocSnapshot = await getDoc(lastDocRef);
       if (lastDocSnapshot.exists()) {
@@ -229,23 +229,8 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     return { requests, nextCursor, hasMore };
   } catch (error) {
     console.error("⛔️ Firestore connection failed. Please check your Firebase project setup and security rules. Error:", error);
-
-    const paginatedMockRequests = mockRequestsData.slice(0, PAGE_SIZE).map((req, index) => ({
-      ...req,
-      id: `mock-id-${index}`,
-      userId: mockUser.userId,
-      userName: mockUser.userName,
-      avatarImage: mockUser.avatarImage,
-      avatarFallback: mockUser.avatarFallback,
-      timestamp: Date.now() - Math.floor(Math.random() * 30 * 24 * 60 * 60 * 1000),
-      status: 'approved' as const,
-    }));
-    const hasMore = mockRequestsData.length > PAGE_SIZE;
-    return {
-      requests: paginatedMockRequests,
-      nextCursor: hasMore ? 'mock-cursor' : null,
-      hasMore: hasMore,
-    };
+    // Return empty state on error, removing the mock data fallback.
+    return { requests: [], nextCursor: null, hasMore: false };
   }
 }
 
