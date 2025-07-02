@@ -13,24 +13,39 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { getUserRequests, getBookmarkedRequests } from '@/app/actions';
 import { EditProfileDialog } from '@/components/edit-profile-dialog';
+import { Badge } from '@/components/ui/badge';
+
+const statusBadgeMap: Record<RequestData['status'], React.ReactNode> = {
+    pending: <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300 text-xs py-1">در انتظار</Badge>,
+    approved: <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300 text-xs py-1">تایید شده</Badge>,
+    rejected: <Badge variant="destructive" className="bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 text-xs py-1">رد شده</Badge>,
+};
+
 
 // Sub-component for a single request item in the list
 function ProfileRequestItem({ request }: { request: RequestData }) {
+    const isClickable = request.status === 'approved';
+    const Wrapper = isClickable ? Link : 'div';
+    const wrapperProps = isClickable ? { href: `/requests/${request.id}` } : {};
+
     return (
-        <Link href={`/requests/${request.id}`} className="block w-full">
-            <div className="p-3 rounded-lg hover:bg-muted/50 transition-colors border border-border/30 flex justify-between items-center">
-                <div>
+        <Wrapper {...wrapperProps} className="block w-full">
+            <div className={`p-3 rounded-lg border border-border/30 flex justify-between items-center ${isClickable ? 'hover:bg-muted/50 transition-colors cursor-pointer' : 'opacity-70'}`}>
+                <div className="flex-1 min-w-0">
                     <p className="font-semibold text-sm text-foreground truncate">{request.title}</p>
                     <p className="text-xs text-muted-foreground mt-1">{request.categoryPath || 'دسته‌بندی نشده'}</p>
                 </div>
-                {request.jumps && request.jumps > 0 && (
-                     <div className="flex items-center text-xs text-amber-600 dark:text-amber-400 gap-1 flex-shrink-0 ml-2">
-                        <Rocket className="h-4 w-4" />
-                        <span>{request.jumps}</span>
-                    </div>
-                )}
+                 <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                    {request.jumps && request.jumps > 0 && (
+                         <div className="flex items-center text-xs text-amber-600 dark:text-amber-400 gap-1">
+                            <Rocket className="h-4 w-4" />
+                            <span>{request.jumps}</span>
+                        </div>
+                    )}
+                    {statusBadgeMap[request.status] || null} 
+                </div>
             </div>
-        </Link>
+        </Wrapper>
     );
 }
 
@@ -177,17 +192,6 @@ export default function ProfilePage() {
                     </CardContent>
                 </Card>
 
-                {/* Bookmarked Requests */}
-                <RequestList
-                    title="آگهی‌های ذخیره شده"
-                    icon={Bookmark}
-                    requests={bookmarkedRequests}
-                    loading={loadingBookmarks}
-                    emptyMessage="شما هنوز هیچ آگهی را ذخیره نکرده‌اید."
-                    ctaText="مرور آگهی‌ها"
-                    ctaLink="/"
-                />
-
                 {/* My Requests */}
                  <RequestList
                     title="درخواست‌های من"
@@ -196,6 +200,17 @@ export default function ProfilePage() {
                     loading={loadingRequests}
                     emptyMessage="شما هنوز درخواستی ثبت نکرده‌اید."
                     ctaText="ثبت اولین درخواست"
+                    ctaLink="/"
+                />
+
+                {/* Bookmarked Requests */}
+                <RequestList
+                    title="آگهی‌های ذخیره شده"
+                    icon={Bookmark}
+                    requests={bookmarkedRequests}
+                    loading={loadingBookmarks}
+                    emptyMessage="شما هنوز هیچ آگهی را ذخیره نکرده‌اید."
+                    ctaText="مرور آگهی‌ها"
                     ctaLink="/"
                 />
 

@@ -3,15 +3,17 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FileText, Users, BarChart2, AlertCircle } from 'lucide-react';
+import { FileText, Users, BarChart2, AlertCircle, Hourglass } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getAdminDashboardStats } from '@/app/actions';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import Link from 'next/link';
 
 interface Stats {
   totalRequests: number;
   totalUsers: number;
   activeRequests: number;
+  pendingRequests: number;
 }
 
 export default function AdminDashboardPage() {
@@ -36,18 +38,31 @@ export default function AdminDashboardPage() {
     fetchStats();
   }, []);
 
-  const renderStatCard = (title: string, value: number | undefined, description: string, icon: React.ReactNode, isLoading: boolean) => (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        {icon}
-      </CardHeader>
-      <CardContent>
-        {isLoading || value === undefined ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{value}</div>}
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </CardContent>
-    </Card>
-  );
+  const StatCard = ({ title, value, description, icon, isLoading, href, isPrimary = false }: {
+    title: string,
+    value: number | undefined,
+    description: string,
+    icon: React.ReactNode,
+    isLoading: boolean,
+    href?: string,
+    isPrimary?: boolean
+  }) => {
+    const cardContent = (
+      <Card className={isPrimary ? 'bg-primary/10 border-primary' : ''}>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-sm font-medium">{title}</CardTitle>
+          {icon}
+        </CardHeader>
+        <CardContent>
+          {isLoading || value === undefined ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{value}</div>}
+          <p className="text-xs text-muted-foreground">{description}</p>
+        </CardContent>
+      </Card>
+    );
+
+    return href ? <Link href={href}>{cardContent}</Link> : cardContent;
+  };
+
 
   return (
     <div className="space-y-8" dir="rtl">
@@ -65,9 +80,36 @@ export default function AdminDashboardPage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {renderStatCard("کل درخواست‌ها", stats?.totalRequests, "تعداد کل آگهی‌های ثبت شده", <FileText className="h-4 w-4 text-muted-foreground" />, loading)}
-        {renderStatCard("کل کاربران", stats?.totalUsers, "تعداد کل کاربران ثبت‌نام کرده", <Users className="h-4 w-4 text-muted-foreground" />, loading)}
-        {renderStatCard("درخواست‌های فعال (ماه اخیر)", stats?.activeRequests, "تعداد آگهی‌های ثبت شده در ۳۰ روز گذشته", <BarChart2 className="h-4 w-4 text-muted-foreground" />, loading)}
+        <StatCard 
+          title="درخواست‌های در انتظار" 
+          value={stats?.pendingRequests} 
+          description="نیاز به تایید مدیر" 
+          icon={<Hourglass className="h-4 w-4 text-muted-foreground" />} 
+          isLoading={loading}
+          href="/admin/requests"
+          isPrimary={true}
+        />
+        <StatCard 
+          title="کل درخواست‌ها" 
+          value={stats?.totalRequests} 
+          description="تعداد کل آگهی‌های ثبت شده" 
+          icon={<FileText className="h-4 w-4 text-muted-foreground" />} 
+          isLoading={loading}
+        />
+        <StatCard 
+          title="کل کاربران" 
+          value={stats?.totalUsers} 
+          description="تعداد کل کاربران ثبت‌نام کرده" 
+          icon={<Users className="h-4 w-4 text-muted-foreground" />} 
+          isLoading={loading}
+        />
+        <StatCard 
+          title="درخواست‌های فعال (ماه اخیر)" 
+          value={stats?.activeRequests} 
+          description="ثبت شده در ۳۰ روز گذشته" 
+          icon={<BarChart2 className="h-4 w-4 text-muted-foreground" />} 
+          isLoading={loading}
+        />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

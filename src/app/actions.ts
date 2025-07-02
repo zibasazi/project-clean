@@ -229,33 +229,35 @@ export async function getAdminDashboardStats(): Promise<{
   totalRequests: number;
   totalUsers: number;
   activeRequests: number;
+  pendingRequests: number;
 }> {
   try {
     const requestsCollection = collection(db, 'requests');
     const usersCollection = collection(db, 'users');
     
-    // Get total counts
     const requestsCountSnapshot = await getCountFromServer(requestsCollection);
     const usersCountSnapshot = await getCountFromServer(usersCollection);
 
-    // Get active requests count (last 30 days)
     const thirtyDaysAgo = Timestamp.fromMillis(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const activeRequestsQuery = query(requestsCollection, where('timestamp', '>', thirtyDaysAgo));
     const activeRequestsCountSnapshot = await getCountFromServer(activeRequestsQuery);
+      
+    const pendingRequestsQuery = query(requestsCollection, where('status', '==', 'pending'));
+    const pendingRequestsCountSnapshot = await getCountFromServer(pendingRequestsQuery);
 
     return {
       totalRequests: requestsCountSnapshot.data().count,
       totalUsers: usersCountSnapshot.data().count,
       activeRequests: activeRequestsCountSnapshot.data().count,
+      pendingRequests: pendingRequestsCountSnapshot.data().count,
     };
   } catch (error) {
     console.error("Error getting admin dashboard stats:", error);
-    // In a development or auth-less environment, it's better to return zeroed-out stats
-    // than to crash the page. This could be due to Firestore API not being enabled.
     return {
       totalRequests: 0,
       totalUsers: 0,
       activeRequests: 0,
+      pendingRequests: 0,
     };
   }
 }
@@ -325,6 +327,7 @@ export async function updateUserRole(uid: string, role: 'admin' | 'user'): Promi
 const RequestPaginationSchema = z.object({
     pageSize: z.number().min(1).max(100).default(20),
     lastDocId: z.string().optional().nullable(),
+    status: z.enum(['pending', 'approved', 'rejected', 'all']).default('all'),
 });
 
 type GetAdminRequestsParams = z.infer<typeof RequestPaginationSchema>;
@@ -334,15 +337,23 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
   nextCursor: string | null;
   hasMore: boolean;
 }> {
-    const { pageSize, lastDocId } = RequestPaginationSchema.parse(params);
+    const { pageSize, lastDocId, status } = RequestPaginationSchema.parse(params);
     try {
         const requestsCollection = collection(db, 'requests');
-        let q: Query = query(requestsCollection, orderBy('timestamp', 'desc'), limit(pageSize));
+        
+        let queryConstraints = [];
+
+        if (status && status !== 'all') {
+            queryConstraints.push(where('status', '==', status));
+        }
+        queryConstraints.push(orderBy('timestamp', 'desc'));
+
+        let q: Query = query(collection(db, 'requests'), ...queryConstraints, limit(pageSize));
 
         if (lastDocId) {
             const lastDoc = await getDocumentById('requests', lastDocId);
             if (lastDoc) {
-                q = query(q, startAfter(lastDoc));
+                q = query(collection(db, 'requests'), ...queryConstraints, startAfter(lastDoc), limit(pageSize));
             }
         }
 
@@ -641,6 +652,18 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
     ]
   },
   {
+    name: 'خدمات',
+    slug: 'services',
+    subCategories: [
+        { name: 'نظافت', slug: 'cleaning' },
+        { name: 'تعمیرات', slug: 'repairs' },
+        { name: 'حمل و نقل', slug: 'transportation' },
+        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
+        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
+        { name: 'آموزش', slug: 'education' },
+    ]
+  },
+  {
     name: 'مربوط به خانه',
     slug: 'home-appliances',
     subCategories: [
@@ -666,18 +689,6 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
         },
         { name: 'فرش و موکت', slug: 'rugs' },
         { name: 'لوازم ساختمانی و صنعتی', slug: 'building-industrial' }
-    ]
-  },
-  {
-    name: 'خدمات',
-    slug: 'services',
-    subCategories: [
-        { name: 'نظافت', slug: 'cleaning' },
-        { name: 'تعمیرات', slug: 'repairs' },
-        { name: 'حمل و نقل', slug: 'transportation' },
-        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
-        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
-        { name: 'آموزش', slug: 'education' },
     ]
   },
   {
@@ -838,6 +849,48 @@ async function seedInitialRequests() {
       status: "approved",
       specifics: {},
       timestamp: Timestamp.fromMillis(Date.now() - 4 * 24 * 60 * 60 * 1000),
+    },
+    {
+      title: "نیازمند معلم خصوصی فیزیک کنکور",
+      userId: "mock-user-7",
+      userName: "دانش‌آموز کوشا",
+      avatarFallback: "د",
+      avatarImage: "https://placehold.co/100x100.png",
+      category: "services-education",
+      categoryPath: "خدمات / آموزش",
+      description: "برای آمادگی کنکور نیازمند یک معلم خصوصی فیزیک با سابقه و مسلط به مفاهیم جدید هستم. به صورت هفتگی.",
+      location: "تهران",
+      status: "pending",
+      specifics: {},
+      timestamp: Timestamp.fromMillis(Date.now() - 12 * 60 * 60 * 1000),
+    },
+    {
+      title: "اجاره ویلا در شمال برای آخر هفته",
+      userId: "mock-user-8",
+      userName: "خانواده تهرانی",
+      avatarFallback: "خ",
+      avatarImage: "https://placehold.co/100x100.png",
+      category: "real-estate-residential-rent-villa-rent",
+      categoryPath: "املاک / اجاره مسکونی / خانه و ویلا",
+      description: "برای این آخر هفته به دنبال اجاره یک ویلای تمیز و استخردار در محدوده رامسر هستم. لطفاً پیشنهادات خود را ارسال کنید.",
+      location: "مازندران",
+      status: "pending",
+      specifics: { rooms: "3" },
+      timestamp: Timestamp.fromMillis(Date.now() - 20 * 60 * 60 * 1000),
+    },
+    {
+      title: "درخواست تبلیغات غیرمرتبط",
+      userId: "mock-user-9",
+      userName: "کاربر اسپم",
+      avatarFallback: "ک",
+      avatarImage: "https://placehold.co/100x100.png",
+      category: "social",
+      categoryPath: "اجتماعی",
+      description: "این یک آگهی تست برای رد شدن است.",
+      location: "کل ایران",
+      status: "rejected",
+      specifics: {},
+      timestamp: Timestamp.fromMillis(Date.now() - 2 * 24 * 60 * 60 * 1000),
     }
   ];
 

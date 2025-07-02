@@ -2,35 +2,20 @@
 'use client'
 
 import * as React from 'react';
-import { MoreHorizontal, PlusCircle, CheckCircle, XCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, CheckCircle, XCircle, Hourglass, Loader2, AlertCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getAdminRequests, deleteRequest, updateRequestStatus } from '@/app/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -41,23 +26,37 @@ const getTruncatedText = (text: string, length = 50) => {
     return text.substring(0, length) + '...';
 };
 
-interface FormattedRequest extends RequestData {
-  formattedDate: string;
-}
+const statusBadges: Record<RequestData['status'], React.ReactNode> = {
+  pending: <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">در انتظار</Badge>,
+  approved: <Badge variant="default" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">تایید شده</Badge>,
+  rejected: <Badge variant="destructive" className="bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">رد شده</Badge>,
+};
 
-const RequestTableRow = ({ 
-    request, 
-    onDelete,
-    onStatusChange
-}: { 
-    request: FormattedRequest,
-    onDelete: (id: string) => void,
-    onStatusChange: (id: string, status: 'approved' | 'rejected') => void 
+
+const RequestTableRow = ({ request, onMutate }: { 
+    request: RequestData & { formattedDate: string },
+    onMutate: () => void,
 }) => {
-  const statusBadges: Record<RequestData['status'], React.ReactNode> = {
-    pending: <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">در انتظار</Badge>,
-    approved: <Badge variant="default" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">تایید شده</Badge>,
-    rejected: <Badge variant="destructive" className="bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">رد شده</Badge>,
+  const { toast } = useToast();
+  
+  const handleStatusChange = async (id: string, status: 'approved' | 'rejected') => {
+    const result = await updateRequestStatus(id, status);
+    if (result.success) {
+      toast({ title: "موفق", description: result.message });
+      onMutate();
+    } else {
+      toast({ title: "خطا", description: result.message, variant: "destructive" });
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    const result = await deleteRequest(id);
+    if (result.success) {
+        toast({ title: "موفق", description: result.message });
+        onMutate();
+    } else {
+        toast({ title: "خطا", description: result.message, variant: "destructive" });
+    }
   };
 
   return (
@@ -82,20 +81,20 @@ const RequestTableRow = ({
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>عملیات</DropdownMenuLabel>
             {request.status !== 'approved' && (
-                <DropdownMenuItem onClick={() => onStatusChange(request.id, 'approved')}>
+                <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'approved')}>
                     <CheckCircle className="w-4 h-4 text-green-500 ml-2" />
                     تایید کردن
                 </DropdownMenuItem>
             )}
             {request.status !== 'rejected' && (
-                <DropdownMenuItem onClick={() => onStatusChange(request.id, 'rejected')}>
+                <DropdownMenuItem onClick={() => handleStatusChange(request.id, 'rejected')}>
                     <XCircle className="w-4 h-4 text-red-500 ml-2" />
                     رد کردن
                 </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled>ویرایش</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onDelete(request.id)} className="text-destructive focus:text-destructive">حذف دائمی</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleDelete(request.id)} className="text-destructive focus:text-destructive">حذف دائمی</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </TableCell>
@@ -103,14 +102,14 @@ const RequestTableRow = ({
   );
 };
 
-export default function AdminRequestsPage() {
-  const { toast } = useToast();
-  const [requests, setRequests] = React.useState<FormattedRequest[]>([]);
+const RequestTable = ({ status }: { status: 'pending' | 'approved' | 'rejected' | 'all' }) => {
+  const [requests, setRequests] = React.useState<(RequestData & { formattedDate: string })[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
-  
+  const [mutationKey, setMutationKey] = React.useState(0);
+
   const fetchRequests = React.useCallback(async (cursor: string | null = null) => {
     if (loading && cursor) return;
     setLoading(true);
@@ -119,7 +118,8 @@ export default function AdminRequestsPage() {
     try {
       const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getAdminRequests({
         lastDocId: cursor,
-        pageSize: 20
+        pageSize: 20,
+        status: status === 'all' ? undefined : status,
       });
 
       const formattedNewRequests = newRequests.map(req => ({
@@ -132,59 +132,80 @@ export default function AdminRequestsPage() {
       setHasMore(newHasMore);
     } catch (err) {
       console.error("Error fetching requests: ", err);
-      const errorMessage = "مشکلی در دریافت درخواست‌ها پیش آمد.";
-      setError(errorMessage);
-      toast({ title: "خطا", description: errorMessage, variant: "destructive" });
+      setError("مشکلی در دریافت درخواست‌ها پیش آمد.");
     } finally {
       setLoading(false);
     }
-  }, [loading, toast]);
+  }, [loading, status]);
   
   React.useEffect(() => {
     fetchRequests();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fetchRequests, mutationKey]);
 
-  const fetchMoreRequests = () => {
-    if (!nextCursor || !hasMore || loading) return;
-    fetchRequests(nextCursor);
-  };
-
-  const handleStatusChange = async (id: string, status: 'approved' | 'rejected') => {
-    const originalRequests = [...requests];
-    setRequests(prev => prev.map(r => r.id === id ? { ...r, status } : r));
-    
-    const result = await updateRequestStatus(id, status);
-    if (result.success) {
-      toast({ title: "موفق", description: result.message });
-    } else {
-      setRequests(originalRequests);
-      toast({ title: "خطا", description: result.message, variant: "destructive" });
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    const originalRequests = [...requests];
-    setRequests(prev => prev.filter(req => req.id !== id));
-
-    const result = await deleteRequest(id);
-    if (result.success) {
-        toast({
-            title: "موفق",
-            description: result.message,
-        });
-    } else {
-        setRequests(originalRequests);
-        toast({
-            title: "خطا",
-            description: result.message,
-            variant: "destructive"
-        });
-    }
+  const handleMutate = () => {
+    setRequests([]); // Clear current requests to show loading state
+    setMutationKey(prev => prev + 1); // Trigger refetch
   };
 
   const tableIsLoading = loading && requests.length === 0;
 
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        {error && !tableIsLoading && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>خطا</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">عنوان</TableHead>
+              <TableHead scope="col" className="hidden sm:table-cell">کاربر</TableHead>
+              <TableHead scope="col">دسته‌بندی</TableHead>
+              <TableHead scope="col">تاریخ</TableHead>
+              <TableHead scope="col" className="hidden md:table-cell">وضعیت</TableHead>
+              <TableHead scope="col" className="text-left"><span className="sr-only">عملیات</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tableIsLoading && Array.from({ length: 5 }).map((_, i) => (
+              <TableRow key={i}>
+                  <TableCell><Skeleton className="h-4 w-[250px]" /></TableCell>
+                  <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-[100px]" /></TableCell>
+                  <TableCell><Skeleton className="h-6 w-[120px] rounded-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
+                  <TableCell className="hidden md:table-cell"><Skeleton className="h-6 w-[70px] rounded-full" /></TableCell>
+                  <TableCell><Skeleton className="h-8 w-8" /></TableCell>
+              </TableRow>
+            ))}
+            {requests.map((request) => (
+              <RequestTableRow key={request.id} request={request} onMutate={handleMutate} />
+            ))}
+            {!loading && requests.length === 0 && (
+              <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
+                      {error ? "امکان بارگذاری داده‌ها وجود ندارد." : "هیچ درخواستی در این وضعیت یافت نشد."}
+                  </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+         {hasMore && (
+          <div className="flex justify-center mt-6">
+              <Button onClick={() => fetchRequests(nextCursor)} disabled={loading}>
+                  {loading ? <><Loader2 className="ms-2 h-4 w-4 animate-spin"/> در حال بارگذاری...</> : 'بارگذاری موارد بیشتر'}
+              </Button>
+          </div>
+         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function AdminRequestsPage() {
   return (
     <div dir="rtl">
       <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
@@ -198,71 +219,18 @@ export default function AdminRequestsPage() {
         </Button>
       </header>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>لیست تمام درخواست‌ها</CardTitle>
-          <CardDescription>
-            در این بخش می‌توانید تمام آگهی‌های ثبت شده در سامانه را مدیریت کنید.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {error && !tableIsLoading && (
-            <Alert variant="destructive" className="mb-4">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>خطا</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">عنوان درخواست</TableHead>
-                <TableHead scope="col" className="hidden sm:table-cell">کاربر</TableHead>
-                <TableHead scope="col">دسته‌بندی</TableHead>
-                <TableHead scope="col">تاریخ ثبت</TableHead>
-                <TableHead scope="col" className="hidden md:table-cell">وضعیت</TableHead>
-                <TableHead scope="col" className="text-left">
-                  <span className="sr-only">عملیات</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tableIsLoading && Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
-                    <TableCell><Skeleton className="h-4 w-[250px]" /></TableCell>
-                    <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-[100px]" /></TableCell>
-                    <TableCell><Skeleton className="h-6 w-[120px] rounded-full" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
-                    <TableCell className="hidden md:table-cell"><Skeleton className="h-6 w-[70px] rounded-full" /></TableCell>
-                    <TableCell><Skeleton className="h-8 w-8" /></TableCell>
-                </TableRow>
-              ))}
-              {requests.map((request) => (
-                <RequestTableRow 
-                  key={request.id} 
-                  request={request} 
-                  onDelete={handleDelete}
-                  onStatusChange={handleStatusChange}
-                />
-              ))}
-              {!loading && requests.length === 0 && (
-                <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
-                        {error ? "امکان بارگذاری داده‌ها وجود ندارد." : "هیچ درخواستی یافت نشد."}
-                    </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-           {hasMore && (
-            <div className="flex justify-center mt-6">
-                <Button onClick={fetchMoreRequests} disabled={loading}>
-                    {loading ? 'در حال بارگذاری...' : 'بارگذاری موارد بیشتر'}
-                </Button>
-            </div>
-           )}
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="pending" className="w-full">
+        <TabsList className="grid w-full grid-cols-4 mb-4">
+          <TabsTrigger value="pending">در انتظار تایید</TabsTrigger>
+          <TabsTrigger value="approved">تایید شده</TabsTrigger>
+          <TabsTrigger value="rejected">رد شده</TabsTrigger>
+          <TabsTrigger value="all">همه</TabsTrigger>
+        </TabsList>
+        <TabsContent value="pending"><RequestTable status="pending" /></TabsContent>
+        <TabsContent value="approved"><RequestTable status="approved" /></TabsContent>
+        <TabsContent value="rejected"><RequestTable status="rejected" /></TabsContent>
+        <TabsContent value="all"><RequestTable status="all" /></TabsContent>
+      </Tabs>
     </div>
   );
 }
