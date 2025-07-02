@@ -2,10 +2,11 @@
 'use client'
 
 import * as React from 'react';
-import { MoreHorizontal, ShieldCheck, UserCheck, UserX, AlertCircle } from 'lucide-react';
+import { MoreHorizontal, ShieldCheck, UserCheck, UserX, AlertCircle, Search } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import type { UserProfile } from '@/lib/mock-requests';
+import { useDebounceValue } from 'usehooks-ts';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -31,6 +32,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getUsers, updateUserRole } from '@/app/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -112,16 +114,23 @@ export default function AdminUsersPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
+  const [searchTerm, setSearchTerm] = React.useState('');
+  const [debouncedSearchTerm] = useDebounceValue(searchTerm, 500);
 
-  const fetchUsers = React.useCallback(async (cursor: string | null = null) => {
+  const fetchUsers = React.useCallback(async (cursor: string | null = null, isNewSearch = false) => {
     if (loading && cursor) return;
     setLoading(true);
-    if (!cursor) setError(null);
+    
+    if (!cursor || isNewSearch) {
+      setError(null);
+      setUsers([]);
+    }
 
     try {
         const { users: newUsers, nextCursor: newNextCursor, hasMore: newHasMore } = await getUsers({
-            lastDocId: cursor,
-            pageSize: 20
+            lastDocId: isNewSearch ? null : cursor,
+            pageSize: 20,
+            searchQuery: debouncedSearchTerm || undefined,
         });
 
         const formattedNewUsers = newUsers.map(user => ({
@@ -129,7 +138,7 @@ export default function AdminUsersPage() {
             formattedDate: dayjs(user.createdAt).format('YYYY/MM/DD')
         }));
         
-        setUsers(prev => cursor ? [...prev, ...formattedNewUsers] : formattedNewUsers);
+        setUsers(prev => (isNewSearch || !cursor) ? formattedNewUsers : [...prev, ...formattedNewUsers]);
         setNextCursor(newNextCursor);
         setHasMore(newHasMore);
     } catch (err) {
@@ -140,12 +149,13 @@ export default function AdminUsersPage() {
     } finally {
         setLoading(false);
     }
-  }, [loading, toast]);
+  }, [loading, toast, debouncedSearchTerm]);
 
   React.useEffect(() => {
-    fetchUsers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // Debounce effect will trigger this fetch
+    const timer = setTimeout(() => fetchUsers(null, true), 100);
+    return () => clearTimeout(timer);
+  }, [debouncedSearchTerm, fetchUsers]);
 
   const fetchMoreUsers = () => {
     if (!nextCursor || !hasMore || loading) return;
@@ -177,10 +187,19 @@ export default function AdminUsersPage() {
 
   return (
     <div dir="rtl">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">مدیریت کاربران</h1>
           <p className="text-muted-foreground">مشاهده، ویرایش و مدیریت کاربران سامانه.</p>
+        </div>
+        <div className="relative w-full sm:max-w-xs">
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+                placeholder="جستجو در نام کاربران..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="ps-10"
+            />
         </div>
       </div>
 
@@ -233,13 +252,13 @@ export default function AdminUsersPage() {
                {!loading && users.length === 0 && (
                 <TableRow>
                     <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
-                        {error ? "امکان بارگذاری داده‌ها وجود ندارد." : "هیچ کاربری یافت نشد."}
+                        {debouncedSearchTerm ? `هیچ کاربری با نام "${debouncedSearchTerm}" یافت نشد.` : error ? "امکان بارگذاری داده‌ها وجود ندارد." : "هیچ کاربری یافت نشد."}
                     </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-          {hasMore && (
+          {hasMore && !debouncedSearchTerm && (
             <div className="flex justify-center mt-6">
                 <Button onClick={fetchMoreUsers} disabled={loading}>
                     {loading ? 'در حال بارگذاری...' : 'بارگذاری موارد بیشتر'}

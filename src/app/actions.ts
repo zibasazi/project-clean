@@ -196,7 +196,11 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
     }
     try {
         const requestsCollection = collection(db, 'requests');
-        const q = query(requestsCollection, where('userId', '==', userId), orderBy('timestamp', 'desc'));
+        const q = query(
+          requestsCollection, 
+          where('userId', '==', userId), 
+          orderBy('timestamp', 'desc')
+        );
 
         const querySnapshot = await getDocs(q);
 
@@ -263,6 +267,7 @@ const getDocumentById = async (collectionName: string, id: string): Promise<Quer
 const UserPaginationSchema = z.object({
   pageSize: z.number().min(1).max(100).default(20),
   lastDocId: z.string().optional().nullable(),
+  searchQuery: z.string().optional().nullable(),
 });
 
 type GetUsersParams = z.infer<typeof UserPaginationSchema>;
@@ -272,10 +277,15 @@ export async function getUsers(params: GetUsersParams): Promise<{
   nextCursor: string | null;
   hasMore: boolean;
 }> {
-    const { pageSize, lastDocId } = UserPaginationSchema.parse(params);
+    const { pageSize, lastDocId, searchQuery } = UserPaginationSchema.parse(params);
     try {
         const usersCollection = collection(db, 'users');
-        let q: Query = query(usersCollection, orderBy('createdAt', 'desc'), limit(pageSize));
+        let q: Query = query(usersCollection, orderBy('createdAt', 'desc'));
+
+        if (searchQuery && searchQuery.trim()) {
+            const sq = searchQuery.trim();
+            q = query(q, where('displayName', '>=', sq), where('displayName', '<=', sq + '\uf8ff'));
+        }
 
         if (lastDocId) {
             const lastDoc = await getDocumentById('users', lastDocId);
@@ -284,6 +294,7 @@ export async function getUsers(params: GetUsersParams): Promise<{
             }
         }
 
+        q = query(q, limit(pageSize));
         const querySnapshot = await getDocs(q);
 
         const users = querySnapshot.docs.map((docSnapshot) => {
@@ -305,6 +316,7 @@ export async function getUsers(params: GetUsersParams): Promise<{
     }
 }
 
+
 export async function updateUserRole(uid: string, role: 'admin' | 'user'): Promise<{ success: boolean; message: string }> {
   try {
     const userDocRef = doc(db, 'users', uid);
@@ -320,6 +332,7 @@ const RequestPaginationSchema = z.object({
     pageSize: z.number().min(1).max(100).default(20),
     lastDocId: z.string().optional().nullable(),
     status: z.enum(['pending', 'approved', 'rejected', 'all']).default('all'),
+    searchQuery: z.string().optional().nullable(),
 });
 
 type GetAdminRequestsParams = z.infer<typeof RequestPaginationSchema>;
@@ -329,25 +342,30 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
   nextCursor: string | null;
   hasMore: boolean;
 }> {
-    const { pageSize, lastDocId, status } = RequestPaginationSchema.parse(params);
+    const { pageSize, lastDocId, status, searchQuery } = RequestPaginationSchema.parse(params);
     try {
-        const requestsCollection = collection(db, 'requests');
+        let q: Query = collection(db, 'requests');
         
-        let queryConstraints = [];
-
         if (status && status !== 'all') {
-            queryConstraints.push(where('status', '==', status));
+            q = query(q, where('status', '==', status));
         }
-        queryConstraints.push(orderBy('timestamp', 'desc'));
 
-        let q: Query = query(collection(db, 'requests'), ...queryConstraints, limit(pageSize));
+        if (searchQuery && searchQuery.trim()) {
+            const sq = searchQuery.trim();
+            // Firestore requires the first orderBy to be on the field used in the inequality filter.
+            q = query(q, where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'), orderBy('title'));
+        } else {
+            q = query(q, orderBy('timestamp', 'desc'));
+        }
 
         if (lastDocId) {
             const lastDoc = await getDocumentById('requests', lastDocId);
             if (lastDoc) {
-                q = query(collection(db, 'requests'), ...queryConstraints, startAfter(lastDoc), limit(pageSize));
+                q = query(q, startAfter(lastDoc));
             }
         }
+        
+        q = query(q, limit(pageSize));
 
         const querySnapshot = await getDocs(q);
 
@@ -369,6 +387,7 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         return { requests: [], nextCursor: null, hasMore: false };
     }
 }
+
 
 export async function deleteRequest(id: string): Promise<{ success: boolean, message: string }> {
     try {
@@ -404,10 +423,12 @@ const CreateRequestSchema = z.object({
     user: z.object({
         userId: z.string(),
         userName: z.string(),
+        username: z.string(), // The @username
         avatarImage: z.string().url().optional().nullable(),
         avatarFallback: z.string(),
     }),
 });
+
 
 export async function createRequest(data: z.infer<typeof CreateRequestSchema>): Promise<{ success: boolean; message: string }> {
     const validatedData = CreateRequestSchema.safeParse(data);
@@ -423,6 +444,7 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
             ...requestData,
             userId: user.userId,
             userName: user.userName,
+            username: user.username,
             avatarImage: user.avatarImage || null,
             avatarFallback: user.avatarFallback,
             timestamp: serverTimestamp(),
@@ -1354,6 +1376,35 @@ export async function getUserNotificationSubscriptions(userId: string): Promise<
 
 // --- USER PROFILE ACTIONS ---
 
+export async function getUserProfileByUsername(username: string): Promise<UserProfile | null> {
+    if (!username) return null;
+    try {
+        const usersCollection = collection(db, 'users');
+        // Note: This requires a Firestore index on the 'username' field.
+        // Firestore will provide a link in the console to create it upon first query.
+        const q = query(usersCollection, where('username', '==', username), limit(1));
+        const querySnapshot = await getDocs(q);
+        
+        if (querySnapshot.empty) {
+            return null;
+        }
+
+        const userDoc = querySnapshot.docs[0];
+        const data = userDoc.data();
+        
+        return {
+            ...data,
+            uid: userDoc.id,
+            createdAt: data.createdAt?.toMillis() || Date.now(),
+        } as UserProfile;
+
+    } catch (error) {
+        console.error("Error fetching user profile by username:", error);
+        return null;
+    }
+}
+
+
 const UpdateProfileSchema = z.object({
   uid: z.string(),
   displayName: z.string().min(3, 'نام باید حداقل ۳ کاراکتر باشد.').max(50),
@@ -1491,7 +1542,3 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
     return {};
   }
 }
-
-    
-
-    

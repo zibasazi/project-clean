@@ -6,6 +6,7 @@ export type Request = {
   title: string;
   userId: string; 
   userName: string;
+  username: string; // The unique @id for linking to public profiles
   avatarFallback: string;
   avatarImage?: string;
   dataAiHint?: string;

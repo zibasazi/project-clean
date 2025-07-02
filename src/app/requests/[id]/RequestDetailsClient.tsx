@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Request as RequestData } from '@/lib/mock-requests';
@@ -88,6 +89,24 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         });
     };
 
+    const UserInfo = () => {
+        const content = (
+            <span className="flex items-center gap-1">
+                <User className="w-3 h-3"/>
+                {request.userName}
+            </span>
+        );
+
+        if (request.username) {
+            return (
+                <Link href={`/profile/${request.username}`} className="hover:text-primary transition-colors">
+                    {content}
+                </Link>
+            );
+        }
+        return content;
+    };
+
     return (
         <div className="bg-muted/30 min-h-screen py-8" dir="rtl">
             <div className="container mx-auto max-w-3xl">
@@ -111,7 +130,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                                     <div className="flex-1 mt-1">
                                         <CardTitle className="text-2xl mb-2">{request.title}</CardTitle>
                                         <CardDescription className="flex items-center gap-4 text-xs flex-wrap">
-                                            <span className="flex items-center gap-1"><User className="w-3 h-3"/>{request.userName}</span>
+                                            <UserInfo />
                                             <span className="flex items-center gap-1"><Clock className="w-3 h-3"/>ثبت شده {formattedDate}</span>
                                             <span className="flex items-center gap-1"><Badge variant="outline">{request.location}</Badge></span>
                                         </CardDescription>

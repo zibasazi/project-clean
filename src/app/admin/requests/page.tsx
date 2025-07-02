@@ -2,7 +2,7 @@
 'use client'
 
 import * as React from 'react';
-import { MoreHorizontal, PlusCircle, CheckCircle, XCircle, Hourglass, Loader2, AlertCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, CheckCircle, XCircle, Hourglass, Loader2, AlertCircle, Search } from 'lucide-react';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import type { Request as RequestData } from '@/lib/mock-requests';
@@ -16,6 +16,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getAdminRequests, deleteRequest, updateRequestStatus } from '@/app/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useDebounceValue } from 'usehooks-ts';
+import { Input } from '@/components/ui/input';
 
 dayjs.extend(jalaliday);
 dayjs.locale('fa');
@@ -102,7 +104,10 @@ const RequestTableRow = ({ request, onMutate }: {
   );
 };
 
-const RequestTable = ({ status }: { status: 'pending' | 'approved' | 'rejected' | 'all' }) => {
+const RequestTable = ({ status, searchQuery }: { 
+  status: 'pending' | 'approved' | 'rejected' | 'all',
+  searchQuery: string 
+}) => {
   const [requests, setRequests] = React.useState<(RequestData & { formattedDate: string })[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -110,16 +115,20 @@ const RequestTable = ({ status }: { status: 'pending' | 'approved' | 'rejected' 
   const [hasMore, setHasMore] = React.useState(true);
   const [mutationKey, setMutationKey] = React.useState(0);
 
-  const fetchRequests = React.useCallback(async (cursor: string | null = null) => {
+  const fetchRequests = React.useCallback(async (cursor: string | null = null, isNewSearch = false) => {
     if (loading && cursor) return;
     setLoading(true);
-    if (!cursor) setError(null);
+    if (!cursor || isNewSearch) {
+      setError(null);
+      setRequests([]);
+    }
 
     try {
       const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getAdminRequests({
-        lastDocId: cursor,
+        lastDocId: isNewSearch ? null : cursor,
         pageSize: 20,
-        status: status === 'all' ? undefined : status,
+        status: status === 'all' ? 'all' : status,
+        searchQuery: searchQuery || undefined,
       });
 
       const formattedNewRequests = newRequests.map(req => ({
@@ -127,7 +136,7 @@ const RequestTable = ({ status }: { status: 'pending' | 'approved' | 'rejected' 
           formattedDate: dayjs(req.timestamp).format('YYYY/MM/DD')
       }));
       
-      setRequests(prev => cursor ? [...prev, ...formattedNewRequests] : formattedNewRequests);
+      setRequests(prev => (isNewSearch || !cursor) ? formattedNewRequests : [...prev, ...formattedNewRequests]);
       setNextCursor(newNextCursor);
       setHasMore(newHasMore);
     } catch (err) {
@@ -136,10 +145,12 @@ const RequestTable = ({ status }: { status: 'pending' | 'approved' | 'rejected' 
     } finally {
       setLoading(false);
     }
-  }, [loading, status]);
+  }, [loading, status, searchQuery]);
   
   React.useEffect(() => {
-    fetchRequests();
+    // A small delay to let debounced value settle before fetching
+    const timer = setTimeout(() => fetchRequests(null, true), 100);
+    return () => clearTimeout(timer);
   }, [fetchRequests, mutationKey]);
 
   const handleMutate = () => {
@@ -187,13 +198,13 @@ const RequestTable = ({ status }: { status: 'pending' | 'approved' | 'rejected' 
             {!loading && requests.length === 0 && (
               <TableRow>
                   <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
-                      {error ? "امکان بارگذاری داده‌ها وجود ندارد." : "هیچ درخواستی در این وضعیت یافت نشد."}
+                      {searchQuery ? `هیچ نتیجه‌ای برای "${searchQuery}" یافت نشد.` : error ? "امکان بارگذاری داده‌ها وجود ندارد." : "هیچ درخواستی در این وضعیت یافت نشد."}
                   </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
-         {hasMore && (
+         {hasMore && !searchQuery && (
           <div className="flex justify-center mt-6">
               <Button onClick={() => fetchRequests(nextCursor)} disabled={loading}>
                   {loading ? <><Loader2 className="ms-2 h-4 w-4 animate-spin"/> در حال بارگذاری...</> : 'بارگذاری موارد بیشتر'}
@@ -206,6 +217,10 @@ const RequestTable = ({ status }: { status: 'pending' | 'approved' | 'rejected' 
 }
 
 export default function AdminRequestsPage() {
+  const [activeTab, setActiveTab] = React.useState('pending');
+  const [searchTerm, setSearchTerm] = React.useState('');
+  const [debouncedSearchTerm] = useDebounceValue(searchTerm, 500);
+
   return (
     <div dir="rtl">
       <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
@@ -213,23 +228,34 @@ export default function AdminRequestsPage() {
           <h1 className="text-xl md:text-3xl font-bold tracking-tight">مدیریت درخواست‌ها</h1>
           <p className="text-muted-foreground">تایید، رد، ویرایش و حذف درخواست‌های ثبت شده.</p>
         </div>
-        <Button disabled>
-          <PlusCircle className="ms-2 h-4 w-4" />
-          افزودن درخواست جدید
-        </Button>
+        <div className="w-full sm:w-auto flex gap-2">
+            <div className="relative flex-1 sm:flex-initial">
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                    placeholder="جستجو در عنوان درخواست..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="ps-10"
+                />
+            </div>
+            <Button disabled>
+              <PlusCircle className="ms-2 h-4 w-4" />
+              افزودن
+            </Button>
+        </div>
       </header>
 
-      <Tabs defaultValue="pending" className="w-full">
+      <Tabs defaultValue="pending" onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-4 mb-4">
           <TabsTrigger value="pending">در انتظار تایید</TabsTrigger>
           <TabsTrigger value="approved">تایید شده</TabsTrigger>
           <TabsTrigger value="rejected">رد شده</TabsTrigger>
           <TabsTrigger value="all">همه</TabsTrigger>
         </TabsList>
-        <TabsContent value="pending"><RequestTable status="pending" /></TabsContent>
-        <TabsContent value="approved"><RequestTable status="approved" /></TabsContent>
-        <TabsContent value="rejected"><RequestTable status="rejected" /></TabsContent>
-        <TabsContent value="all"><RequestTable status="all" /></TabsContent>
+        <TabsContent value="pending"><RequestTable status="pending" searchQuery={debouncedSearchTerm} /></TabsContent>
+        <TabsContent value="approved"><RequestTable status="approved" searchQuery={debouncedSearchTerm} /></TabsContent>
+        <TabsContent value="rejected"><RequestTable status="rejected" searchQuery={debouncedSearchTerm} /></TabsContent>
+        <TabsContent value="all"><RequestTable status="all" searchQuery={debouncedSearchTerm} /></TabsContent>
       </Tabs>
     </div>
   );

@@ -280,6 +280,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
         user: {
           userId: userProfile.uid,
           userName: userProfile.displayName || 'کاربر',
+          username: userProfile.username,
           avatarImage: userProfile.photoURL,
           avatarFallback: userProfile.displayName?.charAt(0) || 'ک',
         },
@@ -552,5 +553,3 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     </Dialog>
   );
 }
-
-    
