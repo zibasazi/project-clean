@@ -44,21 +44,23 @@ const DesktopView = ({
     }) => {
         const Icon = categoryIcons[category.slug] || Dot;
         return (
-            <Button
-                variant="ghost"
+             <div
+                role="button"
+                tabIndex={0}
                 className={cn(
-                    "w-full justify-between h-10 px-3",
-                    isActive && "bg-muted font-semibold"
+                    "flex w-full items-center justify-between h-10 px-3 rounded-md cursor-pointer",
+                    isActive ? "bg-muted font-semibold" : "hover:bg-muted/50"
                 )}
                 onMouseEnter={onHover}
                 onClick={onClick}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}
             >
                 <div className="flex items-center gap-2">
                     <Icon className="w-4 h-4 text-muted-foreground" />
                     <span>{category.name}</span>
                 </div>
                 {hasSub && <ChevronLeft className="h-4 w-4" />}
-            </Button>
+            </div>
         );
     };
 
@@ -67,15 +69,16 @@ const DesktopView = ({
             {/* Column 1 */}
             <div className="w-1/3 border-l">
                 <ScrollArea className="h-full p-2">
-                    <Button
-                        variant="ghost"
-                        className={cn(
-                            "w-full justify-start text-right h-10 px-3 text-base font-bold",
-                        )}
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        className="flex w-full items-center justify-start text-right h-10 px-3 text-base font-bold rounded-md cursor-pointer hover:bg-muted/50"
                         onClick={() => onSelectCategory('all')}
+                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectCategory('all')}
                     >
                         همه دسته‌بندی‌ها
-                    </Button>
+                    </div>
+
                     <Separator className="my-1" />
                     {nestedCategories.map(cat => (
                         <MenuItem
@@ -103,15 +106,15 @@ const DesktopView = ({
                         className="h-full"
                     >
                          <ScrollArea className="h-full p-2">
-                             <Button
-                                variant="ghost"
-                                className={cn(
-                                    "w-full justify-start text-right h-10 px-3 font-semibold",
-                                )}
+                             <div
+                                role="button"
+                                tabIndex={0}
+                                className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
                                 onClick={() => onSelectCategory(activeCol1.value)}
+                                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectCategory(activeCol1.value)}
                             >
                                 همه موارد {activeCol1.name}
-                            </Button>
+                            </div>
                             <Separator className="my-1" />
                              {col2Categories.map(cat => (
                                 <MenuItem
@@ -139,15 +142,15 @@ const DesktopView = ({
                             className="h-full"
                         >
                              <ScrollArea className="h-full p-2">
-                                <Button
-                                    variant="ghost"
-                                    className={cn(
-                                        "w-full justify-start text-right h-10 px-3 font-semibold",
-                                    )}
+                                <div
+                                    role="button"
+                                    tabIndex={0}
+                                    className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
                                     onClick={() => onSelectCategory(activeCol2.value)}
+                                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectCategory(activeCol2.value)}
                                 >
                                     همه موارد {activeCol2.name}
-                                </Button>
+                                </div>
                                 <Separator className="my-1" />
                                 {col3Categories.map(cat => (
                                     <MenuItem
@@ -262,30 +265,34 @@ const MobileView = ({
                     >
                          <ScrollArea className="h-full">
                             <div className="p-2 space-y-1">
-                                <Button
-                                    variant="ghost"
-                                    className="w-full justify-start h-12 px-3 text-base"
+                                <div
+                                    role="button"
+                                    tabIndex={0}
+                                    className="flex w-full items-center justify-start text-right h-12 px-3 text-base rounded-md cursor-pointer hover:bg-muted/50"
                                     onClick={handleSelectAll}
+                                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelectAll()}
                                 >
                                     همه موارد {parentCategoryName}
-                                </Button>
+                                </div>
                                 <Separator />
                                 {currentLevel.map(cat => {
                                     const Icon = categoryIcons[cat.slug] || Dot;
                                     const hasSub = !!cat.subCategories && cat.subCategories.length > 0;
                                     return (
-                                        <Button
+                                        <div
                                             key={cat.id}
-                                            variant="ghost"
-                                            className="w-full justify-between h-12 px-3 text-base"
+                                            role="button"
+                                            tabIndex={0}
+                                            className="flex w-full items-center justify-between h-12 px-3 text-base rounded-md cursor-pointer hover:bg-muted/50"
                                             onClick={() => handleSelect(cat)}
+                                            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelect(cat)}
                                         >
                                             <div className="flex items-center gap-3">
                                                 <Icon className="w-5 h-5 text-muted-foreground" />
                                                 <span>{cat.name}</span>
                                             </div>
                                             {hasSub && <ChevronLeft className="h-5 w-5" />}
-                                        </Button>
+                                        </div>
                                     );
                                 })}
                             </div>
