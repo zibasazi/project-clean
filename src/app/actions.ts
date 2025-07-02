@@ -808,6 +808,44 @@ export async function getCategories(): Promise<Category[]> {
   }
 }
 
+export async function getCategoryDataBySlug(slug: string): Promise<{ category: Category; breadcrumbs: { name: string; slug: string }[] } | null> {
+    try {
+        const categoriesCollection = collection(db, 'categories');
+        const q = query(categoriesCollection, where('slug', '==', slug), limit(1));
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            return null;
+        }
+
+        const categoryDoc = querySnapshot.docs[0];
+        const category = { id: categoryDoc.id, ...categoryDoc.data() } as Category;
+
+        const breadcrumbs: { name: string; slug: string }[] = [];
+        let current: Category | null = category;
+
+        // Create a map of all categories for efficient lookup
+        const allCategoriesSnapshot = await getDocs(collection(db, 'categories'));
+        const allCategoriesMap = new Map(allCategoriesSnapshot.docs.map(doc => [doc.id, { id: doc.id, ...doc.data() } as Category]));
+
+
+        while (current) {
+            breadcrumbs.unshift({ name: current.name, slug: current.slug });
+            if (current.parentId) {
+                 current = allCategoriesMap.get(current.parentId) || null;
+            } else {
+                current = null;
+            }
+        }
+        
+        return { category, breadcrumbs };
+    } catch (error) {
+        console.error("Error fetching category data by slug:", error);
+        return null;
+    }
+}
+
+
 const CreateCategorySchema = z.object({
   name: z.string().min(1, 'نام الزامی است.'),
   slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),

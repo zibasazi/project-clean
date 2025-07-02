@@ -411,19 +411,8 @@ export default function HomePage() {
   }, [userProfile]);
   
 
-  const handleFilterChange = (key: 'category' | 'sort', value: string) => {
-    setFilters(prev => {
-        const newFilters = { ...prev, [key]: value };
-        if (key === 'category') {
-            newFilters.specificFilters = {}; // Reset specific filters on category change
-        }
-        return newFilters;
-    });
-  };
-  
-  const handleSelectCategory = (categoryValue: string) => {
-    handleFilterChange('category', categoryValue);
-    setCategorySelectorOpen(false);
+  const handleFilterChange = (key: 'sort', value: string) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
   };
   
   const handleSpecificFilterChange = (key: string, value: string) => {
@@ -521,7 +510,6 @@ export default function HomePage() {
     <CategorySelector 
         isDesktop={isDesktop}
         nestedCategories={nestedCategories}
-        onSelectCategory={handleSelectCategory}
         onClose={() => setCategorySelectorOpen(false)}
         categoryIcons={categoryIcons}
     />
@@ -556,7 +544,7 @@ export default function HomePage() {
                 {filters.category !== 'all' && (
                     <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
                         دسته: {flatCategories.find(c => c.value === filters.category)?.name.replace(/— /g, '')}
-                        <button onClick={() => handleFilterChange('category', 'all')} className="rounded-full hover:bg-foreground/10 p-0.5">
+                         <button onClick={() => setFilters(p => ({...p, category: 'all'}))} className="rounded-full hover:bg-foreground/10 p-0.5">
                             <X className="w-3.5 h-3.5" />
                         </button>
                     </Badge>

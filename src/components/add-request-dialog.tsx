@@ -234,11 +234,10 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     'social-events-cultural-artistic': Palette,
     'social-events-conference': Presentation,
     'social-events-sporting': Trophy,
-};
+  };
 
-  const handleCategorySelect = (value: string) => {
-    form.setValue('categoryValue', value, { shouldValidate: true });
-    const category = flatCategories.find(c => c.value === value);
+  const handleCategorySelect = (category: Category) => {
+    form.setValue('categoryValue', category.value, { shouldValidate: true });
     setSelectedCategory(category || null);
     setCategorySelectorOpen(false); // Close popover/sheet on select
   };
@@ -364,7 +363,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     <CategorySelector 
         isDesktop={isDesktop}
         nestedCategories={categories}
-        onSelectCategory={handleCategorySelect}
+        onSelect={handleCategorySelect}
         onClose={() => setCategorySelectorOpen(false)}
         categoryIcons={categoryIcons}
     />

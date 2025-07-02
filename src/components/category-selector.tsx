@@ -2,29 +2,33 @@
 
 import * as React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, Dot, ArrowRight } from 'lucide-react';
+import { ChevronLeft, Dot, ArrowRight, ArrowLeft } from 'lucide-react';
 import type { Category } from '@/lib/constants';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
 import { Separator } from './ui/separator';
 import { SheetTitle } from './ui/sheet';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 interface CategorySelectorProps {
   isDesktop: boolean;
   nestedCategories: Category[];
-  onSelectCategory: (categoryValue: string) => void;
   onClose: () => void;
   categoryIcons: { [key: string]: React.ElementType };
+  onSelect?: (category: Category) => void;
 }
 
 const DesktopView = ({
     nestedCategories,
-    onSelectCategory,
+    onClose,
+    onSelect,
     categoryIcons,
-}: Omit<CategorySelectorProps, 'isDesktop' | 'onClose'>) => {
+}: Omit<CategorySelectorProps, 'isDesktop'>) => {
     const [activeCol1, setActiveCol1] = React.useState<Category | null>(null);
     const [activeCol2, setActiveCol2] = React.useState<Category | null>(null);
+    const router = useRouter();
 
     React.useEffect(() => {
         if(nestedCategories.length > 0 && !activeCol1) {
@@ -34,33 +38,61 @@ const DesktopView = ({
 
     const col2Categories = activeCol1?.subCategories || [];
     const col3Categories = activeCol2?.subCategories || [];
+    
+    const handleItemClick = (category: Category) => {
+        if (onSelect) {
+            onSelect(category);
+        } else {
+            router.push(`/category/${category.slug}`);
+            onClose();
+        }
+    }
+
+    const handleAllClick = (category?: Category | null) => {
+        if (onSelect) {
+            // In select mode, clicking 'All' is not a valid selection.
+            // Maybe it should select the parent? For now, do nothing.
+             if(category) onSelect(category)
+        } else {
+            const path = category ? `/category/${category.slug}` : `/`;
+            router.push(path);
+            onClose();
+        }
+    };
+
 
     const MenuItem = ({ category, onHover, onClick, isActive, hasSub }: {
         category: Category,
         onHover: () => void,
-        onClick: () => void,
+        onClick: (cat: Category) => void,
         isActive: boolean,
         hasSub: boolean,
     }) => {
         const Icon = categoryIcons[category.slug] || Dot;
+        const Wrapper = onSelect ? 'div' : Link;
+        const props = onSelect ? { onClick: () => onClick(category) } : { href: `/category/${category.slug}`, onClick: onClose };
+
         return (
-             <div
-                role="button"
-                tabIndex={0}
-                className={cn(
-                    "flex w-full items-center justify-between h-10 px-3 rounded-md cursor-pointer",
-                    isActive ? "bg-muted font-semibold" : "hover:bg-muted/50"
-                )}
-                onMouseEnter={onHover}
-                onClick={onClick}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}
-            >
-                <div className="flex items-center gap-2">
-                    <Icon className="w-4 h-4 text-muted-foreground" />
-                    <span className="truncate">{category.name}</span>
+            <Wrapper {...props}>
+                <div
+                    role="button"
+                    tabIndex={0}
+                    className={cn(
+                        "flex w-full items-center justify-between h-10 px-3 rounded-md cursor-pointer",
+                        isActive ? "bg-muted font-semibold" : "hover:bg-muted/50"
+                    )}
+                    onMouseEnter={onHover}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick(category)}
+                >
+                    <div className="flex items-center gap-3">
+                        <Icon className="w-5 h-5 text-muted-foreground" />
+                        <span className="truncate">{category.name}</span>
+                    </div>
+                    <div className="mr-auto">
+                      {hasSub && <ChevronLeft className="h-4 w-4" />}
+                    </div>
                 </div>
-                {hasSub && <ChevronLeft className="h-4 w-4" />}
-            </div>
+            </Wrapper>
         );
     };
 
@@ -69,12 +101,12 @@ const DesktopView = ({
             {/* Column 1 */}
             <div className="w-1/3 border-l">
                 <ScrollArea className="h-full p-2">
-                    <div
+                     <div
                         role="button"
                         tabIndex={0}
                         className="flex w-full items-center justify-start text-right h-10 px-3 text-base font-bold rounded-md cursor-pointer hover:bg-muted/50"
-                        onClick={() => onSelectCategory('all')}
-                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectCategory('all')}
+                        onClick={() => handleAllClick(null)}
+                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleAllClick(null)}
                     >
                         همه دسته‌بندی‌ها
                     </div>
@@ -88,7 +120,7 @@ const DesktopView = ({
                                 setActiveCol1(cat);
                                 setActiveCol2(null);
                             }}
-                            onClick={() => onSelectCategory(cat.value)}
+                            onClick={handleItemClick}
                             isActive={activeCol1?.id === cat.id}
                             hasSub={!!cat.subCategories && cat.subCategories.length > 0}
                         />
@@ -110,8 +142,8 @@ const DesktopView = ({
                                 role="button"
                                 tabIndex={0}
                                 className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
-                                onClick={() => onSelectCategory(activeCol1.value)}
-                                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectCategory(activeCol1.value)}
+                                onClick={() => handleAllClick(activeCol1)}
+                                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleAllClick(activeCol1)}
                             >
                                 همه موارد {activeCol1.name}
                             </div>
@@ -121,7 +153,7 @@ const DesktopView = ({
                                     key={cat.id}
                                     category={cat}
                                     onHover={() => setActiveCol2(cat)}
-                                    onClick={() => onSelectCategory(cat.value)}
+                                    onClick={handleItemClick}
                                     isActive={activeCol2?.id === cat.id}
                                     hasSub={!!cat.subCategories && cat.subCategories.length > 0}
                                 />
@@ -146,8 +178,8 @@ const DesktopView = ({
                                     role="button"
                                     tabIndex={0}
                                     className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
-                                    onClick={() => onSelectCategory(activeCol2.value)}
-                                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectCategory(activeCol2.value)}
+                                    onClick={() => handleAllClick(activeCol2)}
+                                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleAllClick(activeCol2)}
                                 >
                                     همه موارد {activeCol2.name}
                                 </div>
@@ -157,7 +189,7 @@ const DesktopView = ({
                                         key={cat.id}
                                         category={cat}
                                         onHover={() => {}}
-                                        onClick={() => onSelectCategory(cat.value)}
+                                        onClick={handleItemClick}
                                         isActive={false}
                                         hasSub={!!cat.subCategories && cat.subCategories.length > 0}
                                     />
@@ -173,12 +205,14 @@ const DesktopView = ({
 
 const MobileView = ({
   nestedCategories,
-  onSelectCategory,
+  onClose,
+  onSelect,
   categoryIcons,
-  onClose
 }: Omit<CategorySelectorProps, 'isDesktop'>) => {
     const [history, setHistory] = React.useState<Category[][]>([nestedCategories]);
     const [direction, setDirection] = React.useState(1); // 1 for forward, -1 for back
+    const router = useRouter();
+
     const currentLevel = history[history.length - 1];
     
     const findParentCategory = (levels: Category[][]): Category | null => {
@@ -201,8 +235,12 @@ const MobileView = ({
             setDirection(1);
             setHistory(prev => [...prev, category.subCategories!]);
         } else {
-            onSelectCategory(category.value);
-            onClose();
+             if (onSelect) {
+                onSelect(category);
+            } else {
+                router.push(`/category/${category.slug}`);
+                onClose();
+            }
         }
     }
 
@@ -217,11 +255,18 @@ const MobileView = ({
     
     const handleSelectAll = () => {
         if (parentCategory) {
-            onSelectCategory(parentCategory.value);
+            if(onSelect) {
+                onSelect(parentCategory);
+            } else {
+                 router.push(`/category/${parentCategory.slug}`);
+                 onClose();
+            }
         } else {
-            onSelectCategory('all');
+           if (!onSelect) {
+                router.push('/');
+                onClose();
+           }
         }
-        onClose();
     };
 
     const slideVariants = {
@@ -278,7 +323,7 @@ const MobileView = ({
                                     const Icon = categoryIcons[cat.slug] || Dot;
                                     const hasSub = !!cat.subCategories && cat.subCategories.length > 0;
                                     return (
-                                        <div
+                                         <div
                                             key={cat.id}
                                             role="button"
                                             tabIndex={0}
@@ -290,7 +335,9 @@ const MobileView = ({
                                                 <Icon className="w-5 h-5 text-muted-foreground" />
                                                 <span className="truncate">{cat.name}</span>
                                             </div>
-                                            {hasSub && <ChevronLeft className="h-5 w-5" />}
+                                            <div className="mr-auto">
+                                                {hasSub && <ChevronLeft className="h-5 w-5" />}
+                                            </div>
                                         </div>
                                     );
                                 })}
@@ -306,14 +353,14 @@ const MobileView = ({
 export function CategorySelector({
   isDesktop,
   nestedCategories,
-  onSelectCategory,
+  onSelect,
   onClose,
   categoryIcons,
 }: CategorySelectorProps) {
 
   if (isDesktop) {
-    return <DesktopView nestedCategories={nestedCategories} onSelectCategory={onSelectCategory} categoryIcons={categoryIcons} />
+    return <DesktopView nestedCategories={nestedCategories} onSelect={onSelect} onClose={onClose} categoryIcons={categoryIcons} />
   }
 
-  return <MobileView nestedCategories={nestedCategories} onSelectCategory={onSelectCategory} categoryIcons={categoryIcons} onClose={onClose} />
+  return <MobileView nestedCategories={nestedCategories} onSelect={onSelect} onClose={onClose} categoryIcons={categoryIcons} />
 }

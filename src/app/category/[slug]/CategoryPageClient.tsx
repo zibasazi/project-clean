@@ -1,0 +1,450 @@
+'use client';
+
+import * as React from 'react';
+import { getRequests, createNotificationSubscription, getUserNotificationSubscriptions, getBookmarkStatus } from '@/app/actions';
+import type { Request as RequestData } from '@/lib/mock-requests';
+import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useInView } from 'react-intersection-observer';
+import { 
+  Home, MessageSquare, User, Bell, Loader2, ArrowUpDown, X,
+  Car,
+  Laptop,
+  Armchair,
+  Wrench,
+  Shirt,
+  Ticket,
+  Users,
+  Briefcase,
+  ArrowLeft,
+  PlusCircle,
+  Check,
+  HardHat,
+  Search,
+  Building2,
+  House,
+  LandPlot,
+  Handshake,
+  Store,
+  Bike,
+  Smartphone,
+  Gamepad2,
+  Clapperboard,
+  Camera,
+  BookOpen,
+  Dog,
+  Music,
+  GraduationCap,
+  Sparkles,
+  BadgePercent,
+  Landmark,
+  TrendingUp,
+  Palette,
+  HeartPulse,
+  Truck,
+  KeyRound,
+  Ship,
+  Tablet,
+  Headphones,
+  Monitor,
+  Cpu,
+  CookingPot,
+  Refrigerator,
+  WashingMachine,
+  Microwave,
+  Sofa,
+  Table,
+  Lamp,
+  Image,
+  Layers,
+  PartyPopper,
+  Watch,
+  SprayCan,
+  Baby,
+  Plane,
+  Dumbbell,
+  CalendarDays,
+  Presentation,
+  Trophy,
+  HeartHandshake,
+  Dices,
+  HomeIcon
+} from 'lucide-react';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import dayjs from 'dayjs';
+import jalaliday from 'jalaliday';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import 'dayjs/locale/fa';
+import type { Category, FormFieldDefinition } from '@/lib/constants';
+import { useFilters } from '@/contexts/FilterContext';
+import { Separator } from '@/components/ui/separator';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AddRequestDialog } from '@/components/add-request-dialog';
+import { DockMenu, type DockMenuItem } from '@/components/ui/dock-menu';
+import { useAuth } from '@/hooks/useAuth';
+import { useAuthModal } from '@/hooks/useAuthModal';
+import { BookmarkButton } from '@/components/bookmark-button';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
+
+dayjs.extend(jalaliday);
+dayjs.extend(relativeTime);
+dayjs.locale('fa');
+
+function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, isBookmarkedInitial: boolean }) {
+  const formattedDate = dayjs(request.timestamp).fromNow();
+
+  return (
+    <Link href={`/requests/${request.id}`} className="block group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl rounded-tl-sm transition-transform duration-200 ease-in-out hover:-translate-y-1">
+      <Card className="overflow-hidden shadow-lg h-full flex flex-col border-border/50 transition-shadow hover:shadow-xl rounded-xl rounded-tl-sm">
+        <CardHeader className="flex flex-row items-center gap-4 p-4">
+          <Avatar>
+            <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
+            <AvatarFallback>{request.avatarFallback}</AvatarFallback>
+          </Avatar>
+          <div className="flex-1 overflow-hidden">
+            <p className="font-semibold truncate">{request.userName}</p>
+            <p className="text-xs text-muted-foreground">{formattedDate}</p>
+          </div>
+          <Badge
+            variant="outline"
+            className="shrink-0"
+          >
+            {request.categoryPath ? request.categoryPath.split(' / ').slice(-2).join(' / ') : 'دسته‌بندی نشده'}
+          </Badge>
+        </CardHeader>
+        <CardContent className="p-4 pt-0 flex-grow">
+          <p className="font-semibold text-base mb-2">{request.title}</p>
+          <p className="text-sm leading-relaxed whitespace-pre-line line-clamp-3">
+            {request.description}
+          </p>
+        </CardContent>
+        <CardFooter className="p-4 pt-0 flex items-center justify-between">
+          <div className="text-primary text-sm font-semibold flex items-center gap-1">
+              <span>مشاهده جزئیات</span>
+              <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+          </div>
+           <BookmarkButton
+              requestId={request.id}
+              initialState={isBookmarkedInitial}
+            />
+        </CardFooter>
+      </Card>
+    </Link>
+  );
+}
+
+function RequestCardSkeleton() {
+  return (
+    <Card className="overflow-hidden rounded-xl rounded-tl-sm">
+      <CardHeader className="flex flex-row items-center gap-4 p-4">
+        <Skeleton className="h-12 w-12 rounded-full" />
+        <div className="flex-1 space-y-2">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-3 w-24" />
+        </div>
+        <Skeleton className="h-6 w-20 rounded-full" />
+      </CardHeader>
+      <CardContent className="p-4 pt-0 space-y-3">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+      </CardContent>
+    </Card>
+  );
+}
+
+interface CategoryPageClientProps {
+    initialRequests: RequestData[];
+    initialNextCursor: string | null;
+    initialHasMore: boolean;
+    category: Category;
+    breadcrumbs: { name: string; slug: string }[];
+}
+
+export default function CategoryPageClient({ 
+    initialRequests, 
+    initialNextCursor, 
+    initialHasMore, 
+    category, 
+    breadcrumbs 
+}: CategoryPageClientProps) {
+  const { toast } = useToast();
+  const { userProfile } = useAuth();
+  const { openAuthModal } = useAuthModal();
+  
+  const [requests, setRequests] = React.useState<RequestData[]>(initialRequests);
+  const [loading, setLoading] = React.useState(false);
+  const [hasMore, setHasMore] = React.useState(initialHasMore);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(initialNextCursor);
+  const [bookmarkStatus, setBookmarkStatus] = React.useState<Record<string, boolean>>({});
+  const { ref, inView } = useInView({ threshold: 0.5 });
+  
+  const { filters, setFilters } = useFilters();
+  
+  const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
+  const [isNotifSubscribing, setIsNotifSubscribing] = React.useState(false);
+  const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
+  
+  React.useEffect(() => {
+    setFilters(prev => ({ ...prev, category: category.slug, specificFilters: {} }));
+  }, [category.slug, setFilters]);
+  
+  React.useEffect(() => {
+    async function fetchSubscriptions() {
+        if (userProfile) {
+            const subs = await getUserNotificationSubscriptions(userProfile.uid);
+            setSubscribedCategories(subs);
+        } else {
+            setSubscribedCategories([]);
+        }
+    }
+    fetchSubscriptions();
+  }, [userProfile]);
+
+  const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
+    if (loading && !refresh) return;
+    setLoading(true);
+
+    const params = {
+      lastDocId: cursor,
+      sort: filters.sort,
+      location: filters.location === 'کل ایران' ? null : filters.location,
+      category: category.slug,
+      q: filters.q || undefined,
+      specificFilters: filters.specificFilters,
+    };
+    
+    try {
+        const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
+        
+        if (userProfile && newRequests.length > 0) {
+            const requestIds = newRequests.map(r => r.id);
+            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+            setBookmarkStatus(prev => ({ ...prev, ...statuses }));
+        }
+
+        setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
+        setNextCursor(newNextCursor);
+        setHasMore(newHasMore);
+    } catch (err) {
+        console.error("Error fetching requests in component:", err);
+        toast({ title: "خطا", description: "یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.", variant: "destructive" });
+    } finally {
+        setLoading(false);
+    }
+  }, [loading, filters, toast, userProfile, category.slug]);
+  
+  React.useEffect(() => {
+    if (inView && !loading && hasMore) {
+      fetchRequests(nextCursor);
+    }
+  }, [inView, loading, hasMore, nextCursor, fetchRequests]);
+
+  React.useEffect(() => {
+      // Don't refetch on initial render, as we have initial data
+      if (filters.category !== category.slug) return;
+      
+      const isInitialState = JSON.stringify(filters.specificFilters) === '{}' && filters.sort === 'newest';
+      if (isInitialState) {
+        setRequests(initialRequests);
+        return;
+      }
+
+      fetchRequests(null, true);
+  }, [filters.sort, filters.specificFilters, filters.category, category.slug, fetchRequests, initialRequests]);
+
+  React.useEffect(() => {
+    const fetchStatusForExistingRequests = async () => {
+        if (userProfile && requests.length > 0) {
+            const requestIds = requests.map(r => r.id);
+            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+            setBookmarkStatus(statuses);
+        } else if (!userProfile) {
+            setBookmarkStatus({});
+        }
+    };
+    fetchStatusForExistingRequests();
+  }, [userProfile, requests]);
+  
+
+  const handleFilterChange = (key: 'sort', value: string) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+  };
+  
+  const handleSpecificFilterChange = (key: string, value: string) => {
+    setFilters(prev => ({
+        ...prev,
+        specificFilters: {
+            ...prev.specificFilters,
+            [key]: value,
+        },
+    }));
+  };
+  
+  const clearSpecificFilters = () => {
+    setFilters(prev => ({
+        ...prev,
+        specificFilters: {},
+    }));
+  }
+
+  const activeFilterCount = Object.values(filters.specificFilters || {}).filter(Boolean).length;
+  
+  const handleNotifClick = async () => {
+    if (!userProfile) {
+      openAuthModal();
+      return;
+    }
+    setIsNotifSubscribing(true);
+    const isCurrentlySubscribed = subscribedCategories.includes(category.slug);
+    try {
+        const result = await createNotificationSubscription({
+            userId: userProfile.uid,
+            filters: { ...filters, category: category.slug, location: filters.location === 'کل ایران' ? '' : filters.location },
+        });
+        
+        if (result.success) {
+            setSubscribedCategories(prev => [...new Set([...prev, category.slug])]);
+        }
+
+        toast({
+            title: result.success ? "موفق" : "توجه",
+            description: result.message,
+            variant: result.success ? "default" : isCurrentlySubscribed ? "default" : "destructive",
+        });
+
+    } catch (error) {
+        console.error("Subscription error:", error);
+        toast({ title: "خطا", description: "مشکلی در ثبت اعلان پیش آمد.", variant: "destructive" });
+    } finally {
+        setIsNotifSubscribing(false);
+    }
+  };
+
+  const menuItems: DockMenuItem[] = [
+    { label: 'خانه', icon: Home, href: '/' },
+    { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
+    { label: 'چت', icon: MessageSquare, href: '/chat' },
+    { label: 'پروفایل', icon: User, href: '/profile' },
+  ];
+
+  const isSubscribedToCurrentCategory = subscribedCategories.includes(category.slug);
+  
+  const breadcrumbItems = breadcrumbs.map(b => ({ name: b.name, href: `/category/${b.slug}` }));
+
+  return (
+    <div dir="rtl">
+      {/* Filter Bar */}
+      <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
+        <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
+            <div className="flex items-center gap-2 overflow-x-auto py-2 flex-grow">
+                 {/* Dynamic Specific Filters */}
+                 {category?.specificFields?.map((field: FormFieldDefinition) => (
+                    <div key={field.name} className="shrink-0">
+                        {field.type === 'select' ? (
+                             <Select dir="rtl" onValueChange={(value) => handleSpecificFilterChange(field.name, value)} value={filters.specificFilters?.[field.name] || ''}>
+                                <SelectTrigger className="rounded-full h-9 text-xs">
+                                    <SelectValue placeholder={field.label} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {field.options?.map(option => (
+                                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        ) : (
+                            <Input
+                                type={field.type}
+                                placeholder={field.label}
+                                className="rounded-full h-9 text-xs"
+                                value={filters.specificFilters?.[field.name] || ''}
+                                onChange={(e) => handleSpecificFilterChange(field.name, e.target.value)}
+                            />
+                        )}
+                    </div>
+                ))}
+                
+                {activeFilterCount > 0 && (
+                  <Button variant="ghost" size="sm" className="text-xs rounded-full" onClick={clearSpecificFilters}>پاک کردن فیلترها ({activeFilterCount})</Button>
+                )}
+
+                <Separator orientation="vertical" className="h-8 mx-1" />
+
+                <Button
+                    variant="outline"
+                    className="rounded-full shrink-0"
+                    onClick={() => handleFilterChange('sort', filters.sort === 'newest' ? 'oldest' : 'newest')}
+                >
+                    <ArrowUpDown className="ms-2 h-4 w-4" />
+                    {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
+                </Button>
+            </div>
+        </div>
+      </div>
+
+      <div className="container mx-auto max-w-3xl py-6 px-4 pb-24">
+        <Breadcrumb items={breadcrumbItems} />
+        <section aria-labelledby="requests-heading" className="flex justify-between items-center mb-6">
+          <h1 id="requests-heading" className="text-2xl font-bold">نیازمندی‌های {category.name}</h1>
+          <Button
+            variant={isSubscribedToCurrentCategory ? "default" : "outline"}
+            size="sm"
+            onClick={handleNotifClick}
+            disabled={isNotifSubscribing || isSubscribedToCurrentCategory}
+            className="transition-all rounded-full"
+          >
+            {isSubscribedToCurrentCategory ? (
+                <Check className="ms-2 h-4 w-4" />
+            ) : isNotifSubscribing ? (
+                <Loader2 className="ms-2 h-4 w-4 animate-spin" />
+            ) : (
+                <Bell className="ms-2 h-4 w-4" />
+            )}
+            {isSubscribedToCurrentCategory ? 'اعلان فعال است' : isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
+          </Button>
+        </section>
+        
+        <div className="grid grid-cols-1 gap-4">
+          {loading && requests.length === 0 && Array.from({ length: 6 }).map((_, i) => (
+            <RequestCardSkeleton key={`skeleton-${i}`} />
+          ))}
+
+          {!loading && requests.length === 0 && (
+            <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
+                <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
+                <Button variant="link" className="mt-2" onClick={clearSpecificFilters}>
+                    تلاش مجدد با حذف فیلترها
+                </Button>
+            </div>
+          )}
+          
+          {requests.map((req) => (
+            <RequestCard key={req.id} request={req} isBookmarkedInitial={bookmarkStatus[req.id] || false} />
+          ))}
+
+          {loading && requests.length > 0 && Array.from({ length: 2 }).map((_, i) => (
+            <RequestCardSkeleton key={`loading-more-${i}`} />
+          ))}
+        </div>
+        
+        {hasMore && !loading && <div ref={ref} className="h-10" />}
+      </div>
+
+       <footer className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
+         <DockMenu items={menuItems} />
+       </footer>
+
+      <AddRequestDialog 
+        open={isAddRequestDialogOpen} 
+        onOpenChange={setIsAddRequestDialogOpen}
+        onSuccess={() => {
+            fetchRequests(null, true);
+        }}
+      />
+    </div>
+  );
+}
