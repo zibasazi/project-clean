@@ -755,13 +755,33 @@ async function seedInitialCategories() {
 
 export async function getCategories(): Promise<Category[]> {
   try {
-    // One-time check to seed the database if it's empty
+    // Check if the data is corrupt or missing, and re-seed if necessary.
     const countSnapshot = await getCountFromServer(categoryCollection);
-    if (countSnapshot.data().count === 0) {
-      console.log("Categories collection is empty, seeding initial data...");
+    const realEstateQuery = query(categoryCollection, where('slug', '==', 'real-estate'), limit(1));
+    const realEstateSnapshot = await getDocs(realEstateQuery);
+    
+    // If the collection is empty OR if the main 'real-estate' slug doesn't exist,
+    // assume the data is either missing or corrupt, and perform a one-time reset.
+    if (countSnapshot.data().count === 0 || realEstateSnapshot.empty) {
+      console.log("Categories collection is empty or seems corrupt, re-seeding all initial data...");
+      
+      // Destructive operation: clear all existing categories to ensure a clean slate.
+      if (countSnapshot.data().count > 0) {
+        const existingDocsSnapshot = await getDocs(categoryCollection);
+        const deleteBatch = writeBatch(db);
+        existingDocsSnapshot.forEach(doc => deleteBatch.delete(doc.ref));
+        await deleteBatch.commit();
+        console.log("All existing categories have been deleted before re-seeding.");
+      }
+
       await seedInitialCategories();
+      
       // Also seed locations if they are empty
-      await seedInitialLocations();
+      const locationsCountSnapshot = await getCountFromServer(collection(db, 'locations'));
+      if (locationsCountSnapshot.data().count === 0) {
+        await seedInitialLocations();
+      }
+      console.log("Data re-seeding complete.");
     }
     
     // Proceed with fetching categories as usual
