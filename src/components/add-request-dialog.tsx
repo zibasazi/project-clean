@@ -9,7 +9,8 @@ import { useToast } from '@/hooks/use-toast';
 import { 
     Loader2, 
     ChevronsUpDown,
-    HomeIcon, Car, Laptop, Armchair, Wrench, Shirt, Ticket, Users as UsersIcon, Briefcase, Building2, House, Store, Handshake, LandPlot, Bike, Smartphone, Gamepad2, Clapperboard, Camera, Sparkles, GraduationCap, BookOpen, Dog, Music
+    HomeIcon, Car, Laptop, Armchair, Wrench, Shirt, Ticket, Users as UsersIcon, Briefcase, Building2, House, Store, Handshake, LandPlot, Bike, Smartphone, Gamepad2, Clapperboard, Camera, Sparkles, GraduationCap, BookOpen, Dog, Music,
+    BadgePercent, Landmark, TrendingUp, Palette, HeartPulse, Truck, KeyRound, Ship, Tablet, Headphones, Monitor, Cpu, CookingPot, Refrigerator, WashingMachine, Microwave, Sofa, Table, Lamp, Image, Layers, PartyPopper, Watch, SprayCan, Baby, Plane, Dumbbell, CalendarDays, Presentation, Trophy, HeartHandshake, HardHat, Search
 } from 'lucide-react';
 
 import type { Category, FormFieldDefinition } from '@/lib/constants';
@@ -121,18 +122,118 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   }, [toast]);
 
   const categoryIcons: { [key: string]: React.ElementType } = {
-    'real-estate': HomeIcon, 'jobs': Briefcase, 'vehicles': Car, 'electronics': Laptop,
-    'home-appliances': Armchair, 'services': Wrench, 'personal-items': Shirt,
-    'entertainment': Ticket, 'social': UsersIcon, 'real-estate-residential-sale': Building2,
-    'real-estate-residential-rent': House, 'real-estate-commercial-sale': Store,
-    'real-estate-commercial-rent': Store, 'real-estate-real-estate-services': Handshake,
-    'real-estate-residential-sale-apartment-sale': Building2, 'real-estate-residential-sale-villa-sale': House,
-    'real-estate-residential-sale-land-sale': LandPlot, 'vehicles-car': Car, 'vehicles-motorcycle': Bike,
-    'electronics-mobile-tablet': Smartphone, 'electronics-computer': Laptop, 'electronics-game-console': Gamepad2,
-    'electronics-audio-video': Clapperboard, 'electronics-camera': Camera, 'services-cleaning': Sparkles,
-    'services-repairs': Wrench, 'services-transportation': Car, 'services-beauty-health': Sparkles,
-    'services-events-catering': Ticket, 'services-education': GraduationCap, 'entertainment-books': BookOpen,
-    'entertainment-pets': Dog, 'entertainment-musical-instruments': Music,
+    // Main Categories
+    'real-estate': HomeIcon,
+    'jobs': Briefcase,
+    'vehicles': Car,
+    'electronics': Laptop,
+    'home-appliances': Armchair,
+    'services': Wrench,
+    'personal-items': Shirt,
+    'entertainment': Ticket,
+    'social': UsersIcon,
+
+    // --- Real Estate ---
+    'real-estate-residential-sale': Building2,
+    'real-estate-residential-rent': House,
+    'real-estate-commercial-sale': Store,
+    'real-estate-commercial-rent': Store,
+    'real-estate-real-estate-services': Handshake,
+    // Level 3
+    'real-estate-residential-sale-apartment-sale': Building2,
+    'real-estate-residential-sale-villa-sale': House,
+    'real-estate-residential-sale-land-sale': LandPlot,
+    'real-estate-residential-rent-apartment-rent': Building2,
+    'real-estate-residential-rent-villa-rent': House,
+    'real-estate-commercial-sale-office-sale': Briefcase,
+    'real-estate-commercial-sale-shop-sale': Store,
+    'real-estate-commercial-sale-industrial-sale': HardHat,
+    'real-estate-commercial-rent-office-rent': Briefcase,
+    'real-estate-commercial-rent-shop-rent': Store,
+    'real-estate-commercial-rent-industrial-rent': HardHat,
+    'real-estate-real-estate-services-agency': Handshake,
+    'real-estate-real-estate-services-construction-partnership': HardHat,
+    'real-estate-real-estate-services-pre-sale': BadgePercent,
+
+    // --- Jobs ---
+    'jobs-admin-management': Briefcase,
+    'jobs-it': Laptop,
+    'jobs-finance-legal': Landmark,
+    'jobs-marketing-sales': TrendingUp,
+    'jobs-engineering': HardHat,
+    'jobs-art-media': Palette,
+    'jobs-health-beauty': HeartPulse,
+
+    // --- Vehicles ---
+    'vehicles-car': Car,
+    'vehicles-motorcycle': Bike,
+    'vehicles-spare-parts': Wrench,
+    'vehicles-boat': Ship,
+    // Level 3
+    'vehicles-car-car-ride': Car,
+    'vehicles-car-car-heavy': Truck,
+    'vehicles-car-car-classic': Car,
+    'vehicles-car-car-rental': KeyRound,
+
+    // --- Electronics ---
+    'electronics-mobile-tablet': Smartphone,
+    'electronics-computer': Laptop,
+    'electronics-game-console': Gamepad2,
+    'electronics-audio-video': Clapperboard,
+    'electronics-camera': Camera,
+    // Level 3
+    'electronics-mobile-tablet-mobile-phone': Smartphone,
+    'electronics-mobile-tablet-tablet': Tablet,
+    'electronics-mobile-tablet-mobile-accessories': Headphones,
+    'electronics-computer-desktop-computer': Monitor,
+    'electronics-computer-laptop': Laptop,
+    'electronics-computer-computer-parts': Cpu,
+
+    // --- Home Appliances ---
+    'home-appliances-kitchen-appliances': CookingPot,
+    'home-appliances-furniture-decor': Armchair,
+    'home-appliances-rugs': Layers,
+    'home-appliances-building-industrial': HardHat,
+    // Level 3
+    'home-appliances-kitchen-appliances-refrigerator': Refrigerator,
+    'home-appliances-kitchen-appliances-washing-machine': WashingMachine,
+    'home-appliances-kitchen-appliances-stove-microwave': Microwave,
+    'home-appliances-kitchen-appliances-cooking-utensils': CookingPot,
+    'home-appliances-furniture-decor-sofa-chair': Sofa,
+    'home-appliances-furniture-decor-table-closet': Table,
+    'home-appliances-furniture-decor-lighting': Lamp,
+    'home-appliances-furniture-decor-decorative-art': Image,
+
+    // --- Services ---
+    'services-cleaning': Sparkles,
+    'services-repairs': Wrench,
+    'services-transportation': Truck,
+    'services-beauty-health': HeartPulse,
+    'services-events-catering': PartyPopper,
+    'services-education': GraduationCap,
+
+    // --- Personal Items ---
+    'personal-items-clothing': Shirt,
+    'personal-items-jewelry-watches': Watch,
+    'personal-items-cosmetics-health': SprayCan,
+    'personal-items-kids-baby': Baby,
+
+    // --- Entertainment ---
+    'entertainment-books': BookOpen,
+    'entertainment-tickets': Ticket,
+    'entertainment-tours': Plane,
+    'entertainment-sports-fitness': Dumbbell,
+    'entertainment-pets': Dog,
+    'entertainment-musical-instruments': Music,
+
+    // --- Social ---
+    'social-events': CalendarDays,
+    'social-volunteering': HeartHandshake,
+    'social-lost-found': Search,
+    // Level 3
+    'social-events-cultural-artistic': Palette,
+    'social-events-conference': Presentation,
+    'social-events-sporting': Trophy,
 };
 
   const handleCategorySelect = (value: string) => {
