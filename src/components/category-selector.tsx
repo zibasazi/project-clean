@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, Dot, ArrowLeft } from 'lucide-react';
+import { ChevronLeft, Dot, ArrowRight } from 'lucide-react';
 import type { Category } from '@/lib/constants';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
@@ -46,17 +46,19 @@ const DesktopView = ({
             <Button
                 variant="ghost"
                 className={cn(
-                    "w-full justify-between h-10 px-3",
+                    "w-full h-10 px-3",
                     isActive && "bg-muted font-semibold"
                 )}
                 onMouseEnter={onHover}
                 onClick={onClick}
             >
-                <div className="flex items-center gap-2">
-                    <Icon className="w-4 h-4 text-muted-foreground" />
-                    <span>{category.name}</span>
+                <div className="flex w-full items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <Icon className="w-4 h-4 text-muted-foreground" />
+                        <span>{category.name}</span>
+                    </div>
+                    {hasSub && <ChevronLeft className="h-4 w-4" />}
                 </div>
-                {hasSub && <ChevronLeft className="h-4 w-4" />}
             </Button>
         );
     };
@@ -69,7 +71,7 @@ const DesktopView = ({
                     <Button
                         variant="ghost"
                         className={cn(
-                            "w-full justify-start h-10 px-3 text-base font-bold",
+                            "w-full text-right h-10 px-3 text-base font-bold",
                         )}
                         onClick={() => onSelectCategory('all')}
                     >
@@ -105,7 +107,7 @@ const DesktopView = ({
                              <Button
                                 variant="ghost"
                                 className={cn(
-                                    "w-full justify-start h-10 px-3 font-semibold",
+                                    "w-full text-right h-10 px-3 font-semibold",
                                 )}
                                 onClick={() => onSelectCategory(activeCol1.value)}
                             >
@@ -141,7 +143,7 @@ const DesktopView = ({
                                 <Button
                                     variant="ghost"
                                     className={cn(
-                                        "w-full justify-start h-10 px-3 font-semibold",
+                                        "w-full text-right h-10 px-3 font-semibold",
                                     )}
                                     onClick={() => onSelectCategory(activeCol2.value)}
                                 >
@@ -240,7 +242,7 @@ const MobileView = ({
         <div className="flex h-full flex-col">
             <header className="flex items-center p-4 border-b">
                 <Button variant="ghost" size="icon" onClick={handleBack} className="flex-shrink-0">
-                    <ArrowLeft className="w-5 h-5" />
+                    <ArrowRight className="w-5 h-5" />
                 </Button>
                 <div className="flex-grow text-center">
                    <h2 className="font-semibold">{parentCategoryName}</h2>
@@ -263,7 +265,7 @@ const MobileView = ({
                             <div className="p-2 space-y-1">
                                 <Button
                                     variant="ghost"
-                                    className="w-full justify-start h-12 px-3 text-base"
+                                    className="w-full text-right h-12 px-3 text-base"
                                     onClick={handleSelectAll}
                                 >
                                     همه موارد {parentCategoryName}
@@ -276,14 +278,16 @@ const MobileView = ({
                                         <Button
                                             key={cat.id}
                                             variant="ghost"
-                                            className="w-full justify-between h-12 px-3 text-base"
+                                            className="w-full h-12 px-3 text-base"
                                             onClick={() => handleSelect(cat)}
                                         >
-                                            <div className="flex items-center gap-3">
-                                                <Icon className="w-5 h-5 text-muted-foreground" />
-                                                <span>{cat.name}</span>
+                                            <div className="flex w-full items-center justify-between">
+                                                <div className="flex items-center gap-3">
+                                                    <Icon className="w-5 h-5 text-muted-foreground" />
+                                                    <span>{cat.name}</span>
+                                                </div>
+                                                {hasSub && <ChevronLeft className="h-5 w-5" />}
                                             </div>
-                                            {hasSub && <ChevronLeft className="h-5 w-5" />}
                                         </Button>
                                     );
                                 })}
