@@ -78,7 +78,9 @@ const DockItem = ({
           </Link>
         ) : (
           <motion.button {...commonProps}>
-            {content}
+            <div className="flex h-full w-full items-center justify-center">
+                {content}
+            </div>
           </motion.button>
         )}
       </motion.div>
