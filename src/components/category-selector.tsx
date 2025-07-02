@@ -8,6 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
 import { Separator } from './ui/separator';
+import { SheetTitle } from './ui/sheet';
 
 interface CategorySelectorProps {
   isDesktop: boolean;
@@ -245,7 +246,7 @@ const MobileView = ({
                     <ArrowRight className="w-5 h-5" />
                 </Button>
                 <div className="flex-grow text-center">
-                   <h2 className="font-semibold">{parentCategoryName}</h2>
+                   <SheetTitle>{parentCategoryName}</SheetTitle>
                 </div>
                 <div className="w-10 flex-shrink-0"></div>
             </header>
@@ -265,7 +266,7 @@ const MobileView = ({
                             <div className="p-2 space-y-1">
                                 <Button
                                     variant="ghost"
-                                    className="w-full text-right h-12 px-3 text-base"
+                                    className="w-full justify-between h-12 px-3 text-base"
                                     onClick={handleSelectAll}
                                 >
                                     همه موارد {parentCategoryName}
