@@ -67,9 +67,9 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     let dbQuery: Query = query(requestsCollection, where('status', '==', 'approved'));
 
     if (q && q.trim().length > 0) {
-      // Note: Firestore doesn't support case-insensitive search natively.
-      // For a robust search, a third-party service like Algolia or Elasticsearch is recommended.
-      // This is a basic prefix search.
+      // Firestore doesn't support full-text search. This is a basic prefix match.
+      // For robust search, a third-party service like Algolia is recommended.
+      // When searching, we ignore other filters to simplify the query.
       dbQuery = query(
         dbQuery,
         where('title', '>=', q),
@@ -87,6 +87,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
             if (specificFilters) {
                 for (const key in specificFilters) {
                 const value = specificFilters[key];
+                // Ensure value is a non-empty string before applying filter
                 if (value && typeof value === 'string' && value.trim() !== '') {
                     dbQuery = query(dbQuery, where(`specifics.${key}`, '==', value));
                 }
@@ -98,13 +99,16 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         }
     }
 
-
-    // If there was a search query, we also need to order by title for the inequality to work.
-    // This can be complex with Firestore limitations.
-    // For this implementation, search will ignore sorting by date.
+    // --- ORDERING LOGIC ---
+    // If there was a search query, order by title.
     if (q && q.trim().length > 0) {
         dbQuery = query(dbQuery, orderBy('title'));
     } else {
+        // If filtering by category (which is a range filter), we must order by category first.
+        if (category && category !== 'all') {
+            dbQuery = query(dbQuery, orderBy('category'));
+        }
+        // Then, apply the user-selected sorting.
         const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
         dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
     }
@@ -695,7 +699,13 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
     name: 'اجتماعی', 
     slug: 'social',
     subCategories: [
-        { name: 'رویداد', slug: 'events' },
+        { name: 'رویداد', slug: 'events',
+          subCategories: [
+            { name: 'فرهنگی و هنری', slug: 'cultural-artistic' },
+            { name: 'همایش و کنفرانس', slug: 'conference' },
+            { name: 'ورزشی', slug: 'sporting' },
+          ]
+        },
         { name: 'داوطلبانه', slug: 'volunteering' },
         { name: 'گم‌شده‌ها', slug: 'lost-found' },
     ]
@@ -1354,5 +1364,7 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
     return {};
   }
 }
+
+    
 
     
