@@ -69,7 +69,7 @@ const DockItem = ({
         transition={{ type: 'spring', stiffness: 300, damping: 10 }}
       >
         {item.href ? (
-          <Link href={item.href} passHref legacyBehavior>
+          <Link href={item.href} asChild>
             <motion.a {...commonProps}>
               {content}
             </motion.a>
