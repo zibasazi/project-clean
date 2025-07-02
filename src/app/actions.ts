@@ -167,14 +167,12 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     let dbQuery: Query = query(requestsCollection, where('status', '==', 'approved'));
 
     if (q) {
-      // If there is a search query, prioritize it and ignore category/specific filters to avoid query conflicts.
       dbQuery = query(
         dbQuery,
         where('title', '>=', q),
         where('title', '<=', q + '\uf8ff')
       );
     } else if (category && category !== 'all') {
-      // Only apply category and specific filters if there's no search query.
       dbQuery = query(
         dbQuery,
         where('category', '>=', category),
@@ -229,10 +227,52 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     return { requests, nextCursor, hasMore };
   } catch (error) {
     console.error("⛔️ Firestore connection failed. Please check your Firebase project setup and security rules. Error:", error);
-    // Return empty state on error, removing the mock data fallback.
     return { requests: [], nextCursor: null, hasMore: false };
   }
 }
+
+const SearchRequestSchema = z.object({
+  query: z.string(),
+});
+
+export async function searchRequests(params: z.infer<typeof SearchRequestSchema>): Promise<RequestData[]> {
+  const { query } = SearchRequestSchema.parse(params);
+  const searchQuery = query.trim();
+
+  if (!searchQuery || searchQuery.length < 2) {
+    return [];
+  }
+
+  try {
+    const requestsCollection = collection(db, 'requests');
+    const dbQuery: Query = query(
+      requestsCollection,
+      where('status', '==', 'approved'),
+      where('title', '>=', searchQuery),
+      where('title', '<=', searchQuery + '\uf8ff'),
+      orderBy('title'),
+      limit(10) // Limit to 10 results for the dialog
+    );
+
+    const querySnapshot = await getDocs(dbQuery);
+
+    const requests = querySnapshot.docs.map((docSnapshot) => {
+      const data = docSnapshot.data();
+      return {
+        ...data,
+        id: docSnapshot.id,
+        timestamp: data.timestamp.toMillis(),
+        specifics: data.specifics || {},
+      } as RequestData;
+    });
+
+    return requests;
+  } catch (error) {
+    console.error("⛔️ Error searching requests:", error);
+    return [];
+  }
+}
+
 
 export async function getUserRequests(userId: string): Promise<RequestData[]> {
     if (!userId) {
@@ -1309,5 +1349,98 @@ export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema
   } catch (error) {
     console.error("Error updating user profile:", error);
     return { success: false, message: 'خطایی در به‌روزرسانی پروفایل رخ داد.' };
+  }
+}
+
+// --- BOOKMARK ACTIONS ---
+
+export async function getBookmarkedRequests(userId: string): Promise<RequestData[]> {
+    if (!userId) return [];
+    try {
+        const bookmarksColRef = collection(db, `users/${userId}/bookmarks`);
+        const bookmarksSnapshot = await getDocs(query(bookmarksColRef, orderBy('bookmarkedAt', 'desc')));
+        
+        if (bookmarksSnapshot.empty) return [];
+        
+        const requestIds = bookmarksSnapshot.docs.map(doc => doc.id);
+        
+        // Fetch the actual request documents. Firestore 'in' queries are limited to 30 items.
+        // We fetch in chunks to handle more bookmarks.
+        const requestPromises: Promise<RequestData | null>[] = [];
+        for (let i = 0; i < requestIds.length; i += 30) {
+            const chunkIds = requestIds.slice(i, i + 30);
+            const requestsQuery = query(collection(db, 'requests'), where('__name__', 'in', chunkIds));
+            const chunkPromise = getDocs(requestsQuery).then(snapshot => 
+                snapshot.docs.map(docSnap => ({
+                    id: docSnap.id,
+                    ...docSnap.data(),
+                    timestamp: docSnap.data().timestamp.toMillis(),
+                } as RequestData))
+            );
+            requestPromises.push(...(await chunkPromise).map(p => Promise.resolve(p)));
+        }
+        
+        const requests = (await Promise.all(requestPromises)).filter(Boolean) as RequestData[];
+        
+        // Order requests based on bookmark timestamp
+        const orderedRequests = requests.sort((a, b) => {
+            const aIndex = requestIds.indexOf(a.id);
+            const bIndex = requestIds.indexOf(b.id);
+            return aIndex - bIndex;
+        });
+
+        return orderedRequests;
+    } catch (error) {
+        console.error("Error fetching bookmarked requests:", error);
+        return [];
+    }
+}
+
+
+export async function toggleBookmark(userId: string, requestId: string): Promise<{ success: boolean; bookmarked: boolean }> {
+  const bookmarkRef = doc(db, `users/${userId}/bookmarks`, requestId);
+  
+  try {
+    const docSnap = await getDoc(bookmarkRef);
+    if (docSnap.exists()) {
+      // It exists, so we delete it (unbookmark)
+      await deleteDoc(bookmarkRef);
+      return { success: true, bookmarked: false };
+    } else {
+      // It doesn't exist, so we create it (bookmark)
+      await setDoc(bookmarkRef, { bookmarkedAt: serverTimestamp() });
+      return { success: true, bookmarked: true };
+    }
+  } catch (error) {
+    console.error("Error toggling bookmark:", error);
+    return { success: false, bookmarked: false };
+  }
+}
+
+export async function getBookmarkStatus(userId: string | undefined, requestIds: string[]): Promise<Record<string, boolean>> {
+  if (!userId || requestIds.length === 0) return {};
+  const bookmarksRef = collection(db, `users/${userId}/bookmarks`);
+  const status: Record<string, boolean> = {};
+
+  try {
+    // Firestore 'in' query is limited to 30 items per query
+    const chunks = [];
+    for (let i = 0; i < requestIds.length; i += 30) {
+        chunks.push(requestIds.slice(i, i + 30));
+    }
+    
+    for (const chunk of chunks) {
+        if (chunk.length === 0) continue;
+        const q = query(bookmarksRef, where('__name__', 'in', chunk));
+        const querySnapshot = await getDocs(q);
+        querySnapshot.forEach(doc => {
+            status[doc.id] = true;
+        });
+    }
+    
+    return status;
+  } catch (error) {
+    console.error("Error getting bookmark status:", error);
+    return {};
   }
 }

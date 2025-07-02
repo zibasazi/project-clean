@@ -4,7 +4,7 @@ import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, MessageSquare, Loader2, User, Clock, Phone } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Loader2, User, Clock, Phone, Bookmark } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import dayjs from 'dayjs';
@@ -14,10 +14,12 @@ import 'dayjs/locale/fa';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
 import { useRouter } from 'next/navigation';
-import { getOrCreateChat } from '@/app/actions';
+import { getOrCreateChat, getBookmarkStatus } from '@/app/actions';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
+import { BookmarkButton } from '@/components/bookmark-button';
+import { Skeleton } from '@/components/ui/skeleton';
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -30,8 +32,23 @@ export default function RequestDetailsClient({ request }: { request: RequestData
     const router = useRouter();
     const { toast } = useToast();
     const [isRedirecting, setIsRedirecting] = React.useState(false);
+    const [isBookmarked, setIsBookmarked] = React.useState(false);
+    const [isLoadingBookmark, setIsLoadingBookmark] = React.useState(true);
 
     const formattedDate = dayjs(request.timestamp).fromNow();
+
+    React.useEffect(() => {
+        if (userProfile) {
+            setIsLoadingBookmark(true);
+            getBookmarkStatus(userProfile.uid, [request.id]).then(status => {
+                setIsBookmarked(status[request.id] || false);
+                setIsLoadingBookmark(false);
+            });
+        } else {
+            setIsBookmarked(false);
+            setIsLoadingBookmark(false);
+        }
+    }, [userProfile, request.id]);
 
     const handleStartChat = async () => {
         if (!userProfile) {
@@ -85,18 +102,26 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                 <article>
                     <Card className="shadow-lg rounded-xl rounded-tl-sm">
                         <CardHeader className="p-6">
-                            <div className="flex items-start gap-4 mb-4">
-                                <Avatar className="w-16 h-16 border">
-                                    <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
-                                    <AvatarFallback>{request.avatarFallback}</AvatarFallback>
-                                </Avatar>
-                                <div className="flex-1">
-                                    <CardTitle className="text-2xl mb-1">{request.title}</CardTitle>
-                                    <CardDescription className="flex items-center gap-4 text-xs flex-wrap">
-                                        <span className="flex items-center gap-1"><User className="w-3 h-3"/>{request.userName}</span>
-                                        <span className="flex items-center gap-1"><Clock className="w-3 h-3"/>ثبت شده {formattedDate}</span>
-                                        <span className="flex items-center gap-1"><Badge variant="outline">{request.location}</Badge></span>
-                                    </CardDescription>
+                            <div className="flex items-start justify-between gap-4">
+                                <div className="flex items-start gap-4 mb-4 flex-1">
+                                    <Avatar className="w-16 h-16 border">
+                                        <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
+                                        <AvatarFallback>{request.avatarFallback}</AvatarFallback>
+                                    </Avatar>
+                                    <div className="flex-1 mt-1">
+                                        <CardTitle className="text-2xl mb-2">{request.title}</CardTitle>
+                                        <CardDescription className="flex items-center gap-4 text-xs flex-wrap">
+                                            <span className="flex items-center gap-1"><User className="w-3 h-3"/>{request.userName}</span>
+                                            <span className="flex items-center gap-1"><Clock className="w-3 h-3"/>ثبت شده {formattedDate}</span>
+                                            <span className="flex items-center gap-1"><Badge variant="outline">{request.location}</Badge></span>
+                                        </CardDescription>
+                                    </div>
+                                </div>
+                                <div className="flex-shrink-0">
+                                    {isLoadingBookmark ? 
+                                        <Skeleton className="h-10 w-10 rounded-full" /> : 
+                                        <BookmarkButton requestId={request.id} initialState={isBookmarked} />
+                                    }
                                 </div>
                             </div>
                             <div className="text-sm text-muted-foreground mt-2">

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Package, Rocket, Shield, Edit, AtSign, Loader2 } from 'lucide-react';
+import { ArrowLeft, User, Package, Rocket, Shield, Edit, AtSign, Loader2, Bookmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -11,7 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { getUserRequests } from '@/app/actions';
+import { getUserRequests, getBookmarkedRequests } from '@/app/actions';
 import { EditProfileDialog } from '@/components/edit-profile-dialog';
 
 // Sub-component for a single request item in the list
@@ -34,6 +34,48 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
     );
 }
 
+// Sub-component for rendering a list of requests (either user's own or bookmarked)
+function RequestList({ title, icon: Icon, requests, loading, emptyMessage, ctaText, ctaLink }: {
+    title: string;
+    icon: React.ElementType;
+    requests: RequestData[];
+    loading: boolean;
+    emptyMessage: string;
+    ctaText: string;
+    ctaLink: string;
+}) {
+    return (
+        <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
+            <CardHeader className="p-5 sm:p-6">
+                <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
+                    <Icon className="w-5 h-5 me-3 text-primary" />
+                    {title}
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="p-5 sm:p-6 pt-0">
+                <Separator className="mb-4 bg-border/50" />
+                {loading ? (
+                    <div className="flex justify-center items-center py-8">
+                        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    </div>
+                ) : requests.length > 0 ? (
+                    <div className="space-y-3 max-h-[40vh] overflow-y-auto px-1">
+                        {requests.map(req => <ProfileRequestItem key={req.id} request={req} />)}
+                    </div>
+                ) : (
+                    <div className="text-center py-8 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">
+                        <p>{emptyMessage}</p>
+                        <Button asChild variant="link" className="mt-2">
+                           <Link href={ctaLink}>{ctaText}</Link>
+                        </Button>
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
+
 // Main component for the entire profile page
 export default function ProfilePage() {
     const { toast } = useToast();
@@ -41,7 +83,9 @@ export default function ProfilePage() {
     const { userProfile, loading: authLoading } = useAuth();
 
     const [myRequests, setMyRequests] = React.useState<RequestData[]>([]);
+    const [bookmarkedRequests, setBookmarkedRequests] = React.useState<RequestData[]>([]);
     const [loadingRequests, setLoadingRequests] = React.useState(true);
+    const [loadingBookmarks, setLoadingBookmarks] = React.useState(true);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     
     useEffect(() => {
@@ -53,10 +97,17 @@ export default function ProfilePage() {
     useEffect(() => {
         if (userProfile) {
             setLoadingRequests(true);
+            setLoadingBookmarks(true);
+            
             getUserRequests(userProfile.uid)
                 .then(setMyRequests)
                 .catch(() => toast({ title: "خطا", description: "مشکلی در بارگذاری درخواست‌های شما پیش آمد.", variant: "destructive" }))
                 .finally(() => setLoadingRequests(false));
+
+            getBookmarkedRequests(userProfile.uid)
+                .then(setBookmarkedRequests)
+                .catch(() => toast({ title: "خطا", description: "مشکلی در بارگذاری آگهی‌های ذخیره شده پیش آمد.", variant: "destructive" }))
+                .finally(() => setLoadingBookmarks(false));
         }
     }, [userProfile, toast]);
 
@@ -115,29 +166,38 @@ export default function ProfilePage() {
                         </div>
                     </CardHeader>
                     <CardContent className="p-5 sm:p-6">
-                        <h3 className="text-lg font-semibold mb-4 text-foreground flex items-center">
-                           <Package className="h-5 w-5 me-3 text-primary" />
-                           درخواست‌های من
+                        <h3 className="text-lg font-semibold text-foreground flex items-center">
+                           اطلاعات حساب
                         </h3>
-                        <Separator className="mb-4 bg-border/50" />
-                        {loadingRequests ? (
-                            <div className="flex justify-center items-center py-8">
-                                <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                            </div>
-                        ) : myRequests.length > 0 ? (
-                            <div className="space-y-3 max-h-[40vh] overflow-y-auto px-1">
-                                {myRequests.map(req => <ProfileRequestItem key={req.id} request={req} />)}
-                            </div>
-                        ) : (
-                            <div className="text-center py-8 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">
-                                <p>شما هنوز درخواستی ثبت نکرده‌اید.</p>
-                                <Button asChild variant="link" className="mt-2" onClick={() => router.push('/')}>
-                                    <Link href="/">ثبت اولین درخواست</Link>
-                                </Button>
-                            </div>
-                        )}
+                        <Separator className="my-2 bg-border/50" />
+                         <ul className="list-disc list-inside text-sm text-muted-foreground space-y-2 pt-2">
+                            <li>ایمیل: {userProfile.email || 'ثبت نشده'}</li>
+                            <li>نقش: {userProfile.role}</li>
+                        </ul>
                     </CardContent>
                 </Card>
+
+                {/* Bookmarked Requests */}
+                <RequestList
+                    title="آگهی‌های ذخیره شده"
+                    icon={Bookmark}
+                    requests={bookmarkedRequests}
+                    loading={loadingBookmarks}
+                    emptyMessage="شما هنوز هیچ آگهی را ذخیره نکرده‌اید."
+                    ctaText="مرور آگهی‌ها"
+                    ctaLink="/"
+                />
+
+                {/* My Requests */}
+                 <RequestList
+                    title="درخواست‌های من"
+                    icon={Package}
+                    requests={myRequests}
+                    loading={loadingRequests}
+                    emptyMessage="شما هنوز درخواستی ثبت نکرده‌اید."
+                    ctaText="ثبت اولین درخواست"
+                    ctaLink="/"
+                />
 
                 {/* Jumps Purchase Card */}
                 {userProfile.role === 'user' && (

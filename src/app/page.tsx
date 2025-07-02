@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { getRequests, getCategories, createNotificationSubscription, getUserNotificationSubscriptions } from '@/app/actions';
+import { getRequests, getCategories, createNotificationSubscription, getUserNotificationSubscriptions, getBookmarkStatus } from '@/app/actions';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -55,21 +55,21 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BookmarkIconButton } from '@/components/ui/bookmark-icon-button';
 import { AddRequestDialog } from '@/components/add-request-dialog';
 import { DockMenu, type DockMenuItem } from '@/components/ui/dock-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
 import { useMediaQuery } from 'usehooks-ts';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { CategorySelector } from '@/components/category-selector';
+import { BookmarkButton } from '@/components/bookmark-button';
 
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
 dayjs.locale('fa');
 
-function RequestCard({ request }: { request: RequestData }) {
+function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, isBookmarkedInitial: boolean }) {
   const formattedDate = dayjs(request.timestamp).fromNow();
 
   return (
@@ -102,9 +102,10 @@ function RequestCard({ request }: { request: RequestData }) {
               <span>مشاهده جزئیات</span>
               <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
           </div>
-          <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-              <BookmarkIconButton />
-          </div>
+           <BookmarkButton
+              requestId={request.id}
+              initialState={isBookmarkedInitial}
+            />
         </CardFooter>
       </Card>
     </Link>
@@ -139,13 +140,13 @@ export default function HomePage() {
   const [loading, setLoading] = React.useState(true);
   const [hasMore, setHasMore] = React.useState(true);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [bookmarkStatus, setBookmarkStatus] = React.useState<Record<string, boolean>>({});
   const { ref, inView } = useInView({ threshold: 0.5 });
 
   const [nestedCategories, setNestedCategories] = React.useState<Category[]>([]);
   const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
   const { filters, setFilters } = useFilters();
-  const [searchInputValue, setSearchInputValue] = React.useState('');
-
+  
   const [isCategorySelectorOpen, setCategorySelectorOpen] = React.useState(false);
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
   const [isNotifSubscribing, setIsNotifSubscribing] = React.useState(false);
@@ -153,10 +154,11 @@ export default function HomePage() {
 
   const isDesktop = useMediaQuery('(min-width: 768px)');
     
-  const selectedCategory = React.useMemo(() => {
-    if (filters.category === 'all') return null;
-    return flatCategories.find(c => c.value === filters.category);
-  }, [filters.category, flatCategories]);
+   const selectedCategory = React.useMemo(() => (
+    filters.category === 'all' 
+        ? null 
+        : flatCategories.find(c => c.value === filters.category)
+   ), [filters.category, flatCategories]);
   
   React.useEffect(() => {
     async function fetchSubscriptions() {
@@ -235,6 +237,13 @@ export default function HomePage() {
     
     try {
         const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
+        
+        if (userProfile && newRequests.length > 0) {
+            const requestIds = newRequests.map(r => r.id);
+            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+            setBookmarkStatus(prev => ({ ...prev, ...statuses }));
+        }
+
         setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
         setNextCursor(newNextCursor);
         setHasMore(newHasMore);
@@ -244,7 +253,7 @@ export default function HomePage() {
     } finally {
         setLoading(false);
     }
-  }, [loading, filters, toast]);
+  }, [loading, filters, toast, userProfile]);
   
   // Effect for initial data load
   React.useEffect(() => {
@@ -287,17 +296,23 @@ export default function HomePage() {
       fetchRequests(null, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
-  
-  // Debounce search input
-  React.useEffect(() => {
-    const handler = setTimeout(() => {
-      setFilters(prev => ({ ...prev, q: searchInputValue }));
-    }, 500); // 500ms delay
 
-    return () => {
-      clearTimeout(handler);
+  // Effect to re-fetch bookmark statuses when user logs in/out
+  React.useEffect(() => {
+    const fetchStatusForExistingRequests = async () => {
+        if (userProfile && requests.length > 0) {
+            const requestIds = requests.map(r => r.id);
+            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+            setBookmarkStatus(statuses);
+        } else if (!userProfile) {
+            setBookmarkStatus({});
+        }
     };
-  }, [searchInputValue, setFilters]);
+    fetchStatusForExistingRequests();
+  // This dependency array is correct now; it runs when user changes or when the initial set of requests is loaded.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userProfile]);
+  
 
   const handleFilterChange = (key: 'category' | 'sort', value: string) => {
     setFilters(prev => {
@@ -309,15 +324,6 @@ export default function HomePage() {
     });
   };
   
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchInputValue(e.target.value);
-  };
-
-  const clearSearch = () => {
-    setSearchInputValue('');
-  };
-
-
   const handleSelectCategory = (categoryValue: string) => {
     handleFilterChange('category', categoryValue);
     setCategorySelectorOpen(false);
@@ -334,7 +340,6 @@ export default function HomePage() {
   };
   
   const clearAllFilters = () => {
-    setSearchInputValue('');
     setFilters(prev => ({
         ...prev,
         category: 'all',
@@ -347,16 +352,18 @@ export default function HomePage() {
   const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + 
                              Object.values(filters.specificFilters || {}).filter(Boolean).length;
   
+  const hasActiveFilters = activeFilterCount > 0 || !!filters.q;
+  
   const handleNotifClick = async () => {
     if (!userProfile) {
       openAuthModal();
       return;
     }
 
-    const hasActiveFilters = filters.category !== 'all' || 
+    const hasActiveFiltersForNotif = filters.category !== 'all' || 
                              Object.values(filters.specificFilters || {}).filter(Boolean).length > 0;
 
-    if (!hasActiveFilters) {
+    if (!hasActiveFiltersForNotif) {
         toast({
             title: "راهنمایی",
             description: "ابتدا حداقل یک فیلتر (دسته و...) را انتخاب کنید، سپس برای آن اعلان بسازید.",
@@ -446,26 +453,6 @@ export default function HomePage() {
                     </Sheet>
                 )}
                 
-                <div className="relative flex-grow min-w-[200px] max-w-xs">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        placeholder="جستجو در عنوان آگهی‌ها..."
-                        value={searchInputValue}
-                        onChange={handleSearchChange}
-                        className="rounded-full ps-4 pe-10"
-                    />
-                    {searchInputValue && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full"
-                            onClick={clearSearch}
-                        >
-                            <X className="h-4 w-4" />
-                        </Button>
-                    )}
-                </div>
-
                 <Separator orientation="vertical" className="h-8 mx-1" />
 
                 {/* Active Filters Display */}
@@ -504,7 +491,7 @@ export default function HomePage() {
                     </div>
                 ))}
                 
-                {(activeFilterCount > 0 || filters.q) && (
+                {hasActiveFilters && (
                   <Button variant="ghost" size="sm" className="text-xs rounded-full" onClick={clearAllFilters}>پاک کردن همه</Button>
                 )}
 
@@ -559,7 +546,7 @@ export default function HomePage() {
           )}
           
           {requests.map((req) => (
-            <RequestCard key={req.id} request={req} />
+            <RequestCard key={req.id} request={req} isBookmarkedInitial={bookmarkStatus[req.id] || false} />
           ))}
 
           {loading && requests.length > 0 && Array.from({ length: 2 }).map((_, i) => (
