@@ -30,7 +30,7 @@ const DockItem = ({
   onItemClick: () => void;
   isActive: boolean;
 }) => {
-  const itemRef = React.useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+  const itemRef = React.useRef<HTMLDivElement>(null);
 
   const distance = useTransform(mouseX, (val) => {
     const bounds = itemRef.current?.getBoundingClientRect() ?? { x: 0, width: 0 };
@@ -61,30 +61,29 @@ const DockItem = ({
   return (
     <div className="group relative flex flex-col items-center gap-2">
       <motion.div
+        ref={itemRef}
+        style={{ width }}
         whileHover={{ y: -4 }}
         className="flex items-center justify-center"
         transition={{ type: 'spring', stiffness: 300, damping: 10 }}
       >
         {item.href ? (
-          <Link href={item.href} asChild>
-            <motion.a
-              ref={itemRef as React.Ref<HTMLAnchorElement>}
-              className={commonClass}
-              style={{ width }}
-              onClick={onItemClick}
-            >
-              {content}
-            </motion.a>
-          </Link>
-        ) : (
-          <motion.button
-            ref={itemRef}
-            className={commonClass}
-            style={{ width }}
+          <Link
+            href={item.href}
             onClick={onItemClick}
+            className={cn(commonClass, "w-full")}
+            aria-label={item.label}
           >
             {content}
-          </motion.button>
+          </Link>
+        ) : (
+          <button
+            onClick={onItemClick}
+            className={cn(commonClass, "w-full")}
+            aria-label={item.label}
+          >
+            {content}
+          </button>
         )}
       </motion.div>
       <div className="pointer-events-none absolute bottom-full mb-2.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
