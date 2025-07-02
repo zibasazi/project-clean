@@ -60,7 +60,7 @@ import { DockMenu, type DockMenuItem } from '@/components/ui/dock-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
 import { useMediaQuery } from 'usehooks-ts';
-import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { CategorySelector } from '@/components/category-selector';
 import { BookmarkButton } from '@/components/bookmark-button';
 
