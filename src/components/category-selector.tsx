@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, Dot, ArrowRight, ArrowLeft } from 'lucide-react';
+import { ChevronLeft, Dot, ArrowRight } from 'lucide-react';
 import type { Category } from '@/lib/constants';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
@@ -88,9 +88,7 @@ const DesktopView = ({
                         <Icon className="w-5 h-5 text-muted-foreground" />
                         <span className="truncate">{category.name}</span>
                     </div>
-                    <div className="mr-auto">
-                      {hasSub && <ChevronLeft className="h-4 w-4" />}
-                    </div>
+                    {hasSub && <ChevronLeft className="h-4 w-4" />}
                 </div>
             </Wrapper>
         );
@@ -265,6 +263,9 @@ const MobileView = ({
            if (!onSelect) {
                 router.push('/');
                 onClose();
+           } else {
+                // If in select mode, 'All Categories' isn't a valid selection
+                // so we do nothing.
            }
         }
     };
@@ -335,9 +336,7 @@ const MobileView = ({
                                                 <Icon className="w-5 h-5 text-muted-foreground" />
                                                 <span className="truncate">{cat.name}</span>
                                             </div>
-                                            <div className="mr-auto">
-                                                {hasSub && <ChevronLeft className="h-5 w-5" />}
-                                            </div>
+                                            {hasSub && <ChevronLeft className="h-5 w-5" />}
                                         </div>
                                     );
                                 })}
