@@ -19,6 +19,8 @@ export interface DockMenuItem {
   onClick?: () => void;
 }
 
+const MotionLink = motion(Link);
+
 const DockItem = ({
   item,
   mouseX,
@@ -45,15 +47,11 @@ const DockItem = ({
   });
 
   const Icon = item.icon;
-  const commonProps = {
-    ref: itemRef,
-    className: cn(
+  
+  const commonClass = cn(
       "relative flex items-center justify-center aspect-square rounded-full bg-card/70 backdrop-blur-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/50",
       isActive ? 'bg-primary text-primary-foreground' : 'text-foreground/80 hover:bg-muted'
-    ),
-    style: { width },
-    onClick: onItemClick,
-  };
+  );
 
   const content = (
     <div className="flex items-center justify-center">
@@ -70,13 +68,22 @@ const DockItem = ({
         transition={{ type: 'spring', stiffness: 300, damping: 10 }}
       >
         {item.href ? (
-          <Link href={item.href} passHref legacyBehavior>
-            <motion.a {...commonProps}>
-              {content}
-            </motion.a>
-          </Link>
+          <MotionLink
+            ref={itemRef as React.Ref<HTMLAnchorElement>}
+            href={item.href}
+            className={commonClass}
+            style={{ width }}
+            onClick={onItemClick}
+          >
+            {content}
+          </MotionLink>
         ) : (
-          <motion.button {...commonProps}>
+          <motion.button 
+            ref={itemRef as React.Ref<HTMLButtonElement>}
+            className={commonClass}
+            style={{ width }}
+            onClick={onItemClick}
+          >
             {content}
           </motion.button>
         )}
