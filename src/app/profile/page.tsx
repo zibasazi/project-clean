@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, User, Package, Rocket, Shield, Edit, AtSign, Loader2, Bookmark } from 'lucide-react';
@@ -11,9 +12,10 @@ import { Separator } from '@/components/ui/separator';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { getUserRequests, getBookmarkedRequests } from '@/app/actions';
+import { getUserRequests, getBookmarkedRequests, purchaseJump } from '@/app/actions';
 import { EditProfileDialog } from '@/components/edit-profile-dialog';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 const statusBadgeMap: Record<RequestData['status'], React.ReactNode> = {
     pending: <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300 text-xs py-1">در انتظار</Badge>,
@@ -23,7 +25,27 @@ const statusBadgeMap: Record<RequestData['status'], React.ReactNode> = {
 
 
 // Sub-component for a single request item in the list
-function ProfileRequestItem({ request }: { request: RequestData }) {
+function ProfileRequestItem({ request, onJumpSuccess }: { request: RequestData, onJumpSuccess: (requestId: string) => void }) {
+    const { userProfile } = useAuth();
+    const { toast } = useToast();
+    const [isJumping, setIsJumping] = useState(false);
+
+    const handleJumpClick = async (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!userProfile) return;
+
+        setIsJumping(true);
+        const result = await purchaseJump(request.id, userProfile.uid);
+        if (result.success) {
+            toast({ title: "موفق", description: result.message });
+            onJumpSuccess(request.id);
+        } else {
+            toast({ title: "خطا", description: result.message, variant: "destructive" });
+        }
+        setIsJumping(false);
+    };
+
     const isClickable = request.status === 'approved';
     const Wrapper = isClickable ? Link : 'div';
     const wrapperProps = isClickable ? { href: `/requests/${request.id}` } : {};
@@ -33,16 +55,30 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
             <div className={`p-3 rounded-lg border border-border/30 flex justify-between items-center ${isClickable ? 'hover:bg-muted/50 transition-colors cursor-pointer' : 'opacity-70'}`}>
                 <div className="flex-1 min-w-0">
                     <p className="font-semibold text-sm text-foreground truncate">{request.title}</p>
-                    <p className="text-xs text-muted-foreground mt-1">{request.categoryPath || 'دسته‌بندی نشده'}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                        <p className="text-xs text-muted-foreground">{request.categoryPath || 'دسته‌بندی نشده'}</p>
+                        {request.jumps && request.jumps > 0 && (
+                            <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-400 gap-1 text-xs">
+                                <Rocket className="h-3 w-3" />
+                                <span>{request.jumps} پرش</span>
+                            </Badge>
+                        )}
+                    </div>
                 </div>
                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                    {request.jumps && request.jumps > 0 && (
-                         <div className="flex items-center text-xs text-amber-600 dark:text-amber-400 gap-1">
-                            <Rocket className="h-4 w-4" />
-                            <span>{request.jumps}</span>
-                        </div>
-                    )}
                     {statusBadgeMap[request.status] || null} 
+                    {request.status === 'approved' && (
+                         <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={handleJumpClick}
+                            disabled={isJumping}
+                            className="h-8 text-xs"
+                         >
+                             {isJumping ? <Loader2 className="h-4 w-4 animate-spin"/> : <Rocket className="h-4 w-4" />}
+                             <span className="hidden sm:inline-block mr-1">پرش</span>
+                         </Button>
+                    )}
                 </div>
             </div>
         </Wrapper>
@@ -50,7 +86,7 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
 }
 
 // Sub-component for rendering a list of requests (either user's own or bookmarked)
-function RequestList({ title, icon: Icon, requests, loading, emptyMessage, ctaText, ctaLink }: {
+function RequestList({ title, icon: Icon, requests, loading, emptyMessage, ctaText, ctaLink, onMutate }: {
     title: string;
     icon: React.ElementType;
     requests: RequestData[];
@@ -58,6 +94,7 @@ function RequestList({ title, icon: Icon, requests, loading, emptyMessage, ctaTe
     emptyMessage: string;
     ctaText: string;
     ctaLink: string;
+    onMutate?: (requestId: string) => void;
 }) {
     return (
         <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
@@ -75,7 +112,7 @@ function RequestList({ title, icon: Icon, requests, loading, emptyMessage, ctaTe
                     </div>
                 ) : requests.length > 0 ? (
                     <div className="space-y-3 max-h-[40vh] overflow-y-auto px-1">
-                        {requests.map(req => <ProfileRequestItem key={req.id} request={req} />)}
+                        {requests.map(req => <ProfileRequestItem key={req.id} request={req} onJumpSuccess={onMutate!} />)}
                     </div>
                 ) : (
                     <div className="text-center py-8 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">
@@ -109,28 +146,37 @@ export default function ProfilePage() {
         }
     }, [userProfile, authLoading, router]);
 
-    useEffect(() => {
+    const fetchMyRequests = useCallback(() => {
         if (userProfile) {
             setLoadingRequests(true);
-            setLoadingBookmarks(true);
-            
             getUserRequests(userProfile.uid)
                 .then(setMyRequests)
                 .catch(() => toast({ title: "خطا", description: "مشکلی در بارگذاری درخواست‌های شما پیش آمد.", variant: "destructive" }))
                 .finally(() => setLoadingRequests(false));
+        }
+    }, [userProfile, toast]);
 
+    useEffect(() => {
+        if (userProfile) {
+            fetchMyRequests();
+
+            setLoadingBookmarks(true);
             getBookmarkedRequests(userProfile.uid)
                 .then(setBookmarkedRequests)
                 .catch(() => toast({ title: "خطا", description: "مشکلی در بارگذاری آگهی‌های ذخیره شده پیش آمد.", variant: "destructive" }))
                 .finally(() => setLoadingBookmarks(false));
         }
-    }, [userProfile, toast]);
+    }, [userProfile, toast, fetchMyRequests]);
 
-    const handlePurchaseJumps = () => {
-       toast({
-           title: "در حال توسعه",
-           description: "قابلیت خرید پرش به زودی فعال خواهد شد."
-       });
+    const handleJumpSuccess = (requestId: string) => {
+        // Optimistically update the UI or refetch
+        setMyRequests(prev => prev.map(req => 
+            req.id === requestId 
+                ? { ...req, jumps: (req.jumps || 0) + 1 }
+                : req
+        ));
+        // Or refetch all for consistency
+        // fetchMyRequests();
     };
 
     if (authLoading || !userProfile) {
@@ -201,10 +247,11 @@ export default function ProfilePage() {
                     emptyMessage="شما هنوز درخواستی ثبت نکرده‌اید."
                     ctaText="ثبت اولین درخواست"
                     ctaLink="/"
+                    onMutate={handleJumpSuccess}
                 />
 
                 {/* Bookmarked Requests */}
-                <RequestList
+                 <RequestList
                     title="آگهی‌های ذخیره شده"
                     icon={Bookmark}
                     requests={bookmarkedRequests}
@@ -212,24 +259,8 @@ export default function ProfilePage() {
                     emptyMessage="شما هنوز هیچ آگهی را ذخیره نکرده‌اید."
                     ctaText="مرور آگهی‌ها"
                     ctaLink="/"
+                    onMutate={() => {}} // No mutation needed for bookmarks here
                 />
-
-                {/* Jumps Purchase Card */}
-                {userProfile.role === 'user' && (
-                    <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
-                        <CardHeader className="p-5 sm:p-6">
-                            <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
-                                <Rocket className="w-5 h-5 me-3 text-primary" />
-                                ارتقا به کسب‌وکار
-                            </CardTitle>
-                            <CardDescription>با ارتقای حساب خود، از امکانات ویژه کسب‌وکارها بهره‌مند شوید.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="p-5 sm:p-6 pt-0">
-                            <Button className="w-full" onClick={handlePurchaseJumps}>ارتقا حساب</Button>
-                        </CardContent>
-                    </Card>
-                )}
-
 
                 {/* Admin Panel Card */}
                 {(userProfile.role === 'admin' || userProfile.role === 'super-admin') && (

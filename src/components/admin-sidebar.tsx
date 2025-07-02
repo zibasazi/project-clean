@@ -14,13 +14,14 @@ import {
   SidebarFooter,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
-import { LayoutDashboard, FileText, Users, Settings, Shield } from 'lucide-react';
+import { LayoutDashboard, FileText, Users, Settings, Shield, ShieldAlert } from 'lucide-react';
 import { Separator } from './ui/separator';
 
 const NAV_ITEMS = [
   { href: '/admin/dashboard', icon: LayoutDashboard, label: 'داشبورد' },
   { href: '/admin/requests', icon: FileText, label: 'مدیریت درخواست‌ها' },
   { href: '/admin/users', icon: Users, label: 'مدیریت کاربران' },
+  { href: '/admin/reports', icon: ShieldAlert, label: 'گزارش‌های تخلف' },
   { href: '/admin/settings', icon: Settings, label: 'تنظیمات' },
 ];
 
@@ -46,7 +47,7 @@ export function AdminSidebar() {
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 asChild
-                isActive={pathname === item.href}
+                isActive={pathname.startsWith(item.href)}
                 tooltip={{ children: item.label }}
               >
                 <Link href={item.href}>

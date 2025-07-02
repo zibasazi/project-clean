@@ -65,23 +65,24 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     
     let dbQuery: Query = query(requestsCollection, where('status', '==', 'approved'));
+    
+    // Base sorting: Jumps first, then by timestamp.
+    // This requires composite indexes for every filter combination.
+    // Firestore will prompt to create them in the console upon first use.
+    const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
+    let baseQuery = query(dbQuery, orderBy('jumps', 'desc'), orderBy('timestamp', sortOrder));
+
 
     if (q && q.trim().length > 0) {
-      // Full-text search is best done with a dedicated service like Algolia or Typesense.
-      // This is a basic prefix match for demonstration.
-      dbQuery = query(
-        dbQuery,
+      baseQuery = query(
+        baseQuery,
         where('title', '>=', q),
-        where('title', '<=', q + '\uf8ff'),
-        orderBy('title') // Order by the field being searched
+        where('title', '<=', q + '\uf8ff')
       );
     } else {
-      const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
-      
-      // Prioritize category filter over location to simplify queries and avoid complex indexes
       if (category && category !== 'all') {
-        dbQuery = query(
-          dbQuery,
+        baseQuery = query(
+          baseQuery,
           where('category', '>=', category),
           where('category', '<=', category + '\uf8ff')
         );
@@ -90,25 +91,15 @@ export async function getRequests(params: GetRequestsParams): Promise<{
           for (const key in specificFilters) {
             const value = specificFilters[key];
             if (value && typeof value === 'string' && value.trim() !== '') {
-              // Note: Each of these adds a requirement for a composite index
-              dbQuery = query(dbQuery, where(`specifics.${key}`, '==', value));
+              baseQuery = query(baseQuery, where(`specifics.${key}`, '==', value));
             }
           }
         }
-        
-        // When filtering by category (range filter), the first orderBy must be on 'category'.
-        dbQuery = query(dbQuery, orderBy('category'), orderBy('timestamp', sortOrder));
-
       } else if (location && location !== 'کل ایران') {
-        // If no category is selected, we can safely filter by location.
-        dbQuery = query(
-          dbQuery,
-          where('location', '==', location),
-          orderBy('timestamp', sortOrder)
+        baseQuery = query(
+          baseQuery,
+          where('location', '==', location)
         );
-      } else {
-        // Default query: no specific category or location, just sort by time.
-        dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
       }
     }
 
@@ -117,11 +108,11 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       const lastDocRef = doc(db, 'requests', lastDocId);
       const lastDocSnapshot = await getDoc(lastDocRef);
       if (lastDocSnapshot.exists()) {
-        dbQuery = query(dbQuery, startAfter(lastDocSnapshot));
+        baseQuery = query(baseQuery, startAfter(lastDocSnapshot));
       }
     }
 
-    dbQuery = query(dbQuery, limit(PAGE_SIZE));
+    dbQuery = query(baseQuery, limit(PAGE_SIZE));
 
     const querySnapshot = await getDocs(dbQuery);
 
@@ -1541,4 +1532,116 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
     console.error("Error getting bookmark status:", error);
     return {};
   }
+}
+
+// --- JUMP ACTIONS ---
+export async function purchaseJump(requestId: string, userId: string): Promise<{ success: boolean; message: string }> {
+  try {
+    const requestRef = doc(db, 'requests', requestId);
+    const requestSnap = await getDoc(requestRef);
+    if (!requestSnap.exists() || requestSnap.data().userId !== userId) {
+      return { success: false, message: 'شما فقط می‌توانید آگهی‌های خودتان را پرش دهید.' };
+    }
+
+    const currentJumps = requestSnap.data().jumps || 0;
+    await updateDoc(requestRef, {
+      jumps: currentJumps + 1,
+    });
+
+    return { success: true, message: 'آگهی شما با موفقیت پرش داده شد!' };
+  } catch (error) {
+    console.error("Error purchasing jump:", error);
+    return { success: false, message: 'مشکلی در اعمال پرش پیش آمد.' };
+  }
+}
+
+
+// --- REPORT ACTIONS ---
+
+const SubmitReportSchema = z.object({
+  requestId: z.string(),
+  reporterId: z.string(),
+  reason: z.string().min(1, "دلیل گزارش الزامی است."),
+});
+
+type ReportData = {
+    id: string;
+    requestId: string;
+    reporterId: string;
+    reason: string;
+    status: 'new' | 'resolved';
+    createdAt: number;
+    requestTitle?: string; // For display in admin panel
+};
+
+
+export async function submitReport(data: z.infer<typeof SubmitReportSchema>): Promise<{ success: boolean; message: string }> {
+  const validation = SubmitReportSchema.safeParse(data);
+  if (!validation.success) {
+    return { success: false, message: validation.error.errors.map(e => e.message).join('\n') };
+  }
+  try {
+    const reportsCollection = collection(db, 'reports');
+    await addDoc(reportsCollection, {
+      ...validation.data,
+      status: 'new',
+      createdAt: serverTimestamp(),
+    });
+    return { success: true, message: 'گزارش شما با موفقیت ثبت شد و توسط مدیران بررسی خواهد شد.' };
+  } catch (error) {
+    console.error("Error submitting report:", error);
+    return { success: false, message: 'مشکلی در ثبت گزارش پیش آمد.' };
+  }
+}
+
+
+export async function getReportsForAdmin(): Promise<ReportData[]> {
+    try {
+        const reportsQuery = query(collection(db, 'reports'), orderBy('createdAt', 'desc'));
+        const reportsSnapshot = await getDocs(reportsQuery);
+
+        const reports: ReportData[] = await Promise.all(reportsSnapshot.docs.map(async (reportDoc) => {
+            const reportData = reportDoc.data();
+            const requestDoc = await getDoc(doc(db, 'requests', reportData.requestId));
+            
+            return {
+                id: reportDoc.id,
+                requestId: reportData.requestId,
+                reporterId: reportData.reporterId,
+                reason: reportData.reason,
+                status: reportData.status,
+                createdAt: reportData.createdAt.toMillis(),
+                requestTitle: requestDoc.exists() ? requestDoc.data().title : "آگهی حذف شده",
+            } as ReportData;
+        }));
+
+        return reports;
+    } catch (error) {
+        console.error("Error fetching reports for admin:", error);
+        return [];
+    }
+}
+
+export async function resolveReport(reportId: string, action: 'dismiss' | 'delete-request'): Promise<{ success: boolean; message: string }> {
+    try {
+        const reportRef = doc(db, 'reports', reportId);
+        const reportSnap = await getDoc(reportRef);
+
+        if (!reportSnap.exists()) {
+            return { success: false, message: "گزارش مورد نظر یافت نشد." };
+        }
+
+        if (action === 'delete-request') {
+            const requestId = reportSnap.data().requestId;
+            await deleteDoc(doc(db, 'requests', requestId));
+            await updateDoc(reportRef, { status: 'resolved' });
+            return { success: true, message: "آگهی متخلف حذف و گزارش بسته شد." };
+        } else { // dismiss
+            await updateDoc(reportRef, { status: 'resolved' });
+            return { success: true, message: "گزارش بسته شد." };
+        }
+    } catch (error) {
+        console.error("Error resolving report:", error);
+        return { success: false, message: "مشکلی در پردازش گزارش پیش آمد." };
+    }
 }

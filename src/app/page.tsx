@@ -72,7 +72,8 @@ import {
   Presentation,
   Trophy,
   HeartHandshake,
-  Dices
+  Dices,
+  Rocket
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -116,6 +117,12 @@ function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, i
             <p className="font-semibold truncate">{request.userName}</p>
             <p className="text-xs text-muted-foreground">{formattedDate}</p>
           </div>
+          {request.jumps && request.jumps > 0 && (
+             <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-400 shrink-0 gap-1 pl-2 pr-1.5">
+                <Rocket className="h-3.5 w-3.5" />
+                <span>پرش</span>
+             </Badge>
+          )}
           <Badge
             variant="outline"
             className="shrink-0"
