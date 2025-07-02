@@ -74,50 +74,49 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     let dbQuery: Query = query(requestsCollection, where('status', '==', 'approved'));
 
     if (q && q.trim().length > 0) {
-      // Firestore doesn't support full-text search. This is a basic prefix match.
-      // For robust search, a third-party service like Algolia is recommended.
-      // When searching, we ignore other filters to simplify the query.
+      // Full-text search is best done with a dedicated service like Algolia or Typesense.
+      // This is a basic prefix match for demonstration.
       dbQuery = query(
         dbQuery,
         where('title', '>=', q),
-        where('title', '<=', q + '\uf8ff')
+        where('title', '<=', q + '\uf8ff'),
+        orderBy('title') // Order by the field being searched
       );
     } else {
-        // Only apply other filters if there is no search query
-        if (category && category !== 'all') {
-            dbQuery = query(
-                dbQuery,
-                where('category', '>=', category),
-                where('category', '<=', category + '\uf8ff')
-            );
-            
-            if (specificFilters) {
-                for (const key in specificFilters) {
-                const value = specificFilters[key];
-                // Ensure value is a non-empty string before applying filter
-                if (value && typeof value === 'string' && value.trim() !== '') {
-                    dbQuery = query(dbQuery, where(`specifics.${key}`, '==', value));
-                }
-                }
-            }
-        }
-        if (location && location !== 'کل ایران') {
-            dbQuery = query(dbQuery, where('location', '==', location));
-        }
-    }
+      const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
+      
+      // Prioritize category filter over location to simplify queries and avoid complex indexes
+      if (category && category !== 'all') {
+        dbQuery = query(
+          dbQuery,
+          where('category', '>=', category),
+          where('category', '<=', category + '\uf8ff')
+        );
 
-    // --- ORDERING LOGIC ---
-    // If there was a search query, order by title.
-    if (q && q.trim().length > 0) {
-        dbQuery = query(dbQuery, orderBy('title'));
-    } else {
-        // If filtering by category (which is a range filter), we must order by category first.
-        const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
-        if (category && category !== 'all') {
-            dbQuery = query(dbQuery, orderBy('category'), orderBy('timestamp', sortOrder));
-        } else {
-            dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
+        if (specificFilters) {
+          for (const key in specificFilters) {
+            const value = specificFilters[key];
+            if (value && typeof value === 'string' && value.trim() !== '') {
+              // Note: Each of these adds a requirement for a composite index
+              dbQuery = query(dbQuery, where(`specifics.${key}`, '==', value));
+            }
+          }
         }
+        
+        // When filtering by category (range filter), the first orderBy must be on 'category'.
+        dbQuery = query(dbQuery, orderBy('category'), orderBy('timestamp', sortOrder));
+
+      } else if (location && location !== 'کل ایران') {
+        // If no category is selected, we can safely filter by location.
+        dbQuery = query(
+          dbQuery,
+          where('location', '==', location),
+          orderBy('timestamp', sortOrder)
+        );
+      } else {
+        // Default query: no specific category or location, just sort by time.
+        dbQuery = query(dbQuery, orderBy('timestamp', sortOrder));
+      }
     }
 
 
@@ -652,18 +651,6 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
     ]
   },
   {
-    name: 'خدمات',
-    slug: 'services',
-    subCategories: [
-        { name: 'نظافت', slug: 'cleaning' },
-        { name: 'تعمیرات', slug: 'repairs' },
-        { name: 'حمل و نقل', slug: 'transportation' },
-        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
-        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
-        { name: 'آموزش', slug: 'education' },
-    ]
-  },
-  {
     name: 'مربوط به خانه',
     slug: 'home-appliances',
     subCategories: [
@@ -689,6 +676,18 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
         },
         { name: 'فرش و موکت', slug: 'rugs' },
         { name: 'لوازم ساختمانی و صنعتی', slug: 'building-industrial' }
+    ]
+  },
+  {
+    name: 'خدمات',
+    slug: 'services',
+    subCategories: [
+        { name: 'نظافت', slug: 'cleaning' },
+        { name: 'تعمیرات', slug: 'repairs' },
+        { name: 'حمل و نقل', slug: 'transportation' },
+        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
+        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
+        { name: 'آموزش', slug: 'education' },
     ]
   },
   {
