@@ -166,32 +166,33 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     
     let dbQuery: Query = query(requestsCollection, where('status', '==', 'approved'));
 
-    if (category && category !== 'all') {
-      dbQuery = query(
-        dbQuery,
-        where('category', '>=', category),
-        where('category', '<=', category + '\uf8ff')
-      );
-    }
-    if (location && location !== 'کل ایران') {
-      dbQuery = query(dbQuery, where('location', '==', location));
-    }
-    
     if (q) {
+      // If there is a search query, prioritize it and ignore category/specific filters to avoid query conflicts.
       dbQuery = query(
         dbQuery,
         where('title', '>=', q),
         where('title', '<=', q + '\uf8ff')
       );
-    }
-
-    if (specificFilters) {
-      for (const key in specificFilters) {
-        const value = specificFilters[key];
-        if (value && typeof value === 'string' && value.trim() !== '') {
-          dbQuery = query(dbQuery, where(`specifics.${key}`, '==', value));
+    } else if (category && category !== 'all') {
+      // Only apply category and specific filters if there's no search query.
+      dbQuery = query(
+        dbQuery,
+        where('category', '>=', category),
+        where('category', '<=', category + '\uf8ff')
+      );
+      
+      if (specificFilters) {
+        for (const key in specificFilters) {
+          const value = specificFilters[key];
+          if (value && typeof value === 'string' && value.trim() !== '') {
+            dbQuery = query(dbQuery, where(`specifics.${key}`, '==', value));
+          }
         }
       }
+    }
+
+    if (location && location !== 'کل ایران') {
+      dbQuery = query(dbQuery, where('location', '==', location));
     }
 
     const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
