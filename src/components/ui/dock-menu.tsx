@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -29,7 +30,7 @@ const DockItem = ({
   onItemClick: () => void;
   isActive: boolean;
 }) => {
-  const itemRef = React.useRef<HTMLButtonElement | HTMLAnchorElement>(null);
+  const itemRef = React.useRef<HTMLButtonElement & HTMLAnchorElement>(null);
 
   const distance = useTransform(mouseX, (val) => {
     const bounds = itemRef.current?.getBoundingClientRect() ?? { x: 0, width: 0 };
@@ -47,7 +48,7 @@ const DockItem = ({
   const commonProps = {
     ref: itemRef,
     className: cn(
-      "relative aspect-square rounded-full bg-card/70 backdrop-blur-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/50",
+      "relative flex items-center justify-center aspect-square rounded-full bg-card/70 backdrop-blur-md transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/50",
       isActive ? 'bg-primary text-primary-foreground' : 'text-foreground/80 hover:bg-muted'
     ),
     style: { width },
@@ -69,18 +70,14 @@ const DockItem = ({
         transition={{ type: 'spring', stiffness: 300, damping: 10 }}
       >
         {item.href ? (
-          <Link href={item.href} asChild>
+          <Link href={item.href} legacyBehavior passHref>
             <motion.a {...commonProps}>
-              <div className="flex h-full w-full items-center justify-center">
-                {content}
-              </div>
+              {content}
             </motion.a>
           </Link>
         ) : (
           <motion.button {...commonProps}>
-            <div className="flex h-full w-full items-center justify-center">
-                {content}
-            </div>
+            {content}
           </motion.button>
         )}
       </motion.div>
