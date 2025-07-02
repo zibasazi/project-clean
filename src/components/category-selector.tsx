@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, Dot, ArrowRight } from 'lucide-react';
+import { ChevronLeft, Dot, ArrowRight, ChevronRight, ArrowLeft } from 'lucide-react';
 import type { Category } from '@/lib/constants';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
@@ -47,6 +47,7 @@ const DesktopView = ({
              <div
                 role="button"
                 tabIndex={0}
+                dir="ltr"
                 className={cn(
                     "flex w-full items-center justify-between h-10 px-3 rounded-md cursor-pointer",
                     isActive ? "bg-muted font-semibold" : "hover:bg-muted/50"
@@ -59,7 +60,7 @@ const DesktopView = ({
                     <Icon className="w-4 h-4 text-muted-foreground" />
                     <span>{category.name}</span>
                 </div>
-                {hasSub && <ChevronLeft className="h-4 w-4" />}
+                {hasSub && <ChevronRight className="h-4 w-4" />}
             </div>
         );
     };
@@ -244,7 +245,7 @@ const MobileView = ({
         <div className="flex h-full flex-col">
             <header className="flex items-center p-4 border-b">
                 <Button variant="ghost" size="icon" onClick={handleBack} className="flex-shrink-0">
-                    <ArrowRight className="w-5 h-5" />
+                    <ArrowLeft className="w-5 h-5" />
                 </Button>
                 <div className="flex-grow text-center">
                    <SheetTitle>{parentCategoryName}</SheetTitle>
@@ -283,6 +284,7 @@ const MobileView = ({
                                             key={cat.id}
                                             role="button"
                                             tabIndex={0}
+                                            dir="ltr"
                                             className="flex w-full items-center justify-between h-12 px-3 text-base rounded-md cursor-pointer hover:bg-muted/50"
                                             onClick={() => handleSelect(cat)}
                                             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelect(cat)}
@@ -291,7 +293,7 @@ const MobileView = ({
                                                 <Icon className="w-5 h-5 text-muted-foreground" />
                                                 <span>{cat.name}</span>
                                             </div>
-                                            {hasSub && <ChevronLeft className="h-5 w-5" />}
+                                            {hasSub && <ChevronRight className="h-5 w-5" />}
                                         </div>
                                     );
                                 })}
