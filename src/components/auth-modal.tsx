@@ -42,12 +42,17 @@ export function AuthModal() {
       });
       closeAuthModal(); // Close modal on success
     } catch (error: any) {
-        console.error("Google Sign-In Error: ", error);
-        toast({
-            title: "خطا در ورود",
-            description: "مشکلی در فرآیند ورود با گوگل پیش آمد. لطفاً دوباره تلاش کنید.",
-            variant: "destructive",
-        });
+        if (error.code === 'auth/popup-closed-by-user') {
+            console.log("Sign-in popup closed by user.");
+            // This is an intentional action by the user, so no error toast is needed.
+        } else {
+            console.error("Google Sign-In Error: ", error);
+            toast({
+                title: "خطا در ورود",
+                description: "مشکلی در فرآیند ورود با گوگل پیش آمد. لطفاً دوباره تلاش کنید.",
+                variant: "destructive",
+            });
+        }
     } finally {
         setIsSubmitting(false);
     }
