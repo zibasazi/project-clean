@@ -70,7 +70,8 @@ import {
   CalendarDays,
   Presentation,
   Trophy,
-  HeartHandshake
+  HeartHandshake,
+  Dices
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -209,10 +210,10 @@ export default function HomePage() {
     'jobs': Briefcase,
     'vehicles': Car,
     'electronics': Laptop,
-    'home-appliances': Armchair,
+    'home-appliances': Lamp,
     'services': Wrench,
-    'personal-items': Shirt,
-    'entertainment': Ticket,
+    'personal-items': Watch,
+    'entertainment': Dices,
     'social': Users,
 
     // --- Real Estate ---

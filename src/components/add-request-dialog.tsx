@@ -10,7 +10,7 @@ import {
     Loader2, 
     ChevronsUpDown,
     HomeIcon, Car, Laptop, Armchair, Wrench, Shirt, Ticket, Users as UsersIcon, Briefcase, Building2, House, Store, Handshake, LandPlot, Bike, Smartphone, Gamepad2, Clapperboard, Camera, Sparkles, GraduationCap, BookOpen, Dog, Music,
-    BadgePercent, Landmark, TrendingUp, Palette, HeartPulse, Truck, KeyRound, Ship, Tablet, Headphones, Monitor, Cpu, CookingPot, Refrigerator, WashingMachine, Microwave, Sofa, Table, Lamp, Image, Layers, PartyPopper, Watch, SprayCan, Baby, Plane, Dumbbell, CalendarDays, Presentation, Trophy, HeartHandshake, HardHat, Search
+    BadgePercent, Landmark, TrendingUp, Palette, HeartPulse, Truck, KeyRound, Ship, Tablet, Headphones, Monitor, Cpu, CookingPot, Refrigerator, WashingMachine, Microwave, Sofa, Table, Lamp, Image, Layers, PartyPopper, Watch, SprayCan, Baby, Plane, Dumbbell, CalendarDays, Presentation, Trophy, HeartHandshake, HardHat, Search, Dices
 } from 'lucide-react';
 
 import type { Category, FormFieldDefinition } from '@/lib/constants';
@@ -127,10 +127,10 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     'jobs': Briefcase,
     'vehicles': Car,
     'electronics': Laptop,
-    'home-appliances': Armchair,
+    'home-appliances': Lamp,
     'services': Wrench,
-    'personal-items': Shirt,
-    'entertainment': Ticket,
+    'personal-items': Watch,
+    'entertainment': Dices,
     'social': UsersIcon,
 
     // --- Real Estate ---
