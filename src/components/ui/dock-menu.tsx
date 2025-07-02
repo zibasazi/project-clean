@@ -55,10 +55,10 @@ const DockItem = ({
   };
 
   const content = (
-    <>
+    <div className="flex items-center justify-center">
       <Icon className="h-6 w-6" />
       <span className="sr-only">{item.label}</span>
-    </>
+    </div>
   );
 
   return (
@@ -69,7 +69,7 @@ const DockItem = ({
         transition={{ type: 'spring', stiffness: 300, damping: 10 }}
       >
         {item.href ? (
-          <Link href={item.href} asChild>
+          <Link href={item.href} passHref legacyBehavior>
             <motion.a {...commonProps}>
               {content}
             </motion.a>
