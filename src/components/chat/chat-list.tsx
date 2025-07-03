@@ -1,8 +1,7 @@
-
 'use client';
 
 import * as React from 'react';
-import { FolderClock, Pin, CheckCheck, Loader2 } from 'lucide-react';
+import { FolderClock, Pin, CheckCheck, Loader2, AlertCircle } from 'lucide-react';
 import type { Chat } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { cn } from '@/lib/utils';
@@ -11,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
@@ -24,6 +24,7 @@ interface ChatListProps {
   onChatSelect: (chat: Chat) => void;
   currentUser: UserProfile;
   isLoading: boolean;
+  error: string | null;
 }
 
 const ChatStatusIcon = ({ sentByMe, status }: { sentByMe?: boolean; status?: 'sent' | 'read' }) => {
@@ -77,7 +78,7 @@ const ChatListItem = ({
   );
 };
 
-export function ChatList({ chats, selectedChatId, onChatSelect, currentUser, isLoading }: ChatListProps) {
+export function ChatList({ chats, selectedChatId, onChatSelect, currentUser, isLoading, error }: ChatListProps) {
   return (
     <div className="flex h-full w-full flex-col border-l border-zinc-700 bg-zinc-900 text-white">
       <div className="p-3">
@@ -98,7 +99,16 @@ export function ChatList({ chats, selectedChatId, onChatSelect, currentUser, isL
             <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
           </div>
         )}
-        {!isLoading && chats.length === 0 && (
+        {error && (
+            <div className="p-4">
+                <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>خطا در اتصال</AlertTitle>
+                    <AlertDescription>{error}</AlertDescription>
+                </Alert>
+            </div>
+        )}
+        {!isLoading && !error && chats.length === 0 && (
           <div className="text-center text-zinc-400 p-4 text-sm">
             هیچ گفتگویی برای نمایش وجود ندارد.
           </div>

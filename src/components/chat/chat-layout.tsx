@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -14,6 +13,7 @@ interface ChatLayoutProps {
   selectedChat: Chat | null;
   onChatSelect: (chat: Chat | null) => void;
   isLoading: boolean;
+  error: string | null;
 }
 
 export default function ChatLayout({
@@ -22,6 +22,7 @@ export default function ChatLayout({
   selectedChat,
   onChatSelect,
   isLoading,
+  error,
 }: ChatLayoutProps) {
   return (
     <div className="z-10 flex h-full w-full max-w-[1600px] text-sm lg:h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-2xl overflow-hidden border dark:border-zinc-800">
@@ -37,6 +38,7 @@ export default function ChatLayout({
           onChatSelect={onChatSelect}
           currentUser={currentUser}
           isLoading={isLoading}
+          error={error}
         />
       </aside>
 

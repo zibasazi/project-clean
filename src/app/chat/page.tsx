@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -11,6 +10,8 @@ import type { Chat } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { Toaster } from '@/components/ui/toaster';
 import { Loader2 } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { AlertCircle } from 'lucide-react';
 
 export default function ChatPage() {
   const { userProfile, loading: authLoading } = useAuth();
@@ -20,6 +21,7 @@ export default function ChatPage() {
   const [chats, setChats] = React.useState<Chat[]>([]);
   const [selectedChat, setSelectedChat] = React.useState<Chat | null>(null);
   const [loadingChats, setLoadingChats] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (authLoading) return;
@@ -29,6 +31,7 @@ export default function ChatPage() {
     }
 
     setLoadingChats(true);
+    setError(null);
     
     // Query the user's subcollection of chats, which is more scalable.
     const q = query(
@@ -81,6 +84,7 @@ export default function ChatPage() {
       setLoadingChats(false);
     }, (error) => {
       console.error("Error fetching chats:", error);
+      setError("متاسفانه در بارگذاری چت‌ها مشکلی پیش آمد. لطفاً اتصال اینترنت خود را بررسی کنید.");
       setLoadingChats(false);
     });
 
@@ -104,7 +108,7 @@ export default function ChatPage() {
   }, [searchParams, chats, selectedChat]);
 
 
-  if (authLoading || (loadingChats && chats.length === 0)) {
+  if (authLoading || (loadingChats && chats.length === 0 && !error)) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-muted/20 dark:bg-zinc-900">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -128,6 +132,7 @@ export default function ChatPage() {
         selectedChat={selectedChat}
         onChatSelect={setSelectedChat}
         isLoading={loadingChats}
+        error={error}
       />
     </main>
   );
