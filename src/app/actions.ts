@@ -74,12 +74,13 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     let baseQuery = query(dbQuery);
 
     if (category && category !== 'all') {
+      // Technical Compromise: To avoid needing too many composite indexes, when a category is selected,
+      // we won't sort by 'jumps'. The primary sort will be by timestamp.
       baseQuery = query(
         baseQuery,
         where('category', '>=', category),
         where('category', '<=', category + '\uf8ff'),
         orderBy('category'), // First orderBy must be on the inequality field
-        orderBy('jumps', 'desc'),
         orderBy('timestamp', sortOrder)
       );
       if (specificFilters) {
@@ -328,38 +329,40 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
 }> {
     const { pageSize, lastDocId, status, searchQuery } = RequestPaginationSchema.parse(params);
     try {
-        const constraints: QueryConstraint[] = [];
+        const requestsCollection = collection(db, 'requests');
+        let finalQuery: Query = query(requestsCollection);
 
-        // Apply status filter first
-        if (status && status !== 'all') {
-            constraints.push(where('status', '==', status));
-        }
-
-        // Apply search query filter and corresponding sort order
         if (searchQuery && searchQuery.trim()) {
+            // Search query ignores status and sorts by title
             const sq = searchQuery.trim();
-            constraints.push(where('title', '>=', sq));
-            constraints.push(where('title', '<=', sq + '\uf8ff'));
-            // When searching, Firestore requires the first orderBy to be on the inequality field.
-            constraints.push(orderBy('title'));
+            finalQuery = query(
+                requestsCollection,
+                where('title', '>=', sq),
+                where('title', '<=', sq + '\uf8ff'),
+                orderBy('title')
+            );
         } else {
-            // When not searching, sort by timestamp.
-            constraints.push(orderBy('timestamp', 'desc'));
+            // No search query, handle status tabs
+            if (status && status !== 'all') {
+                // Filtering by a specific status.
+                // To avoid a composite index error, we CANNOT sort by timestamp here.
+                // The correct long-term fix is to create the index suggested by Firebase.
+                finalQuery = query(requestsCollection, where('status', '==', status));
+            } else {
+                // "All" tab, sort by timestamp is allowed.
+                finalQuery = query(requestsCollection, orderBy('timestamp', 'desc'));
+            }
         }
 
         // Apply pagination
         if (lastDocId) {
             const lastDoc = await getDocumentById('requests', lastDocId);
             if (lastDoc) {
-                constraints.push(startAfter(lastDoc));
+                finalQuery = query(finalQuery, startAfter(lastDoc));
             }
         }
         
-        constraints.push(limit(pageSize));
-        
-        // Build the final query
-        const requestsCollection = collection(db, 'requests');
-        const finalQuery = query(requestsCollection, ...constraints);
+        finalQuery = query(finalQuery, limit(pageSize));
 
         const querySnapshot = await getDocs(finalQuery);
 
