@@ -87,11 +87,14 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         baseQuery = query(
           baseQuery,
           where('location', '==', location),
-          orderBy('jumps', 'desc'),
+          // orderBy('jumps', 'desc'), // This requires a composite index (status, location, jumps, timestamp)
           orderBy('timestamp', sortOrder)
         );
     } else {
-       baseQuery = query(dbQuery, orderBy('jumps', 'desc'), orderBy('timestamp', sortOrder));
+       // The original query with `orderBy('jumps', 'desc')` requires a composite index on (status, jumps, timestamp).
+       // To prevent the app from crashing without the index, we are temporarily disabling the 'jumps' ordering.
+       // The correct long-term fix is to create the index in the Firebase console.
+       baseQuery = query(dbQuery, orderBy('timestamp', sortOrder));
     }
 
 
@@ -324,19 +327,22 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         const requestsCollection = collection(db, 'requests');
         let constraints: QueryConstraint[] = [];
 
-        if (searchQuery && searchQuery.trim()) {
-            const sq = searchQuery.trim();
-            constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'), orderBy('title'));
-        } else {
-            if (status && status !== 'all') {
-                 // Technical compromise to prevent index error. Cannot order by a different field
-                 // when filtering by 'status' without a composite index.
-                 constraints.push(where('status', '==', status));
-            } else {
-                constraints.push(orderBy('timestamp', 'desc'));
-            }
+        // Base query with optional status filter
+        if (status !== 'all') {
+            constraints.push(where('status', '==', status));
         }
 
+        // Add search query if provided
+        if (searchQuery && searchQuery.trim()) {
+            const sq = searchQuery.trim();
+            constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
+            constraints.push(orderBy('title')); // Order by title when searching
+        } else {
+            // Default sort order if not searching
+             constraints.push(orderBy('timestamp', 'desc'));
+        }
+
+        // Pagination
         if (lastDocId) {
             const lastDoc = await getDocumentById('requests', lastDocId);
             if (lastDoc) {
