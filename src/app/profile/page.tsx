@@ -61,7 +61,7 @@ function ProfileRequestItem({ request, onJumpSuccess }: { request: RequestData, 
                     <p className="font-semibold text-sm text-foreground truncate">{request.title}</p>
                     <div className="flex items-center gap-2 mt-1">
                         <p className="text-xs text-muted-foreground">{request.categoryPath || 'دسته‌بندی نشده'}</p>
-                        {request.jumps && request.jumps > 0 && (
+                        {request.jumps > 0 && (
                             <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-400 gap-1 text-xs">
                                 <Rocket className="h-3 w-3" />
                                 <span>{request.jumps} پرش</span>

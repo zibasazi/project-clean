@@ -60,7 +60,7 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
                     <p className="text-xs text-muted-foreground mt-1">{request.categoryPath || 'دسته‌بندی نشده'}</p>
                 </div>
                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                    {request.jumps && request.jumps > 0 && (
+                    {request.jumps > 0 && (
                          <div className="flex items-center text-xs text-amber-600 dark:text-amber-400 gap-1">
                             {/* <Rocket className="h-4 w-4" /> */}
                             <span>{request.jumps}</span>
