@@ -21,6 +21,7 @@ import {
   serverTimestamp,
   setDoc,
   writeBatch,
+  type QueryConstraint,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
@@ -70,37 +71,34 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     // This requires composite indexes for every filter combination.
     // Firestore will prompt to create them in the console upon first use.
     const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
-    let baseQuery = query(dbQuery, orderBy('jumps', 'desc'), orderBy('timestamp', sortOrder));
+    let baseQuery = query(dbQuery);
 
-
-    if (q && q.trim().length > 0) {
+    if (category && category !== 'all') {
       baseQuery = query(
         baseQuery,
-        where('title', '>=', q),
-        where('title', '<=', q + '\uf8ff')
+        where('category', '>=', category),
+        where('category', '<=', category + '\uf8ff'),
+        orderBy('category'), // First orderBy must be on the inequality field
+        orderBy('jumps', 'desc'),
+        orderBy('timestamp', sortOrder)
       );
-    } else {
-      if (category && category !== 'all') {
-        baseQuery = query(
-          baseQuery,
-          where('category', '>=', category),
-          where('category', '<=', category + '\uf8ff')
-        );
-
-        if (specificFilters) {
-          for (const key in specificFilters) {
-            const value = specificFilters[key];
-            if (value && typeof value === 'string' && value.trim() !== '') {
-              baseQuery = query(baseQuery, where(`specifics.${key}`, '==', value));
-            }
+      if (specificFilters) {
+        for (const key in specificFilters) {
+          const value = specificFilters[key];
+          if (value && typeof value === 'string' && value.trim() !== '') {
+            baseQuery = query(baseQuery, where(`specifics.${key}`, '==', value));
           }
         }
-      } else if (location && location !== 'کل ایران') {
+      }
+    } else if (location && location !== 'کل ایران') {
         baseQuery = query(
           baseQuery,
-          where('location', '==', location)
+          where('location', '==', location),
+          orderBy('jumps', 'desc'),
+          orderBy('timestamp', sortOrder)
         );
-      }
+    } else {
+       baseQuery = query(dbQuery, orderBy('jumps', 'desc'), orderBy('timestamp', sortOrder));
     }
 
 
@@ -335,30 +333,40 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
 }> {
     const { pageSize, lastDocId, status, searchQuery } = RequestPaginationSchema.parse(params);
     try {
-        let q: Query = collection(db, 'requests');
-        
+        const constraints: QueryConstraint[] = [];
+
+        // Apply status filter first
         if (status && status !== 'all') {
-            q = query(q, where('status', '==', status));
+            constraints.push(where('status', '==', status));
         }
 
+        // Apply search query filter and corresponding sort order
         if (searchQuery && searchQuery.trim()) {
             const sq = searchQuery.trim();
-            // Firestore requires the first orderBy to be on the field used in the inequality filter.
-            q = query(q, where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'), orderBy('title'));
+            constraints.push(where('title', '>=', sq));
+            constraints.push(where('title', '<=', sq + '\uf8ff'));
+            // When searching, Firestore requires the first orderBy to be on the inequality field.
+            constraints.push(orderBy('title'));
         } else {
-            q = query(q, orderBy('timestamp', 'desc'));
+            // When not searching, sort by timestamp.
+            constraints.push(orderBy('timestamp', 'desc'));
         }
 
+        // Apply pagination
         if (lastDocId) {
             const lastDoc = await getDocumentById('requests', lastDocId);
             if (lastDoc) {
-                q = query(q, startAfter(lastDoc));
+                constraints.push(startAfter(lastDoc));
             }
         }
         
-        q = query(q, limit(pageSize));
+        constraints.push(limit(pageSize));
+        
+        // Build the final query
+        const requestsCollection = collection(db, 'requests');
+        const finalQuery = query(requestsCollection, ...constraints);
 
-        const querySnapshot = await getDocs(q);
+        const querySnapshot = await getDocs(finalQuery);
 
         const requests = querySnapshot.docs.map((docSnapshot) => {
             const data = docSnapshot.data();
