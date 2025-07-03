@@ -138,13 +138,17 @@ const RequestTable = ({ status, searchQuery }: {
       setRequests(prev => (isNewSearch || !cursor) ? formattedNewRequests : [...prev, ...formattedNewRequests]);
       setNextCursor(newNextCursor);
       setHasMore(newHasMore);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error fetching requests: ", err);
-      setError("مشکلی در دریافت درخواست‌ها پیش آمد.");
+      if (err.code === 'unavailable') {
+        setError("عدم اتصال به سرور. لطفاً اینترنت خود را بررسی کنید.");
+      } else {
+        setError("مشکلی در دریافت درخواست‌ها پیش آمد.");
+      }
     } finally {
       setLoading(false);
     }
-  }, [status, searchQuery]); // Removed `loading` dependency to prevent potential re-render loops
+  }, [status, searchQuery, loading]); // Added 'loading' dependency back
   
   React.useEffect(() => {
     fetchRequests(null, true);

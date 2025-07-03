@@ -151,7 +151,10 @@ export default function ProfilePage() {
             setLoadingRequests(true);
             getUserRequests(userProfile.uid)
                 .then(setMyRequests)
-                .catch(() => toast({ title: "خطا", description: "مشکلی در بارگذاری درخواست‌های شما پیش آمد.", variant: "destructive" }))
+                .catch((err) => {
+                    const description = err.code === 'unavailable' ? 'خطا در اتصال به شبکه.' : 'مشکلی در بارگذاری درخواست‌های شما پیش آمد.';
+                    toast({ title: "خطا", description, variant: "destructive" });
+                })
                 .finally(() => setLoadingRequests(false));
         }
     }, [userProfile, toast]);
@@ -163,7 +166,10 @@ export default function ProfilePage() {
             setLoadingBookmarks(true);
             getBookmarkedRequests(userProfile.uid)
                 .then(setBookmarkedRequests)
-                .catch(() => toast({ title: "خطا", description: "مشکلی در بارگذاری آگهی‌های ذخیره شده پیش آمد.", variant: "destructive" }))
+                .catch((err) => {
+                    const description = err.code === 'unavailable' ? 'خطا در اتصال به شبکه.' : 'مشکلی در بارگذاری آگهی‌های ذخیره شده پیش آمد.';
+                    toast({ title: "خطا", description, variant: "destructive" });
+                })
                 .finally(() => setLoadingBookmarks(false));
         }
     }, [userProfile, toast, fetchMyRequests]);

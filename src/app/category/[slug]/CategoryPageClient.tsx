@@ -235,9 +235,12 @@ export default function CategoryPageClient({
         setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
         setNextCursor(newNextCursor);
         setHasMore(newHasMore);
-    } catch (err) {
+    } catch (err: any) {
         console.error("Error fetching requests in component:", err);
-        toast({ title: "خطا", description: "یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.", variant: "destructive" });
+        const description = err.code === 'unavailable'
+            ? "خطا در اتصال به شبکه. لطفاً اینترنت خود را بررسی کنید."
+            : "یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.";
+        toast({ title: "خطا", description, variant: "destructive" });
     } finally {
         setLoading(false);
     }
@@ -458,5 +461,3 @@ export default function CategoryPageClient({
     </div>
   );
 }
-
-    

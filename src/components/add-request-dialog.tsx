@@ -113,8 +113,11 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
         };
         flatten(fetchedCategories);
         setFlatCategories(flattened);
-      } catch (error) {
-        toast({ title: 'خطا', description: 'مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.', variant: 'destructive' });
+      } catch (error: any) {
+        const description = error.code === 'unavailable'
+            ? "اتصال به سرور برای دریافت دسته‌بندی‌ها برقرار نشد."
+            : 'مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.';
+        toast({ title: 'خطا', description, variant: 'destructive' });
       } finally {
         setIsLoading(false);
       }

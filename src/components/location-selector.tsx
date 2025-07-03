@@ -47,8 +47,11 @@ export function LocationSelector() {
         try {
           const fetchedProvinces = await getLocations();
           setProvinces(fetchedProvinces);
-        } catch (error) {
-          toast({ title: "خطا", description: "مشکلی در بارگذاری موقعیت‌ها پیش آمد.", variant: "destructive" });
+        } catch (error: any) {
+          const description = error.code === 'unavailable'
+              ? "اتصال به سرور برای دریافت موقعیت‌ها برقرار نشد."
+              : "مشکلی در بارگذاری موقعیت‌ها پیش آمد.";
+          toast({ title: "خطا", description, variant: "destructive" });
         } finally {
           setLoading(false);
         }

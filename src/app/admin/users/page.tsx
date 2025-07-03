@@ -141,9 +141,11 @@ export default function AdminUsersPage() {
         setUsers(prev => (isNewSearch || !cursor) ? formattedNewUsers : [...prev, ...formattedNewUsers]);
         setNextCursor(newNextCursor);
         setHasMore(newHasMore);
-    } catch (err) {
+    } catch (err: any) {
         console.error("Error fetching users: ", err);
-        const errorMessage = "مشکلی در دریافت لیست کاربران پیش آمد.";
+        const errorMessage = err.code === 'unavailable' 
+            ? "عدم اتصال به سرور. لطفاً اینترنت خود را بررسی کنید."
+            : "مشکلی در دریافت لیست کاربران پیش آمد.";
         setError(errorMessage);
         toast({ title: "خطا", description: errorMessage, variant: "destructive" });
     } finally {

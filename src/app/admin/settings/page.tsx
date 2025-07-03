@@ -102,8 +102,11 @@ function CategoryManagement() {
             flatten(fetchedCategories);
             setFlatCategories(flattened);
 
-        } catch (error) {
-            toast({ title: "خطا", description: "مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.", variant: "destructive" });
+        } catch (error: any) {
+            const description = error.code === 'unavailable'
+                ? "اتصال به سرور برای دریافت دسته‌بندی‌ها برقرار نشد."
+                : "مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.";
+            toast({ title: "خطا", description, variant: "destructive" });
         } finally {
             setLoading(false);
         }
@@ -356,8 +359,11 @@ function LocationManagement() {
         try {
             const fetchedLocations = await getLocations();
             setLocations(fetchedLocations);
-        } catch (error) {
-            toast({ title: "خطا", description: "مشکلی در بارگذاری موقعیت‌ها پیش آمد.", variant: "destructive" });
+        } catch (error: any) {
+            const description = error.code === 'unavailable'
+                ? "اتصال به سرور برای دریافت موقعیت‌ها برقرار نشد."
+                : "مشکلی در بارگذاری موقعیت‌ها پیش آمد.";
+            toast({ title: "خطا", description, variant: "destructive" });
         } finally {
             setLoading(false);
         }

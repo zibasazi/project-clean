@@ -28,8 +28,12 @@ export default function AdminDashboardPage() {
       try {
         const result = await getAdminDashboardStats();
         setStats(result);
-      } catch (err) {
-        setError("متاسفانه در بارگذاری آمار مشکلی پیش آمد. لطفاً دوباره تلاش کنید.");
+      } catch (err: any) {
+        if (err.code === 'unavailable') {
+          setError("اتصال به سرور برقرار نشد. لطفاً اینترنت خود را بررسی کرده و صفحه را مجدداً بارگذاری کنید.");
+        } else {
+          setError("متاسفانه در بارگذاری آمار مشکلی پیش آمد. لطفاً دوباره تلاش کنید.");
+        }
         console.error(err);
       } finally {
         setLoading(false);
