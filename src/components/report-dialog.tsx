@@ -69,19 +69,22 @@ export function ReportDialog({ open, onOpenChange, requestId }: ReportDialogProp
         return;
     }
     setIsSubmitting(true);
-    const result = await submitReport({
-        requestId: requestId,
-        reporterId: userProfile.uid,
-        reason: reportReasons.find(r => r.id === data.reason)?.label || 'نامشخص',
-    });
-
-    if (result.success) {
-      toast({ title: "موفق", description: result.message });
-      onOpenChange(false);
-    } else {
-      toast({ title: "خطا", description: result.message, variant: "destructive" });
+    try {
+        await submitReport({
+            requestId: requestId,
+            reporterId: userProfile.uid,
+            reason: reportReasons.find(r => r.id === data.reason)?.label || 'نامشخص',
+        });
+        toast({ title: "موفق", description: "گزارش شما با موفقیت ثبت شد و توسط مدیران بررسی خواهد شد." });
+        onOpenChange(false);
+    } catch (err: any) {
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد."
+            : err.message || "مشکلی در ثبت گزارش پیش آمد.";
+        toast({ title: "خطا", description, variant: "destructive" });
+    } finally {
+        setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
   
   React.useEffect(() => {

@@ -147,11 +147,10 @@ export default function AdminUsersPage() {
             ? "عدم اتصال به سرور. لطفاً اینترنت خود را بررسی کنید."
             : "مشکلی در دریافت لیست کاربران پیش آمد.";
         setError(errorMessage);
-        toast({ title: "خطا", description: errorMessage, variant: "destructive" });
     } finally {
         setLoading(false);
     }
-  }, [loading, toast, debouncedSearchTerm]);
+  }, [loading, debouncedSearchTerm]);
 
   React.useEffect(() => {
     // Debounce effect will trigger this fetch
@@ -166,22 +165,26 @@ export default function AdminUsersPage() {
 
   const handleRoleChange = async (uid: string, newRole: 'admin' | 'user') => {
     const originalUsers = [...users];
+    // Optimistic update
     setUsers(prevUsers => prevUsers.map(u => u.uid === uid ? { ...u, role: newRole } : u));
     
-    const result = await updateUserRole(uid, newRole);
-
-    if (result.success) {
+    try {
+      await updateUserRole(uid, newRole);
       toast({
         title: "موفق",
-        description: result.message,
+        description: `نقش کاربر با موفقیت به ${newRole === 'admin' ? 'ادمین' : 'کاربر'} تغییر یافت.`,
       });
-    } else {
-      setUsers(originalUsers);
-      toast({
-        title: "خطا",
-        description: result.message,
-        variant: "destructive"
-      });
+    } catch (err: any) {
+        // Revert on error
+        setUsers(originalUsers);
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد."
+            : "مشکلی در به‌روزرسانی نقش کاربر پیش آمد.";
+        toast({
+            title: "خطا",
+            description,
+            variant: "destructive"
+        });
     }
   };
   

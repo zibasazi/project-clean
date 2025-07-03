@@ -143,7 +143,7 @@ function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, i
           </div>
            <BookmarkButton
               requestId={request.id}
-              initialState={isBookmarkedInitial}
+              initialState={bookmarkStatus[request.id] || false}
             />
         </CardFooter>
       </Card>
@@ -483,28 +483,25 @@ export default function HomePage() {
     }
 
     setIsNotifSubscribing(true);
-    const isCurrentlySubscribed = subscribedCategories.includes(filters.category!);
     try {
-        const result = await createNotificationSubscription({
+        await createNotificationSubscription({
             userId: userProfile.uid,
             filters: { ...filters, location: filters.location === 'کل ایران' ? '' : filters.location },
         });
         
-        if (result.success) {
-            if (filters.category && filters.category !== 'all') {
-                setSubscribedCategories(prev => [...new Set([...prev, filters.category!])]);
-            }
+        if (filters.category && filters.category !== 'all') {
+            setSubscribedCategories(prev => [...new Set([...prev, filters.category!])]);
         }
-
         toast({
-            title: result.success ? "موفق" : "توجه",
-            description: result.message,
-            variant: result.success ? "default" : isCurrentlySubscribed ? "default" : "destructive",
+            title: "موفق",
+            description: "اشتراک شما برای دریافت اعلان ثبت شد. به محض یافتن آگهی جدید، به شما اطلاع داده خواهد شد.",
         });
 
-    } catch (error) {
-        console.error("Subscription error:", error);
-        toast({ title: "خطا", description: "مشکلی در ثبت اعلان پیش آمد.", variant: "destructive" });
+    } catch (err: any) {
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد."
+            : err.message || "مشکلی در ثبت اعلان پیش آمد.";
+        toast({ title: "خطا", description, variant: "destructive" });
     } finally {
         setIsNotifSubscribing(false);
     }

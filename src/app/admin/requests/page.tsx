@@ -42,22 +42,29 @@ const RequestTableRow = ({ request, onMutate }: {
   const { toast } = useToast();
   
   const handleStatusChange = async (id: string, status: 'approved' | 'rejected') => {
-    const result = await updateRequestStatus(id, status);
-    if (result.success) {
-      toast({ title: "موفق", description: result.message });
+    try {
+      await updateRequestStatus(id, status);
+      const statusText = status === 'approved' ? 'تایید شده' : 'رد شده';
+      toast({ title: "موفق", description: `وضعیت درخواست با موفقیت به '${statusText}' تغییر یافت.` });
       onMutate(id);
-    } else {
-      toast({ title: "خطا", description: result.message, variant: "destructive" });
+    } catch (err: any) {
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد."
+            : err.message || "مشکلی در به‌روزرسانی وضعیت درخواست پیش آمد.";
+        toast({ title: "خطا", description, variant: "destructive" });
     }
   };
 
   const handleDelete = async (id: string) => {
-    const result = await deleteRequest(id);
-    if (result.success) {
-        toast({ title: "موفق", description: result.message });
+    try {
+        await deleteRequest(id);
+        toast({ title: "موفق", description: "درخواست با موفقیت حذف شد." });
         onMutate(id);
-    } else {
-        toast({ title: "خطا", description: result.message, variant: "destructive" });
+    } catch (err: any) {
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد."
+            : err.message || "مشکلی در حذف درخواست پیش آمد.";
+        toast({ title: "خطا", description, variant: "destructive" });
     }
   };
 

@@ -258,43 +258,45 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
       return;
     }
     setIsSubmitting(true);
-    const category = flatCategories.find(c => c.value === data.categoryValue);
-    if (!category) {
-        toast({ title: "خطا", description: "دسته‌بندی نامعتبر است.", variant: "destructive" });
-        setIsSubmitting(false);
-        return;
-    }
-    
-    const getPath = (cat: Category): string[] => {
-        if (!cat.parentId) return [cat.name];
-        const parent = flatCategories.find(c => c.id === cat.parentId);
-        if (!parent) return [cat.name];
-        return [...getPath(parent), cat.name];
-    }
+    try {
+        const category = flatCategories.find(c => c.value === data.categoryValue);
+        if (!category) {
+            throw new Error("دسته‌بندی نامعتبر است.");
+        }
+        
+        const getPath = (cat: Category): string[] => {
+            if (!cat.parentId) return [cat.name];
+            const parent = flatCategories.find(c => c.id === cat.parentId);
+            if (!parent) return [cat.name];
+            return [...getPath(parent), cat.name];
+        }
 
-    const result = await createRequest({
-        title: data.title,
-        description: data.description,
-        category: category.value,
-        categoryPath: getPath(category).join(' / '),
-        specifics: data.specifics || {},
-        location: 'تهران', // Placeholder, needs UI
-        jumps: 0,
-        user: {
-          userId: userProfile.uid,
-          userName: userProfile.displayName || 'کاربر',
-          username: userProfile.username,
-          avatarImage: userProfile.photoURL,
-          avatarFallback: userProfile.displayName?.charAt(0) || 'ک',
-        },
-    });
-    
-    if(result.success) {
-        toast({ title: "موفق!", description: result.message, duration: 5000 });
+        await createRequest({
+            title: data.title,
+            description: data.description,
+            category: category.value,
+            categoryPath: getPath(category).join(' / '),
+            specifics: data.specifics || {},
+            location: 'تهران', // Placeholder, needs UI
+            jumps: 0,
+            user: {
+              userId: userProfile.uid,
+              userName: userProfile.displayName || 'کاربر',
+              username: userProfile.username,
+              avatarImage: userProfile.photoURL,
+              avatarFallback: userProfile.displayName?.charAt(0) || 'ک',
+            },
+        });
+        
+        toast({ title: "موفق!", description: "درخواست شما با موفقیت ثبت شد و پس از تایید مدیر، در سایت نمایش داده خواهد شد.", duration: 5000 });
         onSuccess();
         onOpenChange(false);
-    } else {
-        toast({ title: "خطا", description: result.message, variant: "destructive" });
+    } catch (err: any) {
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد."
+            : err.message || "مشکلی در هنگام ثبت درخواست شما پیش آمد. لطفاً دوباره تلاش کنید.";
+        toast({ title: "خطا", description, variant: "destructive" });
+    } finally {
         setIsSubmitting(false);
     }
   };

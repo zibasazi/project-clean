@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -47,22 +48,16 @@ export function BookmarkButton({ requestId, initialState, className }: BookmarkB
     setIsBookmarked(!originalState);
 
     try {
-      const result = await toggleBookmark(userProfile.uid, requestId);
-      if (result.success) {
-        setIsBookmarked(result.bookmarked);
-        // Do not show toast for simple bookmarking to avoid being too noisy
-        // toast({
-        //   title: result.bookmarked ? "ذخیره شد" : "از ذخیره خارج شد",
-        //   description: result.bookmarked ? "این آگهی به لیست علاقه‌مندی‌های شما اضافه شد." : "این آگهی از لیست علاقه‌مندی‌ها حذف شد.",
-        // });
-      } else {
+      const { bookmarked } = await toggleBookmark(userProfile.uid, requestId);
+      setIsBookmarked(bookmarked);
+      // Do not show toast for simple bookmarking to avoid being too noisy
+    } catch (err: any) {
         // Revert on failure
         setIsBookmarked(originalState);
-        toast({ title: "خطا", description: "مشکلی در ذخیره کردن آگهی پیش آمد.", variant: "destructive" });
-      }
-    } catch (error) {
-      setIsBookmarked(originalState);
-      toast({ title: "خطا", description: "مشکلی در ارتباط با سرور پیش آمد.", variant: "destructive" });
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد."
+            : "مشکلی در ذخیره کردن آگهی پیش آمد.";
+        toast({ title: "خطا", description, variant: "destructive" });
     } finally {
       setIsLoading(false);
     }

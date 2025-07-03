@@ -118,20 +118,28 @@ function CategoryManagement() {
 
     const onSubmit = async (data: CategoryFormValues) => {
         setIsSubmitting(true);
-        const parentId = data.parentId === 'none' ? null : data.parentId;
+        try {
+            const parentId = data.parentId === 'none' ? null : data.parentId;
+            const action = editingCategory ? 'به‌روزرسانی' : 'ایجاد';
+            const message = `دسته‌بندی با موفقیت ${action} شد.`;
 
-        const result = editingCategory
-          ? await updateCategory({ ...data, id: editingCategory.id, parentId })
-          : await createCategory({ ...data, parentId });
+            if (editingCategory) {
+                await updateCategory({ ...data, id: editingCategory.id, parentId });
+            } else {
+                await createCategory({ ...data, parentId });
+            }
 
-        if (result.success) {
-            toast({ title: "موفق", description: result.message });
+            toast({ title: "موفق", description: message });
             handleCancelEdit();
             await fetchAndSetCategories();
-        } else {
-            toast({ title: "خطا", description: result.message, variant: "destructive" });
+        } catch (err: any) {
+             const description = err.code === 'unavailable'
+                ? "اتصال به سرور برقرار نشد."
+                : err.message || "خطایی در پردازش درخواست رخ داد.";
+            toast({ title: "خطا", description, variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
         }
-        setIsSubmitting(false);
     };
 
     const handleEditClick = (category: Category) => {
@@ -165,12 +173,15 @@ function CategoryManagement() {
         if (!window.confirm(`آیا از حذف دسته‌بندی "${name}" اطمینان دارید؟`)) {
             return;
         }
-        const result = await deleteCategory(id);
-        if (result.success) {
-            toast({ title: "موفق", description: result.message });
+        try {
+            await deleteCategory(id);
+            toast({ title: "موفق", description: "دسته‌بندی با موفقیت حذف شد." });
             await fetchAndSetCategories();
-        } else {
-            toast({ title: "خطا", description: result.message, variant: "destructive" });
+        } catch (err: any) {
+             const description = err.code === 'unavailable'
+                ? "اتصال به سرور برقرار نشد."
+                : err.message || "مشکلی در حذف دسته‌بندی پیش آمد.";
+            toast({ title: "خطا", description, variant: "destructive" });
         }
     };
     
@@ -393,42 +404,47 @@ function LocationManagement() {
         const type = 'cities' in location ? 'استان' : 'شهر';
         if (!window.confirm(`آیا از حذف ${type} "${location.name}" اطمینان دارید؟`)) return;
 
-        const result = await deleteLocation(location.id);
-        if (result.success) {
-            toast({ title: "موفق", description: result.message });
+        try {
+            await deleteLocation(location.id);
+            toast({ title: "موفق", description: `${type} با موفقیت حذف شد.` });
             await fetchAndSetLocations();
-        } else {
-            toast({ title: "خطا", description: result.message, variant: "destructive" });
+        } catch (err: any) {
+            const description = err.code === 'unavailable'
+                ? "اتصال به سرور برقرار نشد."
+                : err.message || `مشکلی در حذف ${type} پیش آمد.`;
+            toast({ title: "خطا", description, variant: "destructive" });
         }
     };
     
     const onSubmit = async (data: LocationFormValues) => {
         setIsSubmitting(true);
-        let result;
-        if (editingLocation) {
-            // Update logic
-            result = await updateLocation(editingLocation.id, data.name);
-        } else {
-            // Create logic
-            if (data.type === 'province') {
-                result = await addProvince(data.name);
-            } else if (data.provinceId) {
-                result = await addCity(data.provinceId, data.name);
+        try {
+            let message = '';
+            if (editingLocation) {
+                await updateLocation(editingLocation.id, data.name);
+                message = 'موقعیت با موفقیت به‌روزرسانی شد.';
             } else {
-                toast({ title: "خطا", description: "استان انتخاب نشده است.", variant: "destructive" });
-                setIsSubmitting(false);
-                return;
+                if (data.type === 'province') {
+                    await addProvince(data.name);
+                    message = 'استان با موفقیت اضافه شد.';
+                } else if (data.provinceId) {
+                    await addCity(data.provinceId, data.name);
+                    message = 'شهر با موفقیت اضافه شد.';
+                } else {
+                    throw new Error("استان انتخاب نشده است.");
+                }
             }
-        }
-
-        if (result.success) {
-            toast({ title: "موفق", description: result.message });
+            toast({ title: "موفق", description: message });
             setIsDialogOpen(false);
             await fetchAndSetLocations();
-        } else {
-            toast({ title: "خطا", description: result.message, variant: "destructive" });
+        } catch (err: any) {
+            const description = err.code === 'unavailable'
+                ? "اتصال به سرور برقرار نشد."
+                : err.message || "خطایی در پردازش درخواست رخ داد.";
+            toast({ title: "خطا", description, variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
         }
-        setIsSubmitting(false);
     };
 
     return (

@@ -32,6 +32,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
+      setLoading(true); // Ensure loading is true at the start of any auth change
       if (authUser) {
         setUser(authUser); // Set Firebase user immediately
         const userDocRef = doc(db, 'users', authUser.uid);
@@ -46,7 +47,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               createdAt: data.createdAt?.toMillis() || Date.now(),
             };
             setUserProfile(profile);
-            setLoading(false);
           } else {
             // First time login, create user document
             let defaultDisplayName = 'کاربر جدید';
@@ -98,15 +98,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               ...newUserProfileData,
               createdAt: Date.now(),
             } as UserProfile);
-            setLoading(false);
           }
         } catch (error) {
             console.error("Error fetching or creating user profile:", error);
             // On profile fetch failure, treat as logged out to maintain consistent state
             // This prevents the app from being in a broken state where auth user exists
             // but the profile data from Firestore is missing.
+            auth.signOut(); // Sign out the user to clear the inconsistent state
             setUser(null);
             setUserProfile(null);
+        } finally {
             setLoading(false);
         }
 

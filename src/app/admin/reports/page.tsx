@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getReportsForAdmin, resolveReport, deleteRequest } from '@/app/actions';
+import { getReportsForAdmin, resolveReport } from '@/app/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle, Check, Trash, Eye, Loader2 } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -49,11 +49,15 @@ export default function AdminReportsPage() {
 
     const fetchReports = React.useCallback(async () => {
         setLoading(true);
+        setError(null);
         try {
             const fetchedReports = await getReportsForAdmin();
             setReports(fetchedReports);
-        } catch (err) {
-            setError("مشکلی در بارگذاری گزارش‌ها پیش آمد.");
+        } catch (err: any) {
+            const description = err.code === 'unavailable'
+                ? "اتصال به سرور برای دریافت گزارش‌ها برقرار نشد."
+                : "مشکلی در بارگذاری گزارش‌ها پیش آمد.";
+            setError(description);
         } finally {
             setLoading(false);
         }
@@ -65,14 +69,19 @@ export default function AdminReportsPage() {
 
     const handleResolve = async (reportId: string, action: 'dismiss' | 'delete-request') => {
         setIsSubmitting(reportId);
-        const result = await resolveReport(reportId, action);
-        if (result.success) {
-            toast({ title: "موفق", description: result.message });
-            fetchReports(); // Refresh the list
-        } else {
-            toast({ title: "خطا", description: result.message, variant: "destructive" });
+        try {
+            await resolveReport(reportId, action);
+            const message = action === 'dismiss' ? "گزارش بسته شد." : "آگهی متخلف حذف و گزارش بسته شد.";
+            toast({ title: "موفق", description: message });
+            await fetchReports(); // Refresh the list
+        } catch (err: any) {
+            const description = err.code === 'unavailable'
+                ? "اتصال به سرور برقرار نشد."
+                : err.message || "مشکلی در پردازش گزارش پیش آمد.";
+            toast({ title: "خطا", description, variant: "destructive" });
+        } finally {
+            setIsSubmitting(null);
         }
-        setIsSubmitting(null);
     };
 
     return (

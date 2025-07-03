@@ -80,25 +80,28 @@ export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
     const currentReplyTo = replyTo;
     setReplyTo(null);
 
-    const result = await sendMessage({
-      chatId: chat.id,
-      senderId: currentUser.uid,
-      text,
-      replyTo: currentReplyTo ? {
-          messageId: currentReplyTo.id,
-          text: currentReplyTo.text,
-          senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : chat.companion.displayName || 'کاربر'
-      } : null,
-    });
-
-    if (!result.success) {
-      toast({
-        title: 'خطا در ارسال پیام',
-        description: result.error,
-        variant: 'destructive',
-      });
-      // Revert optimistic update on failure
-      setMessages((prev) => prev.filter((m) => m.id !== optimisticMessage.id));
+    try {
+        await sendMessage({
+          chatId: chat.id,
+          senderId: currentUser.uid,
+          text,
+          replyTo: currentReplyTo ? {
+              messageId: currentReplyTo.id,
+              text: currentReplyTo.text,
+              senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : chat.companion.displayName || 'کاربر'
+          } : null,
+        });
+    } catch (err: any) {
+        // Revert optimistic update on failure
+        setMessages((prev) => prev.filter((m) => m.id !== optimisticMessage.id));
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد. پیام شما ارسال نشد."
+            : "مشکلی در ارسال پیام پیش آمد.";
+        toast({
+            title: 'خطا در ارسال پیام',
+            description,
+            variant: 'destructive',
+        });
     }
   };
 

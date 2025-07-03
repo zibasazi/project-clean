@@ -313,26 +313,29 @@ export default function CategoryPageClient({
       return;
     }
     setIsNotifSubscribing(true);
-    const isCurrentlySubscribed = subscribedCategories.includes(category.slug);
     try {
-        const result = await createNotificationSubscription({
+        await createNotificationSubscription({
             userId: userProfile.uid,
             filters: { ...filters, category: category.slug, location: filters.location === 'کل ایران' ? '' : filters.location },
         });
         
-        if (result.success) {
-            setSubscribedCategories(prev => [...new Set([...prev, category.slug])]);
-        }
-
+        setSubscribedCategories(prev => [...new Set([...prev, category.slug])]);
         toast({
-            title: result.success ? "موفق" : "توجه",
-            description: result.message,
-            variant: result.success ? "default" : isCurrentlySubscribed ? "default" : "destructive",
+            title: "موفق",
+            description: "اشتراک شما برای دریافت اعلان ثبت شد. به محض یافتن آگهی جدید، به شما اطلاع داده خواهد شد.",
         });
 
-    } catch (error) {
-        console.error("Subscription error:", error);
-        toast({ title: "خطا", description: "مشکلی در ثبت اعلان پیش آمد.", variant: "destructive" });
+    } catch (err: any) {
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد."
+            : err.message || "مشکلی در ثبت اعلان پیش آمد.";
+        const isAlreadySubscribed = err.message?.includes("قبلاً برای این مجموعه فیلتر");
+
+        toast({
+            title: isAlreadySubscribed ? "توجه" : "خطا",
+            description,
+            variant: isAlreadySubscribed ? "default" : "destructive",
+        });
     } finally {
         setIsNotifSubscribing(false);
     }

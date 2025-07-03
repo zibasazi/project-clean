@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -70,16 +71,19 @@ export function EditProfileDialog({ userProfile, open, onOpenChange, onSuccess }
 
   const onSubmit = async (data: ProfileFormValues) => {
     setIsSubmitting(true);
-    const result = await updateUserProfile({ uid: userProfile.uid, ...data });
-
-    if (result.success) {
-      toast({ title: "موفق", description: result.message });
-      onSuccess();
-      onOpenChange(false);
-    } else {
-      toast({ title: "خطا", description: result.message, variant: "destructive" });
+    try {
+        await updateUserProfile({ uid: userProfile.uid, ...data });
+        toast({ title: "موفق", description: "پروفایل شما با موفقیت به‌روزرسانی شد." });
+        onSuccess();
+        onOpenChange(false);
+    } catch (err: any) {
+        const description = err.code === 'unavailable'
+            ? "اتصال به سرور برقرار نشد."
+            : err.message || 'خطایی در به‌روزرسانی پروفایل رخ داد.';
+        toast({ title: "خطا", description, variant: "destructive" });
+    } finally {
+        setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   return (

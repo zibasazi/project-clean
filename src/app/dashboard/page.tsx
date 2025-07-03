@@ -33,9 +33,12 @@ const DashboardPage = () => {
       });
       toast({ title: "موفق", description: "حساب شما با موفقیت به کسب‌وکار ارتقا یافت." });
       // The context will automatically pick up the role change and redirect
-    } catch (error) {
-      console.error("Error upgrading to business:", error);
-      toast({ title: "خطا", description: "مشکلی در ارتقای حساب شما پیش آمد.", variant: "destructive" });
+    } catch (err: any) {
+      console.error("Error upgrading to business:", err);
+      const description = err.code === 'unavailable'
+          ? "اتصال به سرور برقرار نشد."
+          : "مشکلی در ارتقای حساب شما پیش آمد.";
+      toast({ title: "خطا", description, variant: "destructive" });
     }
   };
 

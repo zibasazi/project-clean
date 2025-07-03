@@ -36,14 +36,18 @@ function ProfileRequestItem({ request, onJumpSuccess }: { request: RequestData, 
         if (!userProfile) return;
 
         setIsJumping(true);
-        const result = await purchaseJump(request.id, userProfile.uid);
-        if (result.success) {
-            toast({ title: "موفق", description: result.message });
+        try {
+            await purchaseJump(request.id, userProfile.uid);
+            toast({ title: "موفق", description: "آگهی شما با موفقیت پرش داده شد!" });
             onJumpSuccess(request.id);
-        } else {
-            toast({ title: "خطا", description: result.message, variant: "destructive" });
+        } catch (err: any) {
+            const description = err.code === 'unavailable'
+                ? "اتصال به سرور برقرار نشد."
+                : err.message || "مشکلی در اعمال پرش پیش آمد.";
+            toast({ title: "خطا", description, variant: "destructive" });
+        } finally {
+            setIsJumping(false);
         }
-        setIsJumping(false);
     };
 
     const isClickable = request.status === 'approved';
