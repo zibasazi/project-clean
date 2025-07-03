@@ -877,7 +877,7 @@ export async function getCategoryDataBySlug(slug: string): Promise<{ category: C
         return { category, breadcrumbs };
     } catch (error) {
         console.error("Error fetching category data by slug:", error);
-        return null;
+        throw error;
     }
 }
 
@@ -1533,7 +1533,7 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
     return status;
   } catch (error) {
     console.error("Error getting bookmark status:", error);
-    return {};
+    throw error;
   }
 }
 

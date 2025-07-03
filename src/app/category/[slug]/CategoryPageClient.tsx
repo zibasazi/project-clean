@@ -259,13 +259,18 @@ export default function CategoryPageClient({
 
   React.useEffect(() => {
     const fetchStatusForExistingRequests = async () => {
-        if (userProfile && requests.length > 0) {
-            const requestIds = requests.map(r => r.id);
-            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
-            setBookmarkStatus(statuses);
-        } else if (!userProfile) {
-            setBookmarkStatus({});
+      if (userProfile && requests.length > 0) {
+        try {
+          const requestIds = requests.map((r) => r.id);
+          const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+          setBookmarkStatus(statuses);
+        } catch (error) {
+          console.error("Failed to get bookmark statuses on page load:", error);
+          // Don't toast here, it's a non-critical background operation
         }
+      } else if (!userProfile) {
+        setBookmarkStatus({});
+      }
     };
     fetchStatusForExistingRequests();
   }, [userProfile, requests]);

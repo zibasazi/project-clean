@@ -43,10 +43,17 @@ export default function RequestDetailsClient({ request }: { request: RequestData
     React.useEffect(() => {
         if (userProfile) {
             setIsLoadingBookmark(true);
-            getBookmarkStatus(userProfile.uid, [request.id]).then(status => {
-                setIsBookmarked(status[request.id] || false);
-                setIsLoadingBookmark(false);
-            });
+            getBookmarkStatus(userProfile.uid, [request.id])
+                .then(status => {
+                    setIsBookmarked(status[request.id] || false);
+                })
+                .catch(error => {
+                    console.error("Failed to get bookmark status for details page:", error);
+                    // Don't show a toast for this, it's a non-critical background operation
+                })
+                .finally(() => {
+                    setIsLoadingBookmark(false);
+                });
         } else {
             setIsBookmarked(false);
             setIsLoadingBookmark(false);
