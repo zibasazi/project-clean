@@ -24,7 +24,7 @@ export function ChatHeader({ user, onBack }: ChatHeaderProps) {
   };
 
   return (
-    <div className="flex items-center justify-between p-3 border-b border-zinc-700 bg-zinc-800 text-white">
+    <div className="flex items-center justify-between p-3 border-b bg-card text-card-foreground">
       <div className="flex items-center gap-3">
          <Button variant="ghost" size="icon" className="md:hidden" onClick={onBack}>
             <ArrowLeft className="h-5 w-5" />
@@ -39,18 +39,18 @@ export function ChatHeader({ user, onBack }: ChatHeaderProps) {
         </Avatar>
         <div>
           <h2 className="font-semibold text-base">{user.displayName}</h2>
-          <p className="text-xs text-zinc-400 font-mono" dir="ltr">@{user.username}</p>
+          <p className="text-xs text-muted-foreground font-mono" dir="ltr">@{user.username}</p>
         </div>
       </div>
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="icon" onClick={handleFeatureClick} aria-label="جستجو در گفتگو">
-          <Search className="h-5 w-5 text-zinc-400" />
+          <Search className="h-5 w-5 text-muted-foreground" />
         </Button>
         <Button variant="ghost" size="icon" onClick={handleFeatureClick} aria-label="تماس صوتی">
-          <Phone className="h-5 w-5 text-zinc-400" />
+          <Phone className="h-5 w-5 text-muted-foreground" />
         </Button>
         <Button variant="ghost" size="icon" onClick={handleFeatureClick} aria-label="گزینه‌های بیشتر">
-          <MoreVertical className="h-5 w-5 text-zinc-400" />
+          <MoreVertical className="h-5 w-5 text-muted-foreground" />
         </Button>
       </div>
     </div>

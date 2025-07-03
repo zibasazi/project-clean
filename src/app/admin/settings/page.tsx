@@ -24,15 +24,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  DialogClose,
-} from '@/components/ui/dialog';
 import { 
   Form,
   FormControl,
@@ -55,7 +46,6 @@ import {
 } from '@/app/actions';
 import type { Category, Province, City } from '@/lib/constants';
 
-// Schema for the category form
 const categoryFormSchema = z.object({
   name: z.string().min(1, 'نام الزامی است.'),
   slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک باید فقط شامل حروف کوچک انگلیسی، اعداد و خط تیره باشد.'),
@@ -65,7 +55,6 @@ const categoryFormSchema = z.object({
 type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 
 
-// Category Management Component
 function CategoryManagement() {
     const { toast } = useToast();
     const [categories, setCategories] = React.useState<Category[]>([]);
@@ -93,7 +82,7 @@ function CategoryManagement() {
             const flattened: Category[] = [];
             const flatten = (cats: Category[], prefix = '') => {
                 for (const cat of cats) {
-                    flattened.push({ ...cat, name: `${prefix}${cat.name}` }); // Store full object with prefixed name
+                    flattened.push({ ...cat, name: `${prefix}${cat.name}` });
                     if (cat.subCategories && cat.subCategories.length > 0) {
                         flatten(cat.subCategories, `${prefix}— `);
                     }
@@ -103,10 +92,7 @@ function CategoryManagement() {
             setFlatCategories(flattened);
 
         } catch (error: any) {
-            const description = error.code === 'unavailable'
-                ? "اتصال به سرور برای دریافت دسته‌بندی‌ها برقرار نشد."
-                : "مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.";
-            toast({ title: "خطا", description, variant: "destructive" });
+            toast({ title: "خطا", description: error.message, variant: "destructive" });
         } finally {
             setLoading(false);
         }
@@ -120,23 +106,17 @@ function CategoryManagement() {
         setIsSubmitting(true);
         try {
             const parentId = data.parentId === 'none' ? null : data.parentId;
-            const action = editingCategory ? 'به‌روزرسانی' : 'ایجاد';
-            const message = `دسته‌بندی با موفقیت ${action} شد.`;
-
             if (editingCategory) {
                 await updateCategory({ ...data, id: editingCategory.id, parentId });
+                toast({ title: "موفق", description: "دسته‌بندی با موفقیت به‌روزرسانی شد." });
             } else {
                 await createCategory({ ...data, parentId });
+                toast({ title: "موفق", description: "دسته‌بندی با موفقیت ایجاد شد." });
             }
-
-            toast({ title: "موفق", description: message });
             handleCancelEdit();
             await fetchAndSetCategories();
         } catch (err: any) {
-             const description = err.code === 'unavailable'
-                ? "اتصال به سرور برقرار نشد."
-                : err.message || "خطایی در پردازش درخواست رخ داد.";
-            toast({ title: "خطا", description, variant: "destructive" });
+            toast({ title: "خطا", description: err.message, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
@@ -148,7 +128,6 @@ function CategoryManagement() {
       let leafSlug = category.slug;
       if (category.parentId) {
         const parent = flatCategories.find(c => c.id === category.parentId);
-        // The parent slug we get from flatCategories might have a display prefix, so we use the raw slug from the found parent.
         const parentFromDb = categories.flatMap(c => [c, ...(c.subCategories || [])]).find(c => c.id === category.parentId);
 
         if (parent && parentFromDb && category.slug.startsWith(parentFromDb.slug + '-')) {
@@ -158,7 +137,7 @@ function CategoryManagement() {
 
       form.reset({
         name: category.name,
-        slug: leafSlug, // Set only the leaf slug
+        slug: leafSlug,
         parentId: category.parentId || 'none',
         description: category.description || ''
       });
@@ -170,26 +149,20 @@ function CategoryManagement() {
     };
 
     const handleDeleteClick = async (id: string, name: string) => {
-        if (!window.confirm(`آیا از حذف دسته‌بندی "${name}" اطمینان دارید؟`)) {
-            return;
-        }
+        if (!window.confirm(`آیا از حذف دسته‌بندی "${name}" اطمینان دارید؟`)) return;
         try {
             await deleteCategory(id);
             toast({ title: "موفق", description: "دسته‌بندی با موفقیت حذف شد." });
             await fetchAndSetCategories();
         } catch (err: any) {
-             const description = err.code === 'unavailable'
-                ? "اتصال به سرور برقرار نشد."
-                : err.message || "مشکلی در حذف دسته‌بندی پیش آمد.";
-            toast({ title: "خطا", description, variant: "destructive" });
+            toast({ title: "خطا", description: err.message, variant: "destructive" });
         }
     };
     
     const renderCategoryRows = (categories: Category[], prefix = '') => {
-        const rows: React.ReactNode[] = [];
-        categories.forEach(cat => {
-            rows.push(
-                <TableRow key={cat.id}>
+        return categories.map(cat => (
+            <React.Fragment key={cat.id}>
+                <TableRow>
                     <TableCell className="font-semibold">{prefix}{cat.name}</TableCell>
                     <TableCell className="text-left" dir="ltr">{cat.slug}</TableCell>
                     <TableCell className="text-left">
@@ -199,12 +172,9 @@ function CategoryManagement() {
                         </div>
                     </TableCell>
                 </TableRow>
-            );
-            if (cat.subCategories && cat.subCategories.length > 0) {
-                rows.push(...renderCategoryRows(cat.subCategories, `${prefix}— `));
-            }
-        });
-        return rows;
+                {cat.subCategories && cat.subCategories.length > 0 && renderCategoryRows(cat.subCategories, `${prefix}— `)}
+            </React.Fragment>
+        ));
     };
 
     return (
@@ -217,82 +187,50 @@ function CategoryManagement() {
                     <CardContent>
                         <Form {...form}>
                             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                                <FormField
-                                    control={form.control}
-                                    name="name"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>نام</FormLabel>
+                                <FormField control={form.control} name="name" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>نام</FormLabel>
+                                        <FormControl><Input placeholder="مثلاً: تکنولوژی" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                <FormField control={form.control} name="slug" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>نامک (Slug)</FormLabel>
+                                        <FormControl><Input placeholder="مثلاً: technology" {...field} /></FormControl>
+                                        <FormDescription>نامک نسخه لاتین و مناسب برای آدرس اینترنتی است.</FormDescription>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                <FormField control={form.control} name="parentId" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>دسته والد</FormLabel>
+                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value || 'none'}>
                                             <FormControl>
-                                                <Input placeholder="مثلاً: تکنولوژی" {...field} />
+                                                <SelectTrigger><SelectValue placeholder="انتخاب کنید..." /></SelectTrigger>
                                             </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="slug"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>نامک (Slug)</FormLabel>
-                                            <FormControl>
-                                                <Input placeholder="مثلاً: technology" {...field} />
-                                            </FormControl>
-                                            <FormDescription>نامک نسخه لاتین و مناسب برای آدرس اینترنتی است.</FormDescription>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="parentId"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>دسته والد</FormLabel>
-                                            <Select dir="rtl" onValueChange={field.onChange} value={field.value || 'none'}>
-                                                <FormControl>
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="انتخاب کنید..." />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    <SelectItem value="none">بدون والد (دسته‌بندی اصلی)</SelectItem>
-                                                    {flatCategories
-                                                        .filter(cat => !editingCategory || cat.id !== editingCategory.id)
-                                                        .map(cat => (
-                                                            <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                                                        ))
-                                                    }
-                                                </SelectContent>
-                                            </Select>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="description"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>توضیحات</FormLabel>
-                                            <FormControl>
-                                                <Textarea placeholder="توضیحات کوتاه در مورد این دسته‌بندی..." {...field} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-
+                                            <SelectContent>
+                                                <SelectItem value="none">بدون والد (دسته‌بندی اصلی)</SelectItem>
+                                                {flatCategories.filter(cat => !editingCategory || cat.id !== editingCategory.id).map(cat => (
+                                                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                <FormField control={form.control} name="description" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>توضیحات</FormLabel>
+                                        <FormControl><Textarea placeholder="توضیحات کوتاه در مورد این دسته‌بندی..." {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
                                 <div className="flex flex-col gap-2 pt-4">
                                    <Button type="submit" className="w-full" disabled={isSubmitting}>
-                                      {isSubmitting ? <Loader2 className="animate-spin" /> : editingCategory ? "به‌روزرسانی دسته‌بندی" : "افزودن دسته‌بندی"}
+                                      {isSubmitting ? <Loader2 className="animate-spin" /> : editingCategory ? "به‌روزرسانی" : "افزودن"}
                                    </Button>
-                                   {editingCategory && (
-                                     <Button type="button" variant="outline" className="w-full" onClick={handleCancelEdit}>
-                                       انصراف
-                                     </Button>
-                                   )}
+                                   {editingCategory && <Button type="button" variant="outline" className="w-full" onClick={handleCancelEdit}>انصراف</Button>}
                                 </div>
                             </form>
                         </Form>
@@ -307,17 +245,9 @@ function CategoryManagement() {
                     </CardHeader>
                     <CardContent>
                         {loading ? (
-                            <div className="flex justify-center items-center py-10">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                            </div>
+                            <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                         ) : categories.length === 0 ? (
-                           <Alert>
-                                <AlertCircle className="h-4 w-4" />
-                                <AlertTitle>هیچ دسته‌بندی یافت نشد</AlertTitle>
-                                <AlertDescription>
-                                    برای شروع، اولین دسته‌بندی خود را از فرم کنار اضافه کنید.
-                                </AlertDescription>
-                            </Alert>
+                           <Alert><AlertCircle className="h-4 w-4" /><AlertTitle>هیچ دسته‌بندی یافت نشد</AlertTitle><AlertDescription>برای شروع، اولین دسته‌بندی خود را از فرم کنار اضافه کنید.</AlertDescription></Alert>
                         ) : (
                             <Table>
                                 <TableHeader>
@@ -327,9 +257,7 @@ function CategoryManagement() {
                                         <TableHead className="text-left">عملیات</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody>
-                                    {renderCategoryRows(categories)}
-                                </TableBody>
+                                <TableBody>{renderCategoryRows(categories)}</TableBody>
                             </Table>
                         )}
                     </CardContent>
@@ -339,7 +267,6 @@ function CategoryManagement() {
     );
 }
 
-// Schema for the location form
 const locationFormSchema = z.object({
   name: z.string().min(2, 'نام باید حداقل ۲ کاراکتر باشد.'),
   type: z.enum(['province', 'city']),
@@ -347,18 +274,12 @@ const locationFormSchema = z.object({
 });
 type LocationFormValues = z.infer<typeof locationFormSchema>;
 
-// Location Management Component
 function LocationManagement() {
     const { toast } = useToast();
     const [locations, setLocations] = React.useState<Province[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
-
-    // Dialog state
-    const [isDialogOpen, setIsDialogOpen] = React.useState(false);
     const [editingLocation, setEditingLocation] = React.useState<Province | City | null>(null);
-    const [dialogType, setDialogType] = React.useState<'province' | 'city'>('province');
-    const [selectedProvinceId, setSelectedProvinceId] = React.useState<string | undefined>(undefined);
 
     const form = useForm<LocationFormValues>({
         resolver: zodResolver(locationFormSchema),
@@ -371,10 +292,7 @@ function LocationManagement() {
             const fetchedLocations = await getLocations();
             setLocations(fetchedLocations);
         } catch (error: any) {
-            const description = error.code === 'unavailable'
-                ? "اتصال به سرور برای دریافت موقعیت‌ها برقرار نشد."
-                : "مشکلی در بارگذاری موقعیت‌ها پیش آمد.";
-            toast({ title: "خطا", description, variant: "destructive" });
+            toast({ title: "خطا", description: error.message, variant: "destructive" });
         } finally {
             setLoading(false);
         }
@@ -384,172 +302,154 @@ function LocationManagement() {
         fetchAndSetLocations();
     }, [fetchAndSetLocations]);
 
-    const handleOpenDialog = (
-        type: 'province' | 'city',
-        locationToEdit: Province | City | null = null,
-        provinceId?: string
-    ) => {
-        setDialogType(type);
-        setEditingLocation(locationToEdit);
-        setSelectedProvinceId(provinceId);
-        form.reset({
-            name: locationToEdit?.name || '',
-            type,
-            provinceId: provinceId,
-        });
-        setIsDialogOpen(true);
+    const handleEditClick = (location: Province | City, type: 'province' | 'city', provinceId?: string) => {
+        setEditingLocation(location);
+        form.reset({ name: location.name, type, provinceId });
     };
 
-    const handleDelete = async (location: Province | City) => {
-        const type = 'cities' in location ? 'استان' : 'شهر';
-        if (!window.confirm(`آیا از حذف ${type} "${location.name}" اطمینان دارید؟`)) return;
-
-        try {
-            await deleteLocation(location.id);
-            toast({ title: "موفق", description: `${type} با موفقیت حذف شد.` });
-            await fetchAndSetLocations();
-        } catch (err: any) {
-            const description = err.code === 'unavailable'
-                ? "اتصال به سرور برقرار نشد."
-                : err.message || `مشکلی در حذف ${type} پیش آمد.`;
-            toast({ title: "خطا", description, variant: "destructive" });
-        }
+    const handleCancelEdit = () => {
+        setEditingLocation(null);
+        form.reset({ name: '', type: 'province', provinceId: '' });
     };
-    
+
     const onSubmit = async (data: LocationFormValues) => {
         setIsSubmitting(true);
         try {
-            let message = '';
             if (editingLocation) {
                 await updateLocation(editingLocation.id, data.name);
-                message = 'موقعیت با موفقیت به‌روزرسانی شد.';
+                toast({ title: "موفق", description: "موقعیت با موفقیت به‌روزرسانی شد." });
             } else {
                 if (data.type === 'province') {
                     await addProvince(data.name);
-                    message = 'استان با موفقیت اضافه شد.';
+                    toast({ title: "موفق", description: "استان با موفقیت اضافه شد." });
                 } else if (data.provinceId) {
                     await addCity(data.provinceId, data.name);
-                    message = 'شهر با موفقیت اضافه شد.';
-                } else {
-                    throw new Error("استان انتخاب نشده است.");
+                    toast({ title: "موفق", description: "شهر با موفقیت اضافه شد." });
                 }
             }
-            toast({ title: "موفق", description: message });
-            setIsDialogOpen(false);
+            handleCancelEdit();
             await fetchAndSetLocations();
         } catch (err: any) {
-            const description = err.code === 'unavailable'
-                ? "اتصال به سرور برقرار نشد."
-                : err.message || "خطایی در پردازش درخواست رخ داد.";
-            toast({ title: "خطا", description, variant: "destructive" });
+            toast({ title: "خطا", description: err.message, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
     };
 
+    const handleDelete = async (location: Province | City) => {
+        const type = 'cities' in location ? 'استان' : 'شهر';
+        if (!window.confirm(`آیا از حذف ${type} "${location.name}" اطمینان دارید؟`)) return;
+        try {
+            await deleteLocation(location.id);
+            toast({ title: "موفق", description: `${type} با موفقیت حذف شد.` });
+            await fetchAndSetLocations();
+        } catch (err: any) {
+            toast({ title: "خطا", description: err.message, variant: "destructive" });
+        }
+    };
+    
     return (
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                    <CardTitle>مدیریت موقعیت‌ها</CardTitle>
-                    <CardDescription>استان‌ها و شهرهای سامانه را مدیریت کنید.</CardDescription>
-                </div>
-                 <Button onClick={() => handleOpenDialog('province')}>
-                    <PlusCircle className="ms-2 h-4 w-4" />
-                    افزودن استان جدید
-                </Button>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                 {loading ? (
-                    <div className="flex justify-center items-center py-10">
-                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                    </div>
-                ) : (
-                    <Accordion type="multiple" className="w-full">
-                        {locations.map((province) => (
-                            <AccordionItem value={province.id} key={province.id}>
-                            <AccordionTrigger className="py-3 px-4 hover:no-underline bg-muted/50 rounded-md">
-                                <div className="flex items-center justify-between w-full">
-                                    <div className="flex items-center gap-2">
-                                        <span>{province.name}</span>
-                                        <Badge variant="secondary">{province.cities.length} شهر</Badge>
-                                    </div>
-                                    <div className="flex gap-1" onClick={e => e.stopPropagation()}>
-                                        <Button size="sm" variant="outline" onClick={() => handleOpenDialog('city', null, province.id)}>افزودن شهر</Button>
-                                        <Button size="sm" variant="ghost" onClick={() => handleOpenDialog('province', province)}><Edit className="h-4 w-4"/></Button>
-                                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleDelete(province)}><Trash2 className="h-4 w-4"/></Button>
-                                    </div>
-                                </div>
-                            </AccordionTrigger>
-                            <AccordionContent>
-                                <div className="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-                                    {province.cities.map((city) => (
-                                        <div key={city.id} className="text-sm p-2 rounded-md bg-muted/20 flex justify-between items-center group">
-                                            <span>{city.name}</span>
-                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                                                 <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleOpenDialog('city', city, city.provinceId)}><Edit className="h-4 w-4"/></Button>
-                                                 <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(city)}><Trash2 className="h-4 w-4"/></Button>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </AccordionContent>
-                            </AccordionItem>
-                        ))}
-                    </Accordion>
-                )}
-            </CardContent>
-
-             {/* Add/Edit Dialog */}
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent dir="rtl">
-                    <DialogHeader>
-                        <DialogTitle>
-                            {editingLocation 
-                                ? `ویرایش ${dialogType === 'province' ? 'استان' : 'شهر'}` 
-                                : `افزودن ${dialogType === 'province' ? 'استان' : 'شهر'} جدید`}
-                        </DialogTitle>
-                        <DialogDescription>
-                           {editingLocation ? `نام "${editingLocation.name}" را ویرایش کنید.` : `نام ${dialogType === 'province' ? 'استان' : 'شهر'} جدید را وارد نمایید.`}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                            <div className="py-4 space-y-4">
-                                {dialogType === 'city' && !editingLocation && (
-                                   <div className="space-y-2">
-                                      <FormLabel>استان</FormLabel>
-                                      <p className="font-semibold">{locations.find(p => p.id === selectedProvinceId)?.name}</p>
-                                    </div>
-                                )}
-                                <FormField
-                                    control={form.control}
-                                    name="name"
-                                    render={({ field }) => (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-1">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{editingLocation ? 'ویرایش موقعیت' : 'افزودن موقعیت جدید'}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <Form {...form}>
+                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                                 <FormField control={form.control} name="type" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>نوع</FormLabel>
+                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value} disabled={!!editingLocation}>
+                                            <FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="province">استان</SelectItem>
+                                                <SelectItem value="city">شهر</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                {form.watch('type') === 'city' && (
+                                    <FormField control={form.control} name="provinceId" render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>نام</FormLabel>
-                                            <FormControl>
-                                                <Input {...field} autoFocus />
-                                            </FormControl>
+                                            <FormLabel>استان والد</FormLabel>
+                                            <Select dir="rtl" onValueChange={field.onChange} value={field.value} disabled={!!editingLocation}>
+                                                <FormControl><SelectTrigger><SelectValue placeholder="استان را انتخاب کنید..." /></SelectTrigger></FormControl>
+                                                <SelectContent>
+                                                    {locations.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
                                             <FormMessage />
                                         </FormItem>
-                                    )}
-                                />
-                            </div>
-                            <DialogFooter>
-                                <DialogClose asChild>
-                                    <Button type="button" variant="outline">انصراف</Button>
-                                </DialogClose>
-                                <Button type="submit" disabled={isSubmitting}>
-                                    {isSubmitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
-                                    {editingLocation ? 'ذخیره تغییرات' : 'افزودن'}
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </Form>
-                </DialogContent>
-            </Dialog>
-        </Card>
+                                    )}/>
+                                )}
+                                <FormField control={form.control} name="name" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>نام</FormLabel>
+                                        <FormControl><Input placeholder={form.watch('type') === 'province' ? 'مثلا: تهران' : 'مثلا: پردیس'} {...field}/></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                <div className="flex flex-col gap-2 pt-4">
+                                   <Button type="submit" className="w-full" disabled={isSubmitting}>
+                                      {isSubmitting ? <Loader2 className="animate-spin" /> : editingLocation ? "به‌روزرسانی" : "افزودن"}
+                                   </Button>
+                                   {editingLocation && <Button type="button" variant="outline" className="w-full" onClick={handleCancelEdit}>انصراف</Button>}
+                                </div>
+                            </form>
+                        </Form>
+                    </CardContent>
+                </Card>
+            </div>
+            <div className="lg:col-span-2">
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>لیست موقعیت‌ها</CardTitle>
+                        <CardDescription>استان‌ها و شهرهای سامانه را مدیریت کنید.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {loading ? (
+                            <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                        ) : (
+                            <Accordion type="multiple" className="w-full">
+                                {locations.map((province) => (
+                                    <AccordionItem value={province.id} key={province.id}>
+                                    <AccordionTrigger className="py-3 px-4 hover:no-underline bg-muted/50 rounded-md">
+                                        <div className="flex items-center justify-between w-full">
+                                            <div className="flex items-center gap-2">
+                                                <span>{province.name}</span>
+                                                <Badge variant="secondary">{province.cities.length} شهر</Badge>
+                                            </div>
+                                            <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                                                <Button size="sm" variant="ghost" onClick={() => handleEditClick(province, 'province')}><Edit className="h-4 w-4"/></Button>
+                                                <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleDelete(province)}><Trash2 className="h-4 w-4"/></Button>
+                                            </div>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent>
+                                        <div className="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                                            {province.cities.map((city) => (
+                                                <div key={city.id} className="text-sm p-2 rounded-md bg-background flex justify-between items-center group">
+                                                    <span>{city.name}</span>
+                                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity flex">
+                                                         <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleEditClick(city, 'city', city.provinceId)}><Edit className="h-4 w-4"/></Button>
+                                                         <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(city)}><Trash2 className="h-4 w-4"/></Button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            {province.cities.length === 0 && <p className="col-span-full text-center text-muted-foreground text-xs py-4">هنوز شهری برای این استان ثبت نشده است.</p>}
+                                        </div>
+                                    </AccordionContent>
+                                    </AccordionItem>
+                                ))}
+                            </Accordion>
+                        )}
+                    </CardContent>
+                 </Card>
+            </div>
+        </div>
     );
 }
 
@@ -559,7 +459,7 @@ export default function AdminSettingsPage() {
     const handleComingSoon = () => {
         toast({
             title: "قابلیت در حال توسعه",
-            description: "این عملکرد نیازمند اتصال به پایگاه داده است و در نسخه‌های بعدی فعال خواهد شد.",
+            description: "این عملکرد در نسخه‌های بعدی فعال خواهد شد.",
             variant: "default"
         });
     }
@@ -588,29 +488,27 @@ export default function AdminSettingsPage() {
                <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertTitle>توجه</AlertTitle>
-                  <AlertDescription>
-                    این بخش یک پیش‌نمایش از قابلیت‌های آینده است. ذخیره تغییرات نیازمند اتصال به پایگاه داده می‌باشد.
-                  </AlertDescription>
+                  <AlertDescription>این بخش یک پیش‌نمایش از قابلیت‌های آینده است.</AlertDescription>
                 </Alert>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2">
                   <FormLabel htmlFor="primary-color">رنگ اصلی (Primary)</FormLabel>
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(220 79% 66%)' }}></div>
+                    <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(var(--primary))' }}></div>
                     <Input id="primary-color" defaultValue="220 79% 66%" disabled />
                   </div>
                 </div>
                  <div className="space-y-2">
                   <FormLabel htmlFor="background-color">رنگ پس‌زمینه (Background)</FormLabel>
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(208 100% 97%)' }}></div>
+                    <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(var(--background))' }}></div>
                     <Input id="background-color" defaultValue="208 100% 97%" disabled />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <FormLabel htmlFor="accent-color">رنگ تأکید (Accent)</FormLabel>
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(271 76% 54%)' }}></div>
+                    <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(var(--accent))' }}></div>
                     <Input id="accent-color" defaultValue="271 76% 54%" disabled />
                   </div>
                 </div>

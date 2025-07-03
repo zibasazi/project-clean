@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -33,14 +34,10 @@ export default function ChatPage() {
     setLoadingChats(true);
     setError(null);
     
-    // Query the user's subcollection of chats, which is more scalable.
-    const q = query(
-      collection(db, `users/${userProfile.uid}/chats`)
-    );
+    const q = query(collection(db, `users/${userProfile.uid}/chats`));
 
     const unsubscribe = onSnapshot(q, async (querySnapshot) => {
       const chatsDataPromises = querySnapshot.docs.map(async (docSnap) => {
-        // Data is from the user's sub-collection now.
         const chatSubDocData = docSnap.data();
         const companionUid = chatSubDocData.companionId;
         
@@ -56,16 +53,14 @@ export default function ChatPage() {
           createdAt: userSnap.data().createdAt?.toMillis() || Date.now(),
         } as UserProfile;
 
-        // lastMessage is available directly on the sub-collection doc.
         const lastMessageData = chatSubDocData.lastMessage;
         
         return {
-          id: docSnap.id, // The doc ID is the chatId
+          id: docSnap.id,
           companion: companionProfile,
           lastMessage: lastMessageData ? {
             text: lastMessageData.text,
             senderId: lastMessageData.senderId,
-            // Handle null or missing timestamps gracefully for sorting
             timestamp: lastMessageData.timestamp?.toDate() || new Date(0),
           } : null,
         } as Chat;
@@ -73,7 +68,6 @@ export default function ChatPage() {
 
       const resolvedChats = (await Promise.all(chatsDataPromises)).filter(Boolean) as Chat[];
       
-      // Sort on the client side to avoid complex indexing and show all chats
       resolvedChats.sort((a, b) => {
         const timeA = a.lastMessage?.timestamp.getTime() || 0;
         const timeB = b.lastMessage?.timestamp.getTime() || 0;
@@ -82,8 +76,8 @@ export default function ChatPage() {
 
       setChats(resolvedChats);
       setLoadingChats(false);
-    }, (error) => {
-      console.error("Error fetching chats:", error);
+    }, (err) => {
+      console.error("Error fetching chats:", err);
       setError("متاسفانه در بارگذاری چت‌ها مشکلی پیش آمد. لطفاً اتصال اینترنت خود را بررسی کنید.");
       setLoadingChats(false);
     });
@@ -99,8 +93,6 @@ export default function ChatPage() {
         setSelectedChat(chatToSelect);
       }
     } else if (!selectedChat && chats.length > 0 && !chatIdFromUrl) {
-      // Auto-select first chat if none is selected and no URL param
-      // For mobile, we don't want to auto-select, we want to show the list.
       if (window.innerWidth >= 768) {
           setSelectedChat(chats[0]);
       }
@@ -110,19 +102,19 @@ export default function ChatPage() {
 
   if (authLoading || (loadingChats && chats.length === 0 && !error)) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-muted/20 dark:bg-zinc-900">
+      <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
       </div>
     );
   }
 
   if (!userProfile) {
-    return null; // or a login prompt
+    return null;
   }
 
   return (
     <main
-      className="flex h-screen w-full items-center justify-center bg-muted/20 dark:bg-zinc-900"
+      className="flex h-screen w-full items-center justify-center bg-background/50"
       dir="rtl"
     >
       <Toaster />

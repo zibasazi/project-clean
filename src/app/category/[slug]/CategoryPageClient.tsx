@@ -9,71 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInView } from 'react-intersection-observer';
-import { 
-  Home, MessageSquare, User, Bell, Loader2, ArrowUpDown, X,
-  Car,
-  Laptop,
-  Armchair,
-  Wrench,
-  Shirt,
-  Ticket,
-  Users,
-  Briefcase,
-  ArrowLeft,
-  PlusCircle,
-  Check,
-  HardHat,
-  Search,
-  Building2,
-  House,
-  LandPlot,
-  Handshake,
-  Store,
-  Bike,
-  Smartphone,
-  Gamepad2,
-  Clapperboard,
-  Camera,
-  BookOpen,
-  Dog,
-  Music,
-  GraduationCap,
-  Sparkles,
-  BadgePercent,
-  Landmark,
-  TrendingUp,
-  Palette,
-  HeartPulse,
-  Truck,
-  KeyRound,
-  Ship,
-  Tablet,
-  Headphones,
-  Monitor,
-  Cpu,
-  CookingPot,
-  Refrigerator,
-  WashingMachine,
-  Microwave,
-  Sofa,
-  Table,
-  Lamp,
-  Image,
-  Layers,
-  PartyPopper,
-  Watch,
-  SprayCan,
-  Baby,
-  Plane,
-  Dumbbell,
-  CalendarDays,
-  Presentation,
-  Trophy,
-  HeartHandshake,
-  Dices,
-  HomeIcon,
-  Rocket
-} from 'lucide-react';
+import { Bell, Loader2, ArrowUpDown, ArrowLeft, PlusCircle, Check, Rocket, Home, MessageSquare, User } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -226,7 +162,6 @@ export default function CategoryPageClient({
       sort: filters.sort,
       location: filters.location === 'کل ایران' ? null : filters.location,
       category: category.slug,
-      q: filters.q || undefined,
       specificFilters: filters.specificFilters,
     };
     
@@ -243,15 +178,11 @@ export default function CategoryPageClient({
         setNextCursor(newNextCursor);
         setHasMore(newHasMore);
     } catch (err: any) {
-        console.error("Error fetching requests in component:", err);
-        const description = err.code === 'unavailable'
-            ? "خطا در اتصال به شبکه. لطفاً اینترنت خود را بررسی کنید."
-            : "یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.";
-        toast({ title: "خطا", description, variant: "destructive" });
+        toast({ title: "خطا", description: err.message, variant: "destructive" });
     } finally {
         setLoading(false);
     }
-  }, [loading, filters, toast, userProfile, category.slug]);
+  }, [loading, filters.sort, filters.location, filters.specificFilters, category.slug, userProfile, toast]);
   
   React.useEffect(() => {
     if (inView && !loading && hasMore) {
@@ -281,7 +212,6 @@ export default function CategoryPageClient({
           setBookmarkStatus(statuses);
         } catch (error) {
           console.error("Failed to get bookmark statuses on page load:", error);
-          // Don't toast here, it's a non-critical background operation
         }
       } else if (!userProfile) {
         setBookmarkStatus({});
@@ -306,10 +236,7 @@ export default function CategoryPageClient({
   };
   
   const clearSpecificFilters = () => {
-    setFilters(prev => ({
-        ...prev,
-        specificFilters: {},
-    }));
+    setFilters(prev => ({ ...prev, specificFilters: {} }));
   }
 
   const activeFilterCount = Object.values(filters.specificFilters || {}).filter(Boolean).length;
@@ -333,14 +260,10 @@ export default function CategoryPageClient({
         });
 
     } catch (err: any) {
-        const description = err.code === 'unavailable'
-            ? "اتصال به سرور برقرار نشد."
-            : err.message || "مشکلی در ثبت اعلان پیش آمد.";
         const isAlreadySubscribed = err.message?.includes("قبلاً برای این مجموعه فیلتر");
-
         toast({
             title: isAlreadySubscribed ? "توجه" : "خطا",
-            description,
+            description: err.message,
             variant: isAlreadySubscribed ? "default" : "destructive",
         });
     } finally {
@@ -361,11 +284,9 @@ export default function CategoryPageClient({
 
   return (
     <div dir="rtl">
-      {/* Filter Bar */}
       <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
             <div className="flex items-center gap-2 overflow-x-auto py-2 flex-grow">
-                 {/* Dynamic Specific Filters */}
                  {category?.specificFields?.map((field: FormFieldDefinition) => (
                     <div key={field.name} className="shrink-0">
                         {field.type === 'select' ? (

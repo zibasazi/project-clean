@@ -44,21 +44,21 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
   };
 
   return (
-    <div className="p-3 border-t border-zinc-700 bg-zinc-800 text-white">
+    <div className="p-3 border-t bg-card text-card-foreground">
       <AnimatePresence>
         {replyTo && (
           <motion.div
             initial={{ opacity: 0, height: 0, marginBottom: 0 }}
             animate={{ opacity: 1, height: 'auto', marginBottom: '0.75rem' }}
             exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-            className="p-2.5 rounded-md bg-zinc-700/50 border-r-4 border-blue-500 overflow-hidden"
+            className="p-2.5 rounded-md bg-muted/50 border-r-4 border-primary overflow-hidden"
           >
             <div className="flex justify-between items-center">
               <div>
-                <p className="font-semibold text-blue-400 text-sm">پاسخ به {replyTo.senderId === 'currentUser' ? 'خودتان' : (replyTo as any).senderName || 'کاربر'}</p>
-                <p className="text-xs text-zinc-300 truncate max-w-xs">{replyTo.text}</p>
+                <p className="font-semibold text-primary text-sm">پاسخ به {replyTo.senderId === 'currentUser' ? 'خودتان' : (replyTo as any).senderName || 'کاربر'}</p>
+                <p className="text-xs text-muted-foreground truncate max-w-xs">{replyTo.text}</p>
               </div>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-white" onClick={onClearReply} aria-label="لغو پاسخ">
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-foreground" onClick={onClearReply} aria-label="لغو پاسخ">
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -67,7 +67,7 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
       </AnimatePresence>
 
       <form 
-        className="relative rounded-lg border border-zinc-700 bg-zinc-900 focus-within:ring-1 focus-within:ring-blue-500"
+        className="relative rounded-lg border bg-background focus-within:ring-1 focus-within:ring-ring"
         onSubmit={handleSend}
         aria-label="فرم ارسال پیام"
       >
@@ -76,16 +76,16 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
           onKeyDown={handleKeyDown}
           onChange={(e) => setValue(e.target.value)}
           placeholder="پیام خود را بنویسید..."
-          className="placeholder:text-zinc-400 text-white"
+          className="placeholder:text-muted-foreground text-foreground"
           aria-label="کادر نوشتن پیام"
         />
         <div className="flex items-center p-3 pt-0">
-          <Button variant="ghost" size="icon" type="button" onClick={() => handleFeatureClick('ارسال فایل')} className="text-zinc-400 hover:text-white" aria-label="الصاق فایل">
+          <Button variant="ghost" size="icon" type="button" onClick={() => handleFeatureClick('ارسال فایل')} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل">
             <Paperclip className="size-4" />
             <span className="sr-only">Attach file</span>
           </Button>
 
-          <Button variant="ghost" size="icon" type="button" onClick={() => handleFeatureClick('ارسال پیام صوتی')} className="text-zinc-400 hover:text-white" aria-label="ارسال پیام صوتی">
+          <Button variant="ghost" size="icon" type="button" onClick={() => handleFeatureClick('ارسال پیام صوتی')} className="text-muted-foreground hover:text-foreground" aria-label="ارسال پیام صوتی">
             <Mic className="size-4" />
             <span className="sr-only">Use Microphone</span>
           </Button>
@@ -93,7 +93,7 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
           <Button
             type="submit"
             size="sm"
-            className="ms-auto gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+            className="ms-auto gap-1.5"
             disabled={!value.trim()}
           >
             ارسال

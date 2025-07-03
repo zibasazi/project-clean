@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -25,7 +26,7 @@ export default function ChatLayout({
   error,
 }: ChatLayoutProps) {
   return (
-    <div className="z-10 flex h-full w-full max-w-[1600px] text-sm lg:h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-2xl overflow-hidden border dark:border-zinc-800">
+    <div className="z-10 flex h-full w-full max-w-[1600px] text-sm lg:h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-2xl overflow-hidden border">
       <aside
         className={cn(
           'h-full w-full flex-shrink-0 md:w-full md:max-w-xs md:flex',
@@ -44,7 +45,7 @@ export default function ChatLayout({
 
       <section
         className={cn(
-          'flex-1 bg-zinc-800',
+          'flex-1 bg-card',
           selectedChat ? 'flex flex-col' : 'hidden md:flex flex-col'
         )}
       >
@@ -56,9 +57,9 @@ export default function ChatLayout({
             onBack={() => onChatSelect(null)}
           />
         ) : (
-          <div className="h-full flex-col items-center justify-center bg-zinc-800 text-zinc-400 flex">
+          <div className="h-full flex-col items-center justify-center bg-card text-muted-foreground flex">
             <p className="text-lg font-semibold">یک گفتگو را انتخاب کنید</p>
-            <p className="text-sm text-muted-foreground mt-1">برای شروع، روی یکی از چت‌های موجود در لیست کلیک کنید.</p>
+            <p className="text-sm mt-1">برای شروع، روی یکی از چت‌های موجود در لیست کلیک کنید.</p>
           </div>
         )}
       </section>

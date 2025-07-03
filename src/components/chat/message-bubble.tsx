@@ -29,10 +29,10 @@ export function MessageBubble({
 }: MessageBubbleProps) {
   
   const bubbleClasses = cn(
-    'relative w-fit max-w-lg px-3 py-1.5 text-white shadow-md group', // Added group for hover effect
+    'relative w-fit max-w-lg px-3 py-1.5 shadow-md group',
     isOwnMessage
-      ? 'bg-blue-600 rounded-l-xl'
-      : 'bg-zinc-700 rounded-r-xl',
+      ? 'bg-primary text-primary-foreground rounded-l-xl'
+      : 'bg-muted text-muted-foreground rounded-r-xl',
     isFirstInGroup && (isOwnMessage ? 'rounded-tr-xl' : 'rounded-tl-xl'),
     isLastInGroup && (isOwnMessage ? 'rounded-br-xl' : 'rounded-bl-xl'),
   );
@@ -44,7 +44,7 @@ export function MessageBubble({
       case 'sent':
         return <Check className="h-3.5 w-3.5" />;
       case 'read':
-        return <CheckCheck className="h-3.5 w-3.5 text-sky-400" />;
+        return <CheckCheck className="h-3.5 w-3.5" />;
       default:
         return isOwnMessage ? <Check className="h-3.5 w-3.5" /> : null;
     }
@@ -60,8 +60,11 @@ export function MessageBubble({
       <div className={bubbleClasses} onClick={onReply}>
 
         {message.replyTo && (
-          <div className="border-r-2 border-blue-400 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer">
-            <p className="font-semibold text-blue-300">{message.replyTo.senderName}</p>
+          <div className={cn(
+              "border-r-2 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer",
+              isOwnMessage ? "border-primary-foreground/50" : "border-primary"
+            )}>
+            <p className={cn("font-semibold", isOwnMessage ? "text-primary-foreground" : "text-primary")}>{message.replyTo.senderName}</p>
             <p>{truncateText(message.replyTo.text, 40)}</p>
           </div>
         )}
@@ -70,8 +73,7 @@ export function MessageBubble({
            <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.text}</p>
             <div
                 className={cn(
-                    'flex items-center gap-1 text-xs select-none shrink-0',
-                    isOwnMessage ? 'text-blue-200' : 'text-zinc-400'
+                    'flex items-center gap-1 text-xs select-none shrink-0 opacity-70',
                 )}
                 >
                 <span>{format(new Date(message.timestamp), 'HH:mm')}</span>

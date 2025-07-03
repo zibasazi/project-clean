@@ -23,7 +23,6 @@ export function ChatMessagesList({ messages, currentUser, loading, onReply }: Ch
   React.useEffect(() => {
     const viewport = viewportRef.current;
     if (viewport) {
-      // A small timeout allows the DOM to update before we scroll
       setTimeout(() => {
         viewport.scrollTop = viewport.scrollHeight;
       }, 10);
@@ -54,7 +53,7 @@ export function ChatMessagesList({ messages, currentUser, loading, onReply }: Ch
 
   return (
     <ScrollArea
-      className="flex-1 bg-zinc-800"
+      className="flex-1 bg-card"
       ref={scrollAreaRef}
     >
         <div 
@@ -66,11 +65,11 @@ export function ChatMessagesList({ messages, currentUser, loading, onReply }: Ch
           <div className="p-4 space-y-1">
             {loading && messages.length === 0 && (
               <div className="flex justify-center items-center h-full py-10">
-                <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
               </div>
             )}
             {!loading && messages.length === 0 && (
-              <div className="text-center text-zinc-400 py-10">
+              <div className="text-center text-muted-foreground py-10">
                 <p>هنوز پیامی رد و بدل نشده است.</p>
                 <p className="text-xs mt-1">اولین پیام را شما ارسال کنید!</p>
               </div>

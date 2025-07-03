@@ -27,24 +27,15 @@ import { db } from '@/lib/firebase';
 import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
 import { z } from 'zod';
 import type { Category, Province, City } from '@/lib/constants';
-import type { Message, Chat } from '@/lib/chat-types';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
 
 const PAGE_SIZE = 15;
-
-const mockUser = {
-  userId: 'mock-user-id-12345',
-  userName: 'کاربر تستی',
-  avatarImage: `https://placehold.co/100x100.png?text=${encodeURIComponent('کاربر')}`,
-  avatarFallback: 'ک',
-};
 
 const FilterSchema = z.object({
   lastDocId: z.string().optional().nullable(),
   category: z.string().optional().nullable(),
   location: z.string().optional().nullable(),
   sort: z.enum(['newest', 'oldest']).default('newest'),
-  q: z.string().optional(),
   specificFilters: z.record(z.string()).optional(),
 });
 
@@ -60,32 +51,25 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     const validatedParams = FilterSchema.safeParse(params);
     if (!validatedParams.success) {
-      throw new Error('Invalid request parameters');
+      throw new Error('پارامترهای درخواست نامعتبر است.');
     }
-    const { lastDocId, category, location, sort, q, specificFilters } = validatedParams.data;
+    const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
 
     let queryConstraints: QueryConstraint[] = [];
-    let applyClientSideStatusFilter = false;
+    queryConstraints.push(where('status', '==', 'approved'));
 
     if (category && category !== 'all') {
-      // TECHNICAL COMPROMISE: To avoid a composite index on (status, category),
-      // we query using simple equality on category. This means parent categories
-      // will not show posts from sub-categories, but it allows for timestamp sorting
-      // without a complex index. Status is filtered on the client.
       queryConstraints.push(where('category', '==', category));
-      queryConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
-      applyClientSideStatusFilter = true;
-    } else {
-      // For all other queries (homepage, location filter), we can filter by status on the server.
-      queryConstraints.push(where('status', '==', 'approved'));
-
-      if (location && location !== 'کل ایران') {
+    }
+    
+    // Applying location filter will prevent timestamp sorting to avoid complex indexes.
+    // Firestore queries are limited in this way.
+    if (location && location !== 'کل ایران') {
         queryConstraints.push(where('location', '==', location));
-        // Note: No orderBy('timestamp') here to avoid index on (status, location, timestamp).
-      } else {
-        // Homepage.
+    } else {
+        // Only sort by timestamp if no location filter is applied.
+        // This requires an index on (status, timestamp) and (status, category, timestamp).
         queryConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
-      }
     }
 
     let dbQuery: Query = query(requestsCollection, ...queryConstraints);
@@ -102,7 +86,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     const querySnapshot = await getDocs(dbQuery);
 
-    let requests = querySnapshot.docs.map((docSnapshot) => {
+    const requests = querySnapshot.docs.map((docSnapshot) => {
       const data = docSnapshot.data();
       return {
         ...data,
@@ -112,10 +96,6 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       } as RequestData;
     });
 
-    if (applyClientSideStatusFilter) {
-      requests = requests.filter(req => req.status === 'approved');
-    }
-
     const nextCursor =
       querySnapshot.docs.length > 0
         ? querySnapshot.docs[querySnapshot.docs.length - 1].id
@@ -123,9 +103,15 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     const hasMore = querySnapshot.docs.length === PAGE_SIZE;
 
     return { requests, nextCursor, hasMore };
-  } catch (error) {
-    console.error("⛔️ Firestore connection failed. Please check your Firebase project setup and security rules. Error in getRequests:", error);
-    throw error;
+  } catch (error: any) {
+    console.error("Error in getRequests:", error);
+    if (error.code === 'unavailable') {
+        throw new Error("خطا در اتصال به شبکه. لطفاً اینترنت خود را بررسی کنید.");
+    }
+    if(error.code === 'failed-precondition') {
+        throw new Error("برای اجرای این فیلتر، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
+    }
+    throw new Error("یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.");
   }
 }
 
@@ -164,9 +150,12 @@ export async function searchRequests(params: z.infer<typeof SearchRequestSchema>
     });
 
     return requests;
-  } catch (error) {
-    console.error("⛔️ Error searching requests:", error);
-    throw error;
+  } catch (error: any) {
+    console.error("Error searching requests:", error);
+     if (error.code === 'unavailable') {
+        throw new Error("جستجو به دلیل مشکل در اتصال به شبکه انجام نشد.");
+    }
+    throw new Error("خطایی در هنگام جستجو رخ داد.");
   }
 }
 
@@ -196,9 +185,12 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
         });
         
         return requests;
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error fetching user requests:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برای دریافت درخواست‌های شما برقرار نشد.");
+        }
+        throw new Error("مشکلی در بارگذاری درخواست‌های شما پیش آمد.");
     }
 }
 
@@ -228,9 +220,12 @@ export async function getAdminDashboardStats(): Promise<{
       activeRequests: activeRequestsCountSnapshot.data().count,
       pendingRequests: pendingRequestsCountSnapshot.data().count,
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error getting admin dashboard stats:", error);
-    throw error;
+    if (error.code === 'unavailable') {
+        throw new Error("اتصال به سرور برقرار نشد. آمار قابل بارگذاری نیست.");
+    }
+    throw new Error("متاسفانه در بارگذاری آمار مشکلی پیش آمد.");
   }
 }
 
@@ -286,9 +281,12 @@ export async function getUsers(params: GetUsersParams): Promise<{
         const hasMore = users.length === pageSize;
 
         return { users, nextCursor, hasMore };
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error fetching users:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("عدم اتصال به سرور. لطفاً اینترنت خود را بررسی کنید.");
+        }
+        throw new Error("مشکلی در دریافت لیست کاربران پیش آمد.");
     }
 }
 
@@ -297,9 +295,12 @@ export async function updateUserRole(uid: string, role: 'admin' | 'user'): Promi
     try {
         const userDocRef = doc(db, 'users', uid);
         await updateDoc(userDocRef, { role });
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error updating user role:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در به‌روزرسانی نقش کاربر پیش آمد.");
     }
 }
 
@@ -322,31 +323,22 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         const requestsCollection = collection(db, 'requests');
         let constraints: QueryConstraint[] = [];
 
-        // Add status filter if not 'all'
         if (status !== 'all') {
             constraints.push(where('status', '==', status));
         }
 
-        // Add search query if provided
         if (searchQuery && searchQuery.trim()) {
             const sq = searchQuery.trim();
             constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
-            // When searching, we must order by title. If a status filter is also active,
-            // this might require a composite index on (status, title). This is acceptable.
             constraints.push(orderBy('title'));
         } else {
-            // Default sort order if not searching.
-            // To avoid the composite index error on (status, timestamp), we only add
-            // the orderBy clause if we are NOT filtering by a specific status.
+            // To avoid composite index error (status, timestamp), only order by timestamp
+            // when viewing 'all' statuses. For specific status tabs, default order is sufficient.
             if (status === 'all') {
                  constraints.push(orderBy('timestamp', 'desc'));
             }
-            // If a specific status (e.g., 'pending') is selected, we omit the orderBy
-            // to prevent the error. The results will be ordered by document ID by default.
-            // This is a technical compromise.
         }
 
-        // Pagination
         if (lastDocId) {
             const lastDoc = await getDocumentById('requests', lastDocId);
             if (lastDoc) {
@@ -372,9 +364,12 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         const hasMore = requests.length === pageSize;
 
         return { requests, nextCursor, hasMore };
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error fetching admin requests:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("عدم اتصال به سرور. لطفاً اینترنت خود را بررسی کنید.");
+        }
+        throw new Error("مشکلی در دریافت درخواست‌ها پیش آمد.");
     }
 }
 
@@ -382,9 +377,12 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
 export async function deleteRequest(id: string): Promise<void> {
     try {
         await deleteDoc(doc(db, 'requests', id));
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error deleting request:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در حذف درخواست پیش آمد.");
     }
 }
 
@@ -392,9 +390,12 @@ export async function updateRequestStatus(id: string, status: 'approved' | 'reje
   try {
     const requestDocRef = doc(db, 'requests', id);
     await updateDoc(requestDocRef, { status });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error updating request status:", error);
-    throw error;
+     if (error.code === 'unavailable') {
+        throw new Error("اتصال به سرور برقرار نشد.");
+    }
+    throw new Error("مشکلی در به‌روزرسانی وضعیت درخواست پیش آمد.");
   }
 }
 
@@ -421,8 +422,6 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
     try {
         const validatedData = CreateRequestSchema.safeParse(data);
         if (!validatedData.success) {
-            console.error("Invalid create request data:", validatedData.error);
-            // Throw a more user-friendly error
             throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
         }
         
@@ -438,9 +437,12 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
             timestamp: serverTimestamp(),
             status: 'pending', // New requests need approval
         });
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error creating request:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد. لطفاً دوباره تلاش کنید.");
+        }
+        throw new Error("مشکلی در هنگام ثبت درخواست شما پیش آمد. لطفاً دوباره تلاش کنید.");
     }
 }
 
@@ -764,43 +766,18 @@ async function seedInitialCategories() {
 
 export async function getCategories(): Promise<Category[]> {
   try {
-    // Check if the data is corrupt or missing, and re-seed if necessary.
     const countSnapshot = await getCountFromServer(categoryCollection);
-    const realEstateQuery = query(categoryCollection, where('slug', '==', 'real-estate'), limit(1));
-    const realEstateSnapshot = await getDocs(realEstateQuery);
-    
-    // If the collection is empty OR if the main 'real-estate' slug doesn't exist,
-    // assume the data is either missing or corrupt, and perform a one-time reset.
-    if (countSnapshot.data().count === 0 || realEstateSnapshot.empty) {
-      console.log("Categories collection is empty or seems corrupt, re-seeding all initial data...");
-      
-      // Destructive operation: clear all existing categories to ensure a clean slate.
-      if (countSnapshot.data().count > 0) {
-        const existingDocsSnapshot = await getDocs(categoryCollection);
-        const deleteBatch = writeBatch(db);
-        existingDocsSnapshot.forEach(doc => deleteBatch.delete(doc.ref));
-        await deleteBatch.commit();
-        console.log("All existing categories have been deleted before re-seeding.");
-      }
-
+    if (countSnapshot.data().count === 0) {
+      console.log("Categories collection is empty, re-seeding all initial data...");
       await seedInitialCategories();
-      
-      // Also seed locations if they are empty
-      const locationsCountSnapshot = await getCountFromServer(collection(db, 'locations'));
-      if (locationsCountSnapshot.data().count === 0) {
-        await seedInitialLocations();
-      }
-      console.log("Data re-seeding complete.");
     }
     
-    // Proceed with fetching categories as usual
     const querySnapshot = await getDocs(query(categoryCollection, orderBy('name', 'asc')));
     const allCategories: Category[] = querySnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data(),
     } as Category));
     
-    // This part is crucial: we get the defined order from our initialCategories array
     const orderedTopLevelSlugs = initialCategories.map(cat => cat.slug);
 
     const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as Category[] }]));
@@ -820,20 +797,21 @@ export async function getCategories(): Promise<Category[]> {
       }
     });
     
-    // Sort top-level categories based on our predefined order
     nestedCategories.sort((a, b) => {
         const indexA = orderedTopLevelSlugs.indexOf(a.slug);
         const indexB = orderedTopLevelSlugs.indexOf(b.slug);
-        // If a slug is not in our order list, push it to the end
         if (indexA === -1) return 1;
         if (indexB === -1) return -1;
         return indexA - indexB;
     });
 
     return nestedCategories;
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error fetching categories:", error);
-    throw error;
+    if (error.code === 'unavailable') {
+      throw new Error("اتصال به سرور برای دریافت دسته‌بندی‌ها برقرار نشد.");
+    }
+    throw new Error("مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.");
   }
 }
 
@@ -853,7 +831,6 @@ export async function getCategoryDataBySlug(slug: string): Promise<{ category: C
         const breadcrumbs: { name: string; slug: string }[] = [];
         let current: Category | null = category;
 
-        // Create a map of all categories for efficient lookup
         const allCategoriesSnapshot = await getDocs(collection(db, 'categories'));
         const allCategoriesMap = new Map(allCategoriesSnapshot.docs.map(doc => [doc.id, { id: doc.id, ...doc.data() } as Category]));
 
@@ -868,9 +845,12 @@ export async function getCategoryDataBySlug(slug: string): Promise<{ category: C
         }
         
         return { category, breadcrumbs };
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error fetching category data by slug:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در دریافت اطلاعات دسته‌بندی پیش آمد.");
     }
 }
 
@@ -884,12 +864,9 @@ const CreateCategorySchema = z.object({
 
 export async function createCategory(data: z.infer<typeof CreateCategorySchema>): Promise<void> {
   try {
-    const validatedData = CreateCategorySchema.safeParse(data);
-    if (!validatedData.success) {
-      throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
-    }
+    const validatedData = CreateCategorySchema.parse(data);
     
-    const { name, slug, parentId, description } = validatedData.data;
+    const { name, slug, parentId, description } = validatedData;
 
     let finalSlug = slug;
     if (parentId && parentId !== 'none') {
@@ -917,9 +894,12 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
       description: description || null,
       specificFields: [], 
     });
-  } catch (error) {
+  } catch (error: any) {
       console.error("Error creating category:", error);
-      throw error;
+      if (error.code === 'unavailable') {
+        throw new Error("اتصال به سرور برقرار نشد.");
+      }
+      throw error; // Re-throw Zod validation errors or other specific errors
   }
 }
 
@@ -929,12 +909,9 @@ const UpdateCategorySchema = CreateCategorySchema.extend({
 
 export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>): Promise<void> {
   try {
-    const validatedData = UpdateCategorySchema.safeParse(data);
-    if (!validatedData.success) {
-      throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
-    }
+    const validatedData = UpdateCategorySchema.parse(data);
     
-    const { id, name, slug, parentId, description } = validatedData.data;
+    const { id, name, slug, parentId, description } = validatedData;
     
     const docRef = doc(db, 'categories', id);
     const docSnap = await getDoc(docRef);
@@ -943,7 +920,6 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
     }
     const oldData = docSnap.data() as Category;
     
-    // 1. Calculate the new full slug
     let newFinalSlug = slug;
     if (parentId && parentId !== 'none') {
       if (parentId === id) {
@@ -958,12 +934,10 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
       }
     }
 
-    // 2. Check for slug uniqueness if it has changed
     if (newFinalSlug !== oldData.slug) {
         const slugQuery = query(categoryCollection, where('slug', '==', newFinalSlug));
         const slugSnapshot = await getDocs(slugQuery);
         if (!slugSnapshot.empty) {
-            // It's okay if the found doc is the one we're editing, but this check is for a completely different doc.
             const conflictingDoc = slugSnapshot.docs[0];
             if (conflictingDoc.id !== id) {
                 throw new Error('این نامک قبلاً در این مسیر استفاده شده است.');
@@ -973,7 +947,6 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
     
     const batch = writeBatch(db);
 
-    // 3. Update the category itself
     batch.update(docRef, {
       name: name,
       label: name,
@@ -983,23 +956,24 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
       description: description || null,
     });
     
-    // 4. If slug has changed, update all descendants
     if (newFinalSlug !== oldData.slug) {
         const descendantsQuery = query(categoryCollection, where('slug', '>=', oldData.slug), where('slug', '<', oldData.slug + '\uf8ff'));
         const descendantsSnapshot = await getDocs(descendantsQuery);
 
         for (const childDoc of descendantsSnapshot.docs) {
-            if (childDoc.id === id) continue; // Skip the document we just updated
+            if (childDoc.id === id) continue;
             const childData = childDoc.data();
-            // Replace the old prefix with the new prefix
             const newChildSlug = childData.slug.replace(oldData.slug, newFinalSlug);
             batch.update(childDoc.ref, { slug: newChildSlug, value: newChildSlug });
         }
     }
 
     await batch.commit();
-  } catch (error) {
+  } catch (error: any) {
       console.error("Error updating category:", error);
+      if (error.code === 'unavailable') {
+          throw new Error("اتصال به سرور برقرار نشد.");
+      }
       throw error;
   }
 }
@@ -1009,12 +983,15 @@ export async function deleteCategory(id: string): Promise<void> {
         const childrenQuery = query(categoryCollection, where('parentId', '==', id));
         const childrenSnapshot = await getDocs(childrenQuery);
         if (!childrenSnapshot.empty) {
-        throw new Error('نمی‌توانید دسته‌بندی‌ای که دارای فرزند است را حذف کنید.');
+            throw new Error('نمی‌توانید دسته‌بندی‌ای که دارای فرزند است را حذف کنید.');
         }
         await deleteDoc(doc(db, 'categories', id));
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error deleting category:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
     }
 }
 
@@ -1070,18 +1047,24 @@ export async function getLocations(): Promise<Province[]> {
     );
     
     return provinces;
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error fetching locations:", error);
-    throw error;
+    if (error.code === 'unavailable') {
+        throw new Error("اتصال به سرور برای دریافت موقعیت‌ها برقرار نشد.");
+    }
+    throw new Error("مشکلی در بارگذاری موقعیت‌ها پیش آمد.");
   }
 }
 
 export async function addProvince(name: string): Promise<void> {
     try {
         await addDoc(locationsCollection, { name, type: 'province' });
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error adding province:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در افزودن استان پیش آمد.");
     }
 }
 
@@ -1089,9 +1072,12 @@ export async function addCity(provinceId: string, name: string): Promise<void> {
     try {
         const citiesColRef = collection(db, `locations/${provinceId}/cities`);
         await addDoc(citiesColRef, { name });
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error adding city:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در افزودن شهر پیش آمد.");
     }
 }
 
@@ -1116,9 +1102,12 @@ export async function updateLocation(id: string, name: string): Promise<void> {
         }
     
         throw new Error('موقعیت مورد نظر یافت نشد.');
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error updating location:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در به‌روزرسانی موقعیت پیش آمد.");
     }
 }
 
@@ -1149,8 +1138,11 @@ export async function deleteLocation(id: string): Promise<void> {
         }
         
         throw new Error('موقعیت مورد نظر یافت نشد.');
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error deleting location:", error);
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
         throw error;
     }
 }
@@ -1160,9 +1152,6 @@ export async function deleteLocation(id: string): Promise<void> {
 
 const getChatDocId = (uid1: string, uid2: string) => [uid1, uid2].sort().join('_');
 
-/**
- * Gets an existing chat between two users or creates a new one.
- */
 export async function getOrCreateChat(uid1: string, uid2: string): Promise<string> {
     const chatId = getChatDocId(uid1, uid2);
     const chatRef = doc(db, 'chats', chatId);
@@ -1172,33 +1161,31 @@ export async function getOrCreateChat(uid1: string, uid2: string): Promise<strin
         if (chatSnap.exists()) {
             return chatId;
         } else {
-            // Create chat document
-            await setDoc(chatRef, {
+            const batch = writeBatch(db);
+            batch.set(chatRef, {
                 users: [uid1, uid2],
                 createdAt: serverTimestamp(),
                 lastMessage: null,
             });
-            // Also add chat references to both users subcollections for easier querying
+
             const user1ChatRef = doc(db, `users/${uid1}/chats`, chatId);
             const user2ChatRef = doc(db, `users/${uid2}/chats`, chatId);
-            const batch = writeBatch(db);
-            // Add lastMessage: null here to ensure the field exists for future queries/sorting
             batch.set(user1ChatRef, { companionId: uid2, lastMessage: null });
             batch.set(user2ChatRef, { companionId: uid1, lastMessage: null });
+            
             await batch.commit();
 
             return chatId;
         }
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error getting or creating chat:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در شروع گفتگو پیش آمد.");
     }
 }
 
-
-/**
- * Sends a message in a specific chat.
- */
 const SendMessageSchema = z.object({
   chatId: z.string(),
   senderId: z.string(),
@@ -1215,14 +1202,10 @@ type SendMessageData = z.infer<typeof SendMessageSchema>;
 
 export async function sendMessage(data: SendMessageData): Promise<{ messageId: string }> {
     try {
-        const validation = SendMessageSchema.safeParse(data);
-        if (!validation.success) {
-            throw new Error("Invalid message data.");
-        }
+        const validation = SendMessageSchema.parse(data);
         
-        const { chatId, ...messageData } = validation.data;
+        const { chatId, ...messageData } = validation;
         
-        // Get user IDs from chatId to update their respective subcollections
         const userIds = chatId.split('_');
         if (userIds.length !== 2) {
             throw new Error("Invalid chat ID format.");
@@ -1237,21 +1220,15 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
         const batch = writeBatch(db);
         const timestamp = serverTimestamp();
         
-        // 1. Add new message to the messages subcollection
         const newMessageRef = doc(messagesColRef);
-        batch.set(newMessageRef, {
-            ...messageData,
-            timestamp,
-        });
+        batch.set(newMessageRef, { ...messageData, timestamp });
 
-        // 2. Prepare the lastMessage payload
         const lastMessagePayload = {
             text: messageData.text,
             senderId: messageData.senderId,
             timestamp,
         };
 
-        // 3. Update last message on the main chat doc and both user-chat docs
         batch.update(chatDocRef, { lastMessage: lastMessagePayload });
         batch.update(user1ChatRef, { lastMessage: lastMessagePayload });
         batch.update(user2ChatRef, { lastMessage: lastMessagePayload });
@@ -1259,9 +1236,12 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
         await batch.commit();
 
         return { messageId: newMessageRef.id };
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error sending message:", error);
-        throw error;
+         if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد. پیام شما ارسال نشد.");
+        }
+        throw new Error("مشکلی در ارسال پیام پیش آمد.");
     }
 }
 
@@ -1276,15 +1256,10 @@ type NotificationSubscriptionData = z.infer<typeof NotificationSubscriptionSchem
 
 export async function createNotificationSubscription(data: NotificationSubscriptionData): Promise<void> {
     try {
-        const validation = NotificationSubscriptionSchema.safeParse(data);
-        if (!validation.success) {
-            throw new Error("اطلاعات ارسال شده برای ثبت اعلان نامعتبر است.");
-        }
-
-        const { userId, filters } = validation.data;
+        const validation = NotificationSubscriptionSchema.parse(data);
+        const { userId, filters } = validation;
         const subscriptionsCollection = collection(db, 'notification_subscriptions');
 
-        // Check for existing identical subscription for this user
         const q = query(
             subscriptionsCollection, 
             where('userId', '==', userId), 
@@ -1296,41 +1271,39 @@ export async function createNotificationSubscription(data: NotificationSubscript
             throw new Error("شما قبلاً برای این مجموعه فیلتر، اعلان ثبت کرده‌اید.");
         }
 
-        // Add new subscription
         await addDoc(subscriptionsCollection, {
             userId,
             filters,
             createdAt: serverTimestamp(),
         });
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error creating notification subscription:", error);
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
         throw error;
     }
 }
 
 export async function getUserNotificationSubscriptions(userId: string): Promise<string[]> {
-    if (!userId) {
-        return [];
-    }
+    if (!userId) return [];
     try {
         const subscriptionsCollection = collection(db, 'notification_subscriptions');
         const q = query(subscriptionsCollection, where('userId', '==', userId));
-
         const querySnapshot = await getDocs(q);
 
-        if (querySnapshot.empty) {
-            return [];
-        }
+        if (querySnapshot.empty) return [];
         
-        // Extract just the category from the filters
-        const subscribedCategories = querySnapshot.docs
+        return querySnapshot.docs
             .map(doc => doc.data().filters?.category)
-            .filter(Boolean); // Filter out any undefined/null categories
+            .filter(Boolean);
 
-        return subscribedCategories;
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error fetching user notification subscriptions:", error);
-        throw error;
+         if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برای دریافت اعلان‌ها برقرار نشد.");
+        }
+        throw new Error("مشکلی در دریافت اعلان‌ها پیش آمد.");
     }
 }
 
@@ -1341,14 +1314,10 @@ export async function getUserProfileByUsername(username: string): Promise<UserPr
     if (!username) return null;
     try {
         const usersCollection = collection(db, 'users');
-        // Note: This requires a Firestore index on the 'username' field.
-        // Firestore will provide a link in the console to create it upon first query.
         const q = query(usersCollection, where('username', '==', username), limit(1));
         const querySnapshot = await getDocs(q);
         
-        if (querySnapshot.empty) {
-            return null;
-        }
+        if (querySnapshot.empty) return null;
 
         const userDoc = querySnapshot.docs[0];
         const data = userDoc.data();
@@ -1359,9 +1328,12 @@ export async function getUserProfileByUsername(username: string): Promise<UserPr
             createdAt: data.createdAt?.toMillis() || Date.now(),
         } as UserProfile;
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error fetching user profile by username:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برای دریافت پروفایل برقرار نشد.");
+        }
+        throw new Error("مشکلی در دریافت پروفایل کاربر پیش آمد.");
     }
 }
 
@@ -1375,21 +1347,14 @@ const UpdateProfileSchema = z.object({
 
 export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema>): Promise<void> {
   try {
-    const validation = UpdateProfileSchema.safeParse(data);
-    if (!validation.success) {
-      throw new Error(validation.error.errors.map(e => e.message).join('\n'));
-    }
-    
-    const { uid, username, ...profileData } = validation.data;
+    const validation = UpdateProfileSchema.parse(data);
+    const { uid, username, ...profileData } = validation;
     
     const userDocRef = doc(db, 'users', uid);
     const userDoc = await getDoc(userDocRef);
 
-    if (!userDoc.exists()) {
-      throw new Error('کاربر یافت نشد.');
-    }
+    if (!userDoc.exists()) throw new Error('کاربر یافت نشد.');
     
-    // Check for username uniqueness if it has changed
     if (userDoc.data().username !== username) {
       const usernameQuery = query(collection(db, 'users'), where('username', '==', username));
       const querySnapshot = await getDocs(usernameQuery);
@@ -1398,13 +1363,12 @@ export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema
       }
     }
     
-    // Update the document
-    await updateDoc(userDocRef, {
-      username,
-      ...profileData,
-    });
-  } catch (error) {
+    await updateDoc(userDocRef, { username, ...profileData });
+  } catch (error: any) {
       console.error("Error updating user profile:", error);
+      if (error.code === 'unavailable') {
+        throw new Error("اتصال به سرور برقرار نشد.");
+      }
       throw error;
   }
 }
@@ -1420,10 +1384,8 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
         if (bookmarksSnapshot.empty) return [];
         
         const requestIds = bookmarksSnapshot.docs.map(doc => doc.id);
-        
-        // Fetch the actual request documents. Firestore 'in' queries are limited to 30 items.
-        // We fetch in chunks to handle more bookmarks.
-        const requestPromises: Promise<RequestData | null>[] = [];
+        const requestPromises: Promise<RequestData[]>[] = [];
+
         for (let i = 0; i < requestIds.length; i += 30) {
             const chunkIds = requestIds.slice(i, i + 30);
             if (chunkIds.length === 0) continue;
@@ -1435,22 +1397,21 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
                     timestamp: docSnap.data().timestamp.toMillis(),
                 } as RequestData))
             );
-            requestPromises.push(...(await chunkPromise).map(p => Promise.resolve(p)));
+            requestPromises.push(chunkPromise);
         }
         
-        const requests = (await Promise.all(requestPromises)).filter(Boolean) as RequestData[];
+        const chunkResults = await Promise.all(requestPromises);
+        const requests = chunkResults.flat();
         
-        // Order requests based on bookmark timestamp
-        const orderedRequests = requests.sort((a, b) => {
-            const aIndex = requestIds.indexOf(a.id);
-            const bIndex = requestIds.indexOf(b.id);
-            return aIndex - bIndex;
-        });
+        const orderedRequests = requests.sort((a, b) => requestIds.indexOf(a.id) - requestIds.indexOf(b.id));
 
         return orderedRequests;
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error fetching bookmarked requests:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برای دریافت آگهی‌های ذخیره شده برقرار نشد.");
+        }
+        throw new Error("مشکلی در بارگذاری آگهی‌های ذخیره شده پیش آمد.");
     }
 }
 
@@ -1461,17 +1422,18 @@ export async function toggleBookmark(userId: string, requestId: string): Promise
   
     const docSnap = await getDoc(bookmarkRef);
     if (docSnap.exists()) {
-      // It exists, so we delete it (unbookmark)
       await deleteDoc(bookmarkRef);
       return { bookmarked: false };
     } else {
-      // It doesn't exist, so we create it (bookmark)
       await setDoc(bookmarkRef, { bookmarkedAt: serverTimestamp() });
       return { bookmarked: true };
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error toggling bookmark:", error);
-    throw error;
+     if (error.code === 'unavailable') {
+        throw new Error("اتصال به سرور برقرار نشد.");
+    }
+    throw new Error("مشکلی در ذخیره کردن آگهی پیش آمد.");
   }
 }
 
@@ -1481,7 +1443,6 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
   const status: Record<string, boolean> = {};
 
   try {
-    // Firestore 'in' query is limited to 30 items per query
     const chunks = [];
     for (let i = 0; i < requestIds.length; i += 30) {
         chunks.push(requestIds.slice(i, i + 30));
@@ -1497,9 +1458,10 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
     }
     
     return status;
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error getting bookmark status:", error);
-    throw error;
+    // This is a non-critical background operation, so we don't throw an error to the user.
+    return {};
   }
 }
 
@@ -1509,16 +1471,17 @@ export async function purchaseJump(requestId: string, userId: string): Promise<v
         const requestRef = doc(db, 'requests', requestId);
         const requestSnap = await getDoc(requestRef);
         if (!requestSnap.exists() || requestSnap.data().userId !== userId) {
-        throw new Error('شما فقط می‌توانید آگهی‌های خودتان را پرش دهید.');
+            throw new Error('شما فقط می‌توانید آگهی‌های خودتان را پرش دهید.');
         }
 
         const currentJumps = requestSnap.data().jumps || 0;
-        await updateDoc(requestRef, {
-        jumps: currentJumps + 1,
-        });
-    } catch (error) {
+        await updateDoc(requestRef, { jumps: currentJumps + 1 });
+    } catch (error: any) {
         console.error("Error purchasing jump:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در اعمال پرش پیش آمد.");
     }
 }
 
@@ -1538,26 +1501,26 @@ type ReportData = {
     reason: string;
     status: 'new' | 'resolved';
     createdAt: number;
-    requestTitle?: string; // For display in admin panel
+    requestTitle?: string;
 };
 
 
 export async function submitReport(data: z.infer<typeof SubmitReportSchema>): Promise<void> {
   try {
-    const validation = SubmitReportSchema.safeParse(data);
-    if (!validation.success) {
-      throw new Error(validation.error.errors.map(e => e.message).join('\n'));
-    }
+    const validation = SubmitReportSchema.parse(data);
     
     const reportsCollection = collection(db, 'reports');
     await addDoc(reportsCollection, {
-      ...validation.data,
+      ...validation,
       status: 'new',
       createdAt: serverTimestamp(),
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error submitting report:", error);
-    throw error;
+    if (error.code === 'unavailable') {
+        throw new Error("اتصال به سرور برقرار نشد.");
+    }
+    throw new Error("مشکلی در ثبت گزارش پیش آمد.");
   }
 }
 
@@ -1583,9 +1546,12 @@ export async function getReportsForAdmin(): Promise<ReportData[]> {
         }));
 
         return reports;
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error fetching reports for admin:", error);
-        throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برای دریافت گزارش‌ها برقرار نشد.");
+        }
+        throw new Error("مشکلی در بارگذاری گزارش‌ها پیش آمد.");
     }
 }
 
@@ -1594,19 +1560,21 @@ export async function resolveReport(reportId: string, action: 'dismiss' | 'delet
         const reportRef = doc(db, 'reports', reportId);
         const reportSnap = await getDoc(reportRef);
 
-        if (!reportSnap.exists()) {
-            throw new Error("گزارش مورد نظر یافت نشد.");
-        }
+        if (!reportSnap.exists()) throw new Error("گزارش مورد نظر یافت نشد.");
 
+        const batch = writeBatch(db);
         if (action === 'delete-request') {
             const requestId = reportSnap.data().requestId;
-            await deleteDoc(doc(db, 'requests', requestId));
-            await updateDoc(reportRef, { status: 'resolved' });
-        } else { // dismiss
-            await updateDoc(reportRef, { status: 'resolved' });
+            batch.delete(doc(db, 'requests', requestId));
         }
-    } catch (error) {
+        batch.update(reportRef, { status: 'resolved' });
+        await batch.commit();
+
+    } catch (error: any) {
         console.error("Error resolving report:", error);
-        throw error;
+         if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در پردازش گزارش پیش آمد.");
     }
 }

@@ -45,7 +45,7 @@ export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
                 type: data.type,
                 replyTo: data.replyTo,
                 mediaUrl: data.mediaUrl,
-                status: 'sent' // Assume sent once received from Firestore
+                status: 'sent'
             } as Message;
         });
         setMessages(fetchedMessages);
@@ -56,10 +56,7 @@ export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
         setLoading(false);
     });
 
-    // Cleanup the listener when the component unmounts or dependencies change
-    return () => {
-      unsubscribe();
-    };
+    return () => unsubscribe();
   }, [chat.id, toast]);
 
 
@@ -92,14 +89,10 @@ export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
           } : null,
         });
     } catch (err: any) {
-        // Revert optimistic update on failure
         setMessages((prev) => prev.filter((m) => m.id !== optimisticMessage.id));
-        const description = err.code === 'unavailable'
-            ? "اتصال به سرور برقرار نشد. پیام شما ارسال نشد."
-            : "مشکلی در ارسال پیام پیش آمد.";
         toast({
             title: 'خطا در ارسال پیام',
-            description,
+            description: err.message,
             variant: 'destructive',
         });
     }
@@ -107,15 +100,15 @@ export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
 
   if(loading && messages.length === 0) {
      return (
-      <div className="flex flex-col h-full items-center justify-center bg-zinc-800">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
-        <p className="text-sm text-zinc-400 mt-2">در حال بارگذاری گفتگو...</p>
+      <div className="flex flex-col h-full items-center justify-center bg-card">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground mt-2">در حال بارگذاری گفتگو...</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-full bg-zinc-800">
+    <div className="flex flex-col h-full bg-card">
       <ChatHeader user={chat.companion} onBack={onBack} />
       <ChatMessagesList
         messages={messages}

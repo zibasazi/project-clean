@@ -205,131 +205,52 @@ export default function HomePage() {
             try {
                 const subs = await getUserNotificationSubscriptions(userProfile.uid);
                 setSubscribedCategories(subs);
-            } catch (error) {
-                console.error("Failed to get user subscriptions:", error);
-                // Silently fail is okay for this non-critical feature.
+            } catch (error: any) {
+                toast({ title: 'خطا', description: error.message, variant: 'destructive' });
             }
         } else {
             setSubscribedCategories([]);
         }
     }
     fetchSubscriptions();
-  }, [userProfile]);
+  }, [userProfile, toast]);
 
 
   const categoryIcons: { [key: string]: React.ElementType } = {
-    // Main Categories
-    'real-estate': HomeIcon,
-    'jobs': Briefcase,
-    'vehicles': Car,
-    'electronics': Laptop,
-    'home-appliances': Lamp,
-    'services': Wrench,
-    'personal-items': Watch,
-    'entertainment': Dices,
-    'social': Users,
-
-    // --- Real Estate ---
-    'real-estate-residential-sale': Building2,
-    'real-estate-residential-rent': House,
-    'real-estate-commercial-sale': Store,
-    'real-estate-commercial-rent': Store,
-    'real-estate-real-estate-services': Handshake,
-    // Level 3
-    'real-estate-residential-sale-apartment-sale': Building2,
-    'real-estate-residential-sale-villa-sale': House,
-    'real-estate-residential-sale-land-sale': LandPlot,
-    'real-estate-residential-rent-apartment-rent': Building2,
-    'real-estate-residential-rent-villa-rent': House,
-    'real-estate-commercial-sale-office-sale': Briefcase,
-    'real-estate-commercial-sale-shop-sale': Store,
-    'real-estate-commercial-sale-industrial-sale': HardHat,
-    'real-estate-commercial-rent-office-rent': Briefcase,
-    'real-estate-commercial-rent-shop-rent': Store,
-    'real-estate-commercial-rent-industrial-rent': HardHat,
-    'real-estate-real-estate-services-agency': Handshake,
-    'real-estate-real-estate-services-construction-partnership': HardHat,
-    'real-estate-real-estate-services-pre-sale': BadgePercent,
-
-    // --- Jobs ---
-    'jobs-admin-management': Briefcase,
-    'jobs-it': Laptop,
-    'jobs-finance-legal': Landmark,
-    'jobs-marketing-sales': TrendingUp,
-    'jobs-engineering': HardHat,
-    'jobs-art-media': Palette,
-    'jobs-health-beauty': HeartPulse,
-
-    // --- Vehicles ---
-    'vehicles-car': Car,
-    'vehicles-motorcycle': Bike,
-    'vehicles-spare-parts': Wrench,
-    'vehicles-boat': Ship,
-    // Level 3
-    'vehicles-car-car-ride': Car,
-    'vehicles-car-car-heavy': Truck,
-    'vehicles-car-car-classic': Car,
-    'vehicles-car-car-rental': KeyRound,
-
-    // --- Electronics ---
-    'electronics-mobile-tablet': Smartphone,
-    'electronics-computer': Laptop,
-    'electronics-game-console': Gamepad2,
-    'electronics-audio-video': Clapperboard,
-    'electronics-camera': Camera,
-    // Level 3
-    'electronics-mobile-tablet-mobile-phone': Smartphone,
-    'electronics-mobile-tablet-tablet': Tablet,
-    'electronics-mobile-tablet-mobile-accessories': Headphones,
-    'electronics-computer-desktop-computer': Monitor,
-    'electronics-computer-laptop': Laptop,
-    'electronics-computer-computer-parts': Cpu,
-
-    // --- Home Appliances ---
-    'home-appliances-kitchen-appliances': CookingPot,
-    'home-appliances-furniture-decor': Armchair,
-    'home-appliances-rugs': Layers,
-    'home-appliances-building-industrial': HardHat,
-    // Level 3
-    'home-appliances-kitchen-appliances-refrigerator': Refrigerator,
-    'home-appliances-kitchen-appliances-washing-machine': WashingMachine,
-    'home-appliances-kitchen-appliances-stove-microwave': Microwave,
-    'home-appliances-kitchen-appliances-cooking-utensils': CookingPot,
-    'home-appliances-furniture-decor-sofa-chair': Sofa,
-    'home-appliances-furniture-decor-table-closet': Table,
-    'home-appliances-furniture-decor-lighting': Lamp,
-    'home-appliances-furniture-decor-decorative-art': Image,
-
-    // --- Services ---
-    'services-cleaning': Sparkles,
-    'services-repairs': Wrench,
-    'services-transportation': Truck,
-    'services-beauty-health': HeartPulse,
-    'services-events-catering': PartyPopper,
-    'services-education': GraduationCap,
-
-    // --- Personal Items ---
-    'personal-items-clothing': Shirt,
-    'personal-items-jewelry-watches': Watch,
-    'personal-items-cosmetics-health': SprayCan,
-    'personal-items-kids-baby': Baby,
-
-    // --- Entertainment ---
-    'entertainment-books': BookOpen,
-    'entertainment-tickets': Ticket,
-    'entertainment-tours': Plane,
-    'entertainment-sports-fitness': Dumbbell,
-    'entertainment-pets': Dog,
-    'entertainment-musical-instruments': Music,
-
-    // --- Social ---
-    'social-events': CalendarDays,
-    'social-volunteering': HeartHandshake,
-    'social-lost-found': Search,
-    // Level 3
-    'social-events-cultural-artistic': Palette,
-    'social-events-conference': Presentation,
-    'social-events-sporting': Trophy,
+    'real-estate': HomeIcon, 'jobs': Briefcase, 'vehicles': Car, 'electronics': Laptop,
+    'home-appliances': Lamp, 'services': Wrench, 'personal-items': Watch,
+    'entertainment': Dices, 'social': Users, 'real-estate-residential-sale': Building2,
+    'real-estate-residential-rent': House, 'real-estate-commercial-sale': Store,
+    'real-estate-commercial-rent': Store, 'real-estate-real-estate-services': Handshake,
+    'real-estate-residential-sale-apartment-sale': Building2, 'real-estate-residential-sale-villa-sale': House,
+    'real-estate-residential-sale-land-sale': LandPlot, 'real-estate-residential-rent-apartment-rent': Building2,
+    'real-estate-residential-rent-villa-rent': House, 'real-estate-commercial-sale-office-sale': Briefcase,
+    'real-estate-commercial-sale-shop-sale': Store, 'real-estate-commercial-sale-industrial-sale': HardHat,
+    'real-estate-commercial-rent-office-rent': Briefcase, 'real-estate-commercial-rent-shop-rent': Store,
+    'real-estate-commercial-rent-industrial-rent': HardHat, 'real-estate-real-estate-services-agency': Handshake,
+    'real-estate-real-estate-services-construction-partnership': HardHat, 'real-estate-real-estate-services-pre-sale': BadgePercent,
+    'jobs-admin-management': Briefcase, 'jobs-it': Laptop, 'jobs-finance-legal': Landmark,
+    'jobs-marketing-sales': TrendingUp, 'jobs-engineering': HardHat, 'jobs-art-media': Palette,
+    'jobs-health-beauty': HeartPulse, 'vehicles-car': Car, 'vehicles-motorcycle': Bike,
+    'vehicles-spare-parts': Wrench, 'vehicles-boat': Ship, 'vehicles-car-car-ride': Car,
+    'vehicles-car-car-heavy': Truck, 'vehicles-car-car-classic': Car, 'vehicles-car-car-rental': KeyRound,
+    'electronics-mobile-tablet': Smartphone, 'electronics-computer': Laptop, 'electronics-game-console': Gamepad2,
+    'electronics-audio-video': Clapperboard, 'electronics-camera': Camera, 'electronics-mobile-tablet-mobile-phone': Smartphone,
+    'electronics-mobile-tablet-tablet': Tablet, 'electronics-mobile-tablet-mobile-accessories': Headphones,
+    'electronics-computer-desktop-computer': Monitor, 'electronics-computer-laptop': Laptop, 'electronics-computer-computer-parts': Cpu,
+    'home-appliances-kitchen-appliances': CookingPot, 'home-appliances-furniture-decor': Armchair, 'home-appliances-rugs': Layers,
+    'home-appliances-building-industrial': HardHat, 'home-appliances-kitchen-appliances-refrigerator': Refrigerator,
+    'home-appliances-kitchen-appliances-washing-machine': WashingMachine, 'home-appliances-kitchen-appliances-stove-microwave': Microwave,
+    'home-appliances-kitchen-appliances-cooking-utensils': CookingPot, 'home-appliances-furniture-decor-sofa-chair': Sofa,
+    'home-appliances-furniture-decor-table-closet': Table, 'home-appliances-furniture-decor-lighting': Lamp,
+    'home-appliances-furniture-decor-decorative-art': Image, 'services-cleaning': Sparkles, 'services-repairs': Wrench,
+    'services-transportation': Truck, 'services-beauty-health': HeartPulse, 'services-events-catering': PartyPopper,
+    'services-education': GraduationCap, 'personal-items-clothing': Shirt, 'personal-items-jewelry-watches': Watch,
+    'personal-items-cosmetics-health': SprayCan, 'personal-items-kids-baby': Baby, 'entertainment-books': BookOpen,
+    'entertainment-tickets': Ticket, 'entertainment-tours': Plane, 'entertainment-sports-fitness': Dumbbell,
+    'entertainment-pets': Dog, 'entertainment-musical-instruments': Music, 'social-events': CalendarDays,
+    'social-volunteering': HeartHandshake, 'social-lost-found': Search, 'social-events-cultural-artistic': Palette,
+    'social-events-conference': Presentation, 'social-events-sporting': Trophy,
   };
   
   const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
@@ -341,7 +262,6 @@ export default function HomePage() {
       sort: filters.sort,
       location: filters.location === 'کل ایران' ? null : filters.location,
       category: filters.category === 'all' ? null : filters.category,
-      q: filters.q || undefined,
       specificFilters: filters.specificFilters,
     };
     
@@ -358,17 +278,12 @@ export default function HomePage() {
         setNextCursor(newNextCursor);
         setHasMore(newHasMore);
     } catch (err: any) {
-        console.error("Error fetching requests in component:", err);
-        const description = err.code === 'unavailable'
-            ? "خطا در اتصال به شبکه. لطفاً اینترنت خود را بررسی کنید."
-            : "یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.";
-        toast({ title: "خطا", description, variant: "destructive" });
+        toast({ title: "خطا", description: err.message, variant: "destructive" });
     } finally {
         setLoading(false);
     }
   }, [loading, filters, toast, userProfile]);
   
-  // Effect for initial data load
   React.useEffect(() => {
     const fetchInitialData = async () => {
         setLoading(true);
@@ -387,50 +302,40 @@ export default function HomePage() {
             };
             flatten(fetchedCategories);
             setFlatCategories(flattened);
+            
+            // Initial request fetch
+            fetchRequests(null, true);
 
         } catch (err: any) {
-            console.error("Error on initial load: ", err);
-            const description = err.code === 'unavailable'
-                ? "خطا در اتصال به شبکه. لطفاً اینترنت خود را بررسی کنید."
-                : "مشکلی در بارگذاری اولیه پیش آمد.";
-            toast({ title: "خطا", description, variant: "destructive" });
+            toast({ title: "خطا", description: err.message, variant: "destructive" });
         }
     };
     fetchInitialData();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Effect for infinite scroll
   React.useEffect(() => {
     if (inView && !loading && hasMore) {
       fetchRequests(nextCursor);
     }
   }, [inView, loading, hasMore, nextCursor, fetchRequests]);
 
-  // Effect for filter changes
   React.useEffect(() => {
-      fetchRequests(null, true);
+    fetchRequests(null, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
-  // Effect to re-fetch bookmark statuses when user logs in/out
   React.useEffect(() => {
     const fetchStatusForExistingRequests = async () => {
         if (userProfile && requests.length > 0) {
-            try {
-                const requestIds = requests.map(r => r.id);
-                const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
-                setBookmarkStatus(statuses);
-            } catch (error) {
-                console.error("Failed to get bookmark statuses:", error);
-                // Silently fail is okay for this non-critical feature.
-            }
+            const requestIds = requests.map(r => r.id);
+            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+            setBookmarkStatus(statuses);
         } else if (!userProfile) {
             setBookmarkStatus({});
         }
     };
     fetchStatusForExistingRequests();
-  // This dependency array is correct now; it runs when user changes or when the initial set of requests is loaded.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userProfile]);
   
@@ -454,15 +359,12 @@ export default function HomePage() {
         ...prev,
         category: 'all',
         sort: 'newest',
-        q: '',
         specificFilters: {},
     }));
   }
 
   const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + 
                              Object.values(filters.specificFilters || {}).filter(Boolean).length;
-  
-  const hasActiveFilters = activeFilterCount > 0 || !!filters.q;
   
   const handleNotifClick = async () => {
     if (!userProfile) {
@@ -477,7 +379,6 @@ export default function HomePage() {
         toast({
             title: "راهنمایی",
             description: "ابتدا حداقل یک فیلتر (دسته و...) را انتخاب کنید، سپس برای آن اعلان بسازید.",
-            variant: "default"
         });
         return;
     }
@@ -498,10 +399,7 @@ export default function HomePage() {
         });
 
     } catch (err: any) {
-        const description = err.code === 'unavailable'
-            ? "اتصال به سرور برقرار نشد."
-            : err.message || "مشکلی در ثبت اعلان پیش آمد.";
-        toast({ title: "خطا", description, variant: "destructive" });
+        toast({ title: "خطا", description: err.message, variant: "destructive" });
     } finally {
         setIsNotifSubscribing(false);
     }
@@ -538,7 +436,6 @@ export default function HomePage() {
 
   return (
     <div dir="rtl">
-      {/* Filter Bar */}
       <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
             <div className="flex items-center gap-2 overflow-x-auto py-2 flex-grow">
@@ -561,7 +458,6 @@ export default function HomePage() {
                 
                 <Separator orientation="vertical" className="h-8 mx-1" />
 
-                {/* Active Filters Display */}
                 {filters.category !== 'all' && (
                     <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
                         دسته: {flatCategories.find(c => c.value === filters.category)?.name.replace(/— /g, '')}
@@ -571,7 +467,6 @@ export default function HomePage() {
                     </Badge>
                 )}
                 
-                 {/* Dynamic Specific Filters */}
                  {selectedCategory?.specificFields?.map((field: FormFieldDefinition) => (
                     <div key={field.name} className="shrink-0">
                         {field.type === 'select' ? (
@@ -597,7 +492,7 @@ export default function HomePage() {
                     </div>
                 ))}
                 
-                {hasActiveFilters && (
+                {activeFilterCount > 0 && (
                   <Button variant="ghost" size="sm" className="text-xs rounded-full" onClick={clearAllFilters}>پاک کردن همه</Button>
                 )}
 

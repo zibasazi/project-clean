@@ -3,7 +3,7 @@ import { getUserProfileByUsername, getUserRequests } from '@/app/actions';
 import { notFound } from 'next/navigation';
 import type { Metadata, ResolvingMetadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft, User, Package, AtSign, Loader2 } from 'lucide-react';
+import { ArrowLeft, User, Package, AtSign, Rocket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -61,10 +61,10 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
                 </div>
                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                     {request.jumps > 0 && (
-                         <div className="flex items-center text-xs text-amber-600 dark:text-amber-400 gap-1">
-                            {/* <Rocket className="h-4 w-4" /> */}
-                            <span>{request.jumps}</span>
-                        </div>
+                         <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-400 gap-1 text-xs">
+                            <Rocket className="h-3 w-3" />
+                            <span>{request.jumps} پرش</span>
+                        </Badge>
                     )}
                     {statusBadgeMap[request.status] || null} 
                 </div>
@@ -106,7 +106,6 @@ export default async function PublicProfilePage({ params }: PageProps) {
     }
 
     const userRequests = await getUserRequests(userProfile.uid);
-    // Only show approved requests on public profile
     const approvedRequests = userRequests.filter(req => req.status === 'approved');
 
     return (
@@ -149,7 +148,6 @@ export default async function PublicProfilePage({ params }: PageProps) {
                         <Separator className="my-2 bg-border/50" />
                         <ul className="list-disc list-inside text-sm text-muted-foreground space-y-2 pt-2">
                             <li>عضو از: {new Date(userProfile.createdAt).toLocaleDateString('fa-IR')}</li>
-                            {/* Add other public info here in the future, e.g. average rating */}
                         </ul>
                     </CardContent>
                 </Card>
@@ -161,5 +159,4 @@ export default async function PublicProfilePage({ params }: PageProps) {
     );
 }
 
-// Revalidate data every 5 minutes
 export const revalidate = 300;
