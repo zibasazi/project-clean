@@ -69,11 +69,11 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     if (category && category !== 'all') {
       // TECHNICAL COMPROMISE: To avoid a composite index on (status, category),
-      // we query ONLY by category and then filter for 'approved' status on the client.
-      // This prevents a crash but may result in pages with fewer than expected items.
-      queryConstraints.push(where('category', '>=', category));
-      queryConstraints.push(where('category', '<=', category + '\uf8ff'));
-      queryConstraints.push(orderBy('category'));
+      // we query using simple equality on category. This means parent categories
+      // will not show posts from sub-categories, but it allows for timestamp sorting
+      // without a complex index. Status is filtered on the client.
+      queryConstraints.push(where('category', '==', category));
+      queryConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
       applyClientSideStatusFilter = true;
     } else {
       // For all other queries (homepage, location filter), we can filter by status on the server.
@@ -84,8 +84,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         // Note: No orderBy('timestamp') here to avoid index on (status, location, timestamp).
       } else {
         // Homepage.
-        // Note: No orderBy('timestamp') here to avoid index on (status, timestamp).
-        // The `sort` parameter is ignored as a technical compromise.
+        queryConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
       }
     }
 
