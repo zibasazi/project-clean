@@ -30,6 +30,7 @@ import type { Category, Province, City } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
 
 const PAGE_SIZE = 15;
+const FILTER_RESULT_LIMIT = 50; // When filtering, get a larger, single batch of results.
 
 const FilterSchema = z.object({
   lastDocId: z.string().optional().nullable(),
@@ -55,39 +56,45 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     }
     const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
 
-    let queryConstraints: QueryConstraint[] = [];
-    let filterStatusOnClient = false;
-
     const isFilteringByCategory = category && category !== 'all';
     const isFilteringByLocation = location && location !== 'کل ایران';
+    const isFiltering = isFilteringByCategory || isFilteringByLocation;
 
-    // To avoid needing a composite index for every combination of filters,
-    // we make a trade-off. When filtering, we fetch all statuses and
-    // filter for 'approved' on the client. This prevents crashes.
-    if (isFilteringByCategory) {
-      queryConstraints.push(where('category', '==', category));
-      filterStatusOnClient = true;
-    } else if (isFilteringByLocation) {
-      queryConstraints.push(where('location', '==', location));
-      filterStatusOnClient = true;
-    } else {
-      queryConstraints.push(where('status', '==', 'approved'));
-    }
+    let dbQuery: Query;
 
-    // Sorting is always applied for a consistent user experience.
-    queryConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
-
-    let dbQuery: Query = query(requestsCollection, ...queryConstraints);
-
-    if (lastDocId) {
-      const lastDocRef = doc(db, 'requests', lastDocId);
-      const lastDocSnapshot = await getDoc(lastDocRef);
-      if (lastDocSnapshot.exists()) {
-        dbQuery = query(dbQuery, startAfter(lastDocSnapshot));
+    if (isFiltering) {
+      // --- Filtering Logic ---
+      // To prevent index errors, when filtering, we fetch a larger batch of documents
+      // without server-side sorting by timestamp, and then sort in memory.
+      // This means pagination (infinite scroll) is disabled when filters are active.
+      
+      let filterConstraints: QueryConstraint[] = [];
+      if (isFilteringByCategory) {
+        filterConstraints.push(where('category', '==', category));
       }
-    }
+      if (isFilteringByLocation) {
+        filterConstraints.push(where('location', '==', location));
+      }
+      // We don't add orderBy('timestamp') here to avoid needing composite indexes.
+      dbQuery = query(requestsCollection, ...filterConstraints, limit(FILTER_RESULT_LIMIT));
 
-    dbQuery = query(dbQuery, limit(PAGE_SIZE));
+    } else {
+      // --- Default Feed Logic (with pagination) ---
+      let queryConstraints: QueryConstraint[] = [];
+      queryConstraints.push(where('status', '==', 'approved'));
+      queryConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
+      
+      dbQuery = query(requestsCollection, ...queryConstraints);
+      
+      if (lastDocId) {
+        const lastDocRef = doc(db, 'requests', lastDocId);
+        const lastDocSnapshot = await getDoc(lastDocRef);
+        if (lastDocSnapshot.exists()) {
+          dbQuery = query(dbQuery, startAfter(lastDocSnapshot));
+        }
+      }
+      dbQuery = query(dbQuery, limit(PAGE_SIZE));
+    }
 
     const querySnapshot = await getDocs(dbQuery);
 
@@ -100,21 +107,20 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         specifics: data.specifics || {},
       } as RequestData;
     });
+    
+    let requests = allFetchedRequests;
+    if (isFiltering) {
+      // When filtering, we manually filter for approved status and sort in memory.
+      requests = allFetchedRequests.filter((req) => req.status === 'approved');
+      requests.sort((a, b) => sort === 'newest' ? b.timestamp - a.timestamp : a.timestamp - b.timestamp);
+    }
 
-    // Apply client-side status filtering if necessary
-    const requests = filterStatusOnClient
-      ? allFetchedRequests.filter((req) => req.status === 'approved')
-      : allFetchedRequests;
-
-    const nextCursor =
-      querySnapshot.docs.length > 0
-        ? querySnapshot.docs[querySnapshot.docs.length - 1].id
-        : null;
-        
-    // hasMore logic might be slightly incorrect with client-side filtering, but it's an acceptable trade-off
-    const hasMore = querySnapshot.docs.length === PAGE_SIZE;
-
+    // When filtering, we don't paginate, so nextCursor is null and hasMore is false.
+    const nextCursor = isFiltering ? null : (querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null);
+    const hasMore = isFiltering ? false : querySnapshot.docs.length === PAGE_SIZE;
+    
     return { requests, nextCursor, hasMore };
+
   } catch (error: any) {
     console.error("Error in getRequests:", error);
     if (error.code === 'unavailable') {
@@ -127,6 +133,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     throw new Error("یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.");
   }
 }
+
 
 const SearchRequestSchema = z.object({
   query: z.string(),
