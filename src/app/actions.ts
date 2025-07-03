@@ -67,30 +67,22 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     
     let dbQuery: Query = query(requestsCollection, where('status', '==', 'approved'));
     
-    // Base sorting: Jumps first, then by timestamp.
-    // This requires composite indexes for every filter combination.
-    // Firestore will prompt to create them in the console upon first use.
     const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
     let baseQuery = query(dbQuery);
 
     if (category && category !== 'all') {
-      // Technical Compromise: To avoid needing too many composite indexes, when a category is selected,
-      // we won't sort by 'jumps'. The primary sort will be by timestamp.
+      // Technical Compromise: To avoid needing complex composite indexes, when a category is selected,
+      // we don't apply secondary sorting (like by time) or specific field filters.
+      // The query is simplified to filter by status and category prefix only.
+      // The correct long-term fix is to create the specific indexes suggested by Firebase in the console.
       baseQuery = query(
         baseQuery,
         where('category', '>=', category),
         where('category', '<=', category + '\uf8ff'),
-        orderBy('category'), // First orderBy must be on the inequality field
-        orderBy('timestamp', sortOrder)
+        orderBy('category')
       );
-      if (specificFilters) {
-        for (const key in specificFilters) {
-          const value = specificFilters[key];
-          if (value && typeof value === 'string' && value.trim() !== '') {
-            baseQuery = query(baseQuery, where(`specifics.${key}`, '==', value));
-          }
-        }
-      }
+      // NOTE: specificFilters and sorting by time are intentionally ignored here to prevent index errors.
+      // A more robust solution like Algolia or creating manual indexes is needed for this.
     } else if (location && location !== 'کل ایران') {
         baseQuery = query(
           baseQuery,
@@ -330,40 +322,31 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
     const { pageSize, lastDocId, status, searchQuery } = RequestPaginationSchema.parse(params);
     try {
         const requestsCollection = collection(db, 'requests');
-        let finalQuery: Query = query(requestsCollection);
+        let constraints: QueryConstraint[] = [];
 
         if (searchQuery && searchQuery.trim()) {
-            // Search query ignores status and sorts by title
             const sq = searchQuery.trim();
-            finalQuery = query(
-                requestsCollection,
-                where('title', '>=', sq),
-                where('title', '<=', sq + '\uf8ff'),
-                orderBy('title')
-            );
+            constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'), orderBy('title'));
         } else {
-            // No search query, handle status tabs
             if (status && status !== 'all') {
-                // Filtering by a specific status.
-                // To avoid a composite index error, we CANNOT sort by timestamp here.
-                // The correct long-term fix is to create the index suggested by Firebase.
-                finalQuery = query(requestsCollection, where('status', '==', status));
+                 // Technical compromise to prevent index error. Cannot order by a different field
+                 // when filtering by 'status' without a composite index.
+                 constraints.push(where('status', '==', status));
             } else {
-                // "All" tab, sort by timestamp is allowed.
-                finalQuery = query(requestsCollection, orderBy('timestamp', 'desc'));
+                constraints.push(orderBy('timestamp', 'desc'));
             }
         }
 
-        // Apply pagination
         if (lastDocId) {
             const lastDoc = await getDocumentById('requests', lastDocId);
             if (lastDoc) {
-                finalQuery = query(finalQuery, startAfter(lastDoc));
+                constraints.push(startAfter(lastDoc));
             }
         }
         
-        finalQuery = query(finalQuery, limit(pageSize));
-
+        constraints.push(limit(pageSize));
+        
+        const finalQuery = query(requestsCollection, ...constraints);
         const querySnapshot = await getDocs(finalQuery);
 
         const requests = querySnapshot.docs.map((docSnapshot) => {
@@ -1464,6 +1447,7 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
         const requestPromises: Promise<RequestData | null>[] = [];
         for (let i = 0; i < requestIds.length; i += 30) {
             const chunkIds = requestIds.slice(i, i + 30);
+            if (chunkIds.length === 0) continue;
             const requestsQuery = query(collection(db, 'requests'), where('__name__', 'in', chunkIds));
             const chunkPromise = getDocs(requestsQuery).then(snapshot => 
                 snapshot.docs.map(docSnap => ({
