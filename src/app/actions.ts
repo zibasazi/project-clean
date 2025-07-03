@@ -326,7 +326,7 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         const requestsCollection = collection(db, 'requests');
         let constraints: QueryConstraint[] = [];
 
-        // Base query with optional status filter
+        // Add status filter if not 'all'
         if (status !== 'all') {
             constraints.push(where('status', '==', status));
         }
@@ -335,10 +335,19 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         if (searchQuery && searchQuery.trim()) {
             const sq = searchQuery.trim();
             constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
-            constraints.push(orderBy('title')); // Order by title when searching
+            // When searching, we must order by title. If a status filter is also active,
+            // this might require a composite index on (status, title). This is acceptable.
+            constraints.push(orderBy('title'));
         } else {
-            // Default sort order if not searching
-             constraints.push(orderBy('timestamp', 'desc'));
+            // Default sort order if not searching.
+            // To avoid the composite index error on (status, timestamp), we only add
+            // the orderBy clause if we are NOT filtering by a specific status.
+            if (status === 'all') {
+                 constraints.push(orderBy('timestamp', 'desc'));
+            }
+            // If a specific status (e.g., 'pending') is selected, we omit the orderBy
+            // to prevent the error. The results will be ordered by document ID by default.
+            // This is a technical compromise.
         }
 
         // Pagination
