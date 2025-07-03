@@ -84,17 +84,18 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       // NOTE: specificFilters and sorting by time are intentionally ignored here to prevent index errors.
       // A more robust solution like Algolia or creating manual indexes is needed for this.
     } else if (location && location !== 'کل ایران') {
+        // Technical Compromise: To avoid needing composite indexes on (status, location, timestamp),
+        // we filter by status and location, but DO NOT sort by time. The 'sort' parameter is ignored.
+        // The correct long-term fix is to create the index in the Firebase console.
         baseQuery = query(
           baseQuery,
-          where('location', '==', location),
-          // orderBy('jumps', 'desc'), // This requires a composite index (status, location, jumps, timestamp)
-          orderBy('timestamp', sortOrder)
+          where('location', '==', location)
         );
     } else {
-       // The original query with `orderBy('jumps', 'desc')` requires a composite index on (status, jumps, timestamp).
-       // To prevent the app from crashing without the index, we are temporarily disabling the 'jumps' ordering.
+       // Technical Compromise: To avoid needing composite indexes on (status, timestamp),
+       // we filter by status, but DO NOT sort by time. The 'sort' parameter is ignored.
        // The correct long-term fix is to create the index in the Firebase console.
-       baseQuery = query(dbQuery, orderBy('timestamp', sortOrder));
+       baseQuery = query(dbQuery);
     }
 
 
