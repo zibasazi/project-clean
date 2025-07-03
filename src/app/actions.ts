@@ -132,8 +132,8 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     return { requests, nextCursor, hasMore };
   } catch (error) {
-    console.error("⛔️ Firestore connection failed. Please check your Firebase project setup and security rules. Error:", error);
-    return { requests: [], nextCursor: null, hasMore: false };
+    console.error("⛔️ Firestore connection failed. Please check your Firebase project setup and security rules. Error in getRequests:", error);
+    throw error;
   }
 }
 
@@ -174,7 +174,7 @@ export async function searchRequests(params: z.infer<typeof SearchRequestSchema>
     return requests;
   } catch (error) {
     console.error("⛔️ Error searching requests:", error);
-    return [];
+    throw error;
   }
 }
 
@@ -206,7 +206,7 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
         return requests;
     } catch (error) {
         console.error("Error fetching user requests:", error);
-        return []; // Return empty array on error
+        throw error;
     }
 }
 
@@ -238,12 +238,7 @@ export async function getAdminDashboardStats(): Promise<{
     };
   } catch (error) {
     console.error("Error getting admin dashboard stats:", error);
-    return {
-      totalRequests: 0,
-      totalUsers: 0,
-      activeRequests: 0,
-      pendingRequests: 0,
-    };
+    throw error;
   }
 }
 
@@ -301,7 +296,7 @@ export async function getUsers(params: GetUsersParams): Promise<{
         return { users, nextCursor, hasMore };
     } catch (error) {
         console.error("Error fetching users:", error);
-        return { users: [], nextCursor: null, hasMore: false };
+        throw error;
     }
 }
 
@@ -383,7 +378,7 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         return { requests, nextCursor, hasMore };
     } catch (error) {
         console.error("Error fetching admin requests:", error);
-        return { requests: [], nextCursor: null, hasMore: false };
+        throw error;
     }
 }
 
@@ -845,7 +840,7 @@ export async function getCategories(): Promise<Category[]> {
     return nestedCategories;
   } catch (error) {
     console.error("Error fetching categories:", error);
-    return [];
+    throw error;
   }
 }
 
@@ -1088,7 +1083,7 @@ export async function getLocations(): Promise<Province[]> {
     return provinces;
   } catch (error) {
     console.error("Error fetching locations:", error);
-    return [];
+    throw error;
   }
 }
 
@@ -1368,7 +1363,7 @@ export async function getUserNotificationSubscriptions(userId: string): Promise<
         return subscribedCategories;
     } catch (error) {
         console.error("Error fetching user notification subscriptions:", error);
-        return [];
+        throw error;
     }
 }
 
@@ -1399,7 +1394,7 @@ export async function getUserProfileByUsername(username: string): Promise<UserPr
 
     } catch (error) {
         console.error("Error fetching user profile by username:", error);
-        return null;
+        throw error;
     }
 }
 
@@ -1489,7 +1484,7 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
         return orderedRequests;
     } catch (error) {
         console.error("Error fetching bookmarked requests:", error);
-        return [];
+        throw error;
     }
 }
 
@@ -1626,7 +1621,7 @@ export async function getReportsForAdmin(): Promise<ReportData[]> {
         return reports;
     } catch (error) {
         console.error("Error fetching reports for admin:", error);
-        return [];
+        throw error;
     }
 }
 
