@@ -64,54 +64,46 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     }
     const { lastDocId, category, location, sort, q, specificFilters } = validatedParams.data;
 
-    
-    let dbQuery: Query = query(requestsCollection, where('status', '==', 'approved'));
-    
-    const sortOrder = sort === 'oldest' ? 'asc' : 'desc';
-    let baseQuery = query(dbQuery);
+    let queryConstraints: QueryConstraint[] = [];
+    let applyClientSideStatusFilter = false;
 
     if (category && category !== 'all') {
-      // Technical Compromise: To avoid needing complex composite indexes, when a category is selected,
-      // we don't apply secondary sorting (like by time) or specific field filters.
-      // The query is simplified to filter by status and category prefix only.
-      // The correct long-term fix is to create the specific indexes suggested by Firebase in the console.
-      baseQuery = query(
-        baseQuery,
-        where('category', '>=', category),
-        where('category', '<=', category + '\uf8ff'),
-        orderBy('category')
-      );
-      // NOTE: specificFilters and sorting by time are intentionally ignored here to prevent index errors.
-      // A more robust solution like Algolia or creating manual indexes is needed for this.
-    } else if (location && location !== 'کل ایران') {
-        // Technical Compromise: To avoid needing composite indexes on (status, location, timestamp),
-        // we filter by status and location, but DO NOT sort by time. The 'sort' parameter is ignored.
-        // The correct long-term fix is to create the index in the Firebase console.
-        baseQuery = query(
-          baseQuery,
-          where('location', '==', location)
-        );
+      // TECHNICAL COMPROMISE: To avoid a composite index on (status, category),
+      // we query ONLY by category and then filter for 'approved' status on the client.
+      // This prevents a crash but may result in pages with fewer than expected items.
+      queryConstraints.push(where('category', '>=', category));
+      queryConstraints.push(where('category', '<=', category + '\uf8ff'));
+      queryConstraints.push(orderBy('category'));
+      applyClientSideStatusFilter = true;
     } else {
-       // Technical Compromise: To avoid needing composite indexes on (status, timestamp),
-       // we filter by status, but DO NOT sort by time. The 'sort' parameter is ignored.
-       // The correct long-term fix is to create the index in the Firebase console.
-       baseQuery = query(dbQuery);
+      // For all other queries (homepage, location filter), we can filter by status on the server.
+      queryConstraints.push(where('status', '==', 'approved'));
+
+      if (location && location !== 'کل ایران') {
+        queryConstraints.push(where('location', '==', location));
+        // Note: No orderBy('timestamp') here to avoid index on (status, location, timestamp).
+      } else {
+        // Homepage.
+        // Note: No orderBy('timestamp') here to avoid index on (status, timestamp).
+        // The `sort` parameter is ignored as a technical compromise.
+      }
     }
 
+    let dbQuery: Query = query(requestsCollection, ...queryConstraints);
 
     if (lastDocId) {
       const lastDocRef = doc(db, 'requests', lastDocId);
       const lastDocSnapshot = await getDoc(lastDocRef);
       if (lastDocSnapshot.exists()) {
-        baseQuery = query(baseQuery, startAfter(lastDocSnapshot));
+        dbQuery = query(dbQuery, startAfter(lastDocSnapshot));
       }
     }
 
-    dbQuery = query(baseQuery, limit(PAGE_SIZE));
+    dbQuery = query(dbQuery, limit(PAGE_SIZE));
 
     const querySnapshot = await getDocs(dbQuery);
 
-    const requests = querySnapshot.docs.map((docSnapshot) => {
+    let requests = querySnapshot.docs.map((docSnapshot) => {
       const data = docSnapshot.data();
       return {
         ...data,
@@ -121,11 +113,15 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       } as RequestData;
     });
 
+    if (applyClientSideStatusFilter) {
+      requests = requests.filter(req => req.status === 'approved');
+    }
+
     const nextCursor =
       querySnapshot.docs.length > 0
         ? querySnapshot.docs[querySnapshot.docs.length - 1].id
         : null;
-    const hasMore = requests.length === PAGE_SIZE;
+    const hasMore = querySnapshot.docs.length === PAGE_SIZE;
 
     return { requests, nextCursor, hasMore };
   } catch (error) {
