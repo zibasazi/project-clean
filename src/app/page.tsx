@@ -215,7 +215,6 @@ export default function HomePage() {
     fetchSubscriptions();
   }, [userProfile, toast]);
 
-
   const categoryIcons: { [key: string]: React.ElementType } = {
     'real-estate': HomeIcon, 'jobs': Briefcase, 'vehicles': Car, 'electronics': Laptop,
     'home-appliances': Lamp, 'services': Wrench, 'personal-items': Watch,
@@ -355,12 +354,12 @@ export default function HomePage() {
   };
   
   const clearAllFilters = () => {
-    setFilters(prev => ({
-        ...prev,
+    setFilters({
+        location: filters.location, // Keep location filter
         category: 'all',
         sort: 'newest',
         specificFilters: {},
-    }));
+    });
   }
 
   const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + 
@@ -461,7 +460,7 @@ export default function HomePage() {
                 {filters.category !== 'all' && (
                     <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
                         دسته: {flatCategories.find(c => c.value === filters.category)?.name.replace(/— /g, '')}
-                         <button onClick={() => setFilters(p => ({...p, category: 'all'}))} className="rounded-full hover:bg-foreground/10 p-0.5">
+                         <button onClick={() => setFilters(p => ({...p, category: 'all', specificFilters: {}}))} className="rounded-full hover:bg-foreground/10 p-0.5">
                             <X className="w-3.5 h-3.5" />
                         </button>
                     </Badge>

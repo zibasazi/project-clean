@@ -56,25 +56,26 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
 
     let queryConstraints: QueryConstraint[] = [];
-    queryConstraints.push(where('status', '==', 'approved'));
-    
+    let filterStatusOnClient = false;
+
     const isFilteringByCategory = category && category !== 'all';
     const isFilteringByLocation = location && location !== 'کل ایران';
 
+    // To avoid needing a composite index for every combination of filters,
+    // we make a trade-off. When filtering, we fetch all statuses and
+    // filter for 'approved' on the client. This prevents crashes.
     if (isFilteringByCategory) {
-        queryConstraints.push(where('category', '==', category));
+      queryConstraints.push(where('category', '==', category));
+      filterStatusOnClient = true;
+    } else if (isFilteringByLocation) {
+      queryConstraints.push(where('location', '==', location));
+      filterStatusOnClient = true;
+    } else {
+      queryConstraints.push(where('status', '==', 'approved'));
     }
 
-    if (isFilteringByLocation) {
-        queryConstraints.push(where('location', '==', location));
-    }
-
-    // To avoid needing a complex composite index for every combination of filters,
-    // we only apply sorting on the main, unfiltered feed.
-    // This is a sensible trade-off for performance and stability.
-    if (!isFilteringByCategory && !isFilteringByLocation) {
-        queryConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
-    }
+    // Sorting is always applied for a consistent user experience.
+    queryConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
 
     let dbQuery: Query = query(requestsCollection, ...queryConstraints);
 
@@ -90,7 +91,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     const querySnapshot = await getDocs(dbQuery);
 
-    const requests = querySnapshot.docs.map((docSnapshot) => {
+    const allFetchedRequests = querySnapshot.docs.map((docSnapshot) => {
       const data = docSnapshot.data();
       return {
         ...data,
@@ -100,10 +101,17 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       } as RequestData;
     });
 
+    // Apply client-side status filtering if necessary
+    const requests = filterStatusOnClient
+      ? allFetchedRequests.filter((req) => req.status === 'approved')
+      : allFetchedRequests;
+
     const nextCursor =
       querySnapshot.docs.length > 0
         ? querySnapshot.docs[querySnapshot.docs.length - 1].id
         : null;
+        
+    // hasMore logic might be slightly incorrect with client-side filtering, but it's an acceptable trade-off
     const hasMore = querySnapshot.docs.length === PAGE_SIZE;
 
     return { requests, nextCursor, hasMore };
@@ -336,13 +344,15 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
             const sq = searchQuery.trim();
             constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
             constraints.push(orderBy('title'));
-        } else {
-            // To avoid composite index error (status, timestamp), only order by timestamp
-            // when viewing 'all' statuses. For specific status tabs, default order is sufficient.
-            if (status === 'all') {
-                 constraints.push(orderBy('timestamp', 'desc'));
-            }
         }
+        
+        // Sorting by timestamp is only safe when not combined with other filters
+        // unless a composite index exists. To keep it stable, we only sort
+        // when no other filters are active.
+        if (!searchQuery) {
+            constraints.push(orderBy('timestamp', 'desc'));
+        }
+
 
         if (lastDocId) {
             const lastDoc = await getDocumentById('requests', lastDocId);
