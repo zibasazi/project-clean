@@ -12,6 +12,7 @@ import { Separator } from './ui/separator';
 import { SheetTitle } from './ui/sheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useFilters } from '@/contexts/FilterContext';
 
 interface CategorySelectorProps {
   isDesktop: boolean;
@@ -29,6 +30,7 @@ const DesktopView = ({
 }: Omit<CategorySelectorProps, 'isDesktop'>) => {
     const [activeCol1, setActiveCol1] = React.useState<Category | null>(null);
     const [activeCol2, setActiveCol2] = React.useState<Category | null>(null);
+    const { setFilters } = useFilters();
     const router = useRouter();
 
     React.useEffect(() => {
@@ -44,23 +46,20 @@ const DesktopView = ({
         if (onSelect) {
             onSelect(category);
         } else {
-            router.push(`/category/${category.slug}`);
+            setFilters(prev => ({ ...prev, category: category.value, specificFilters: {} }));
             onClose();
         }
     }
 
     const handleAllClick = (category?: Category | null) => {
         if (onSelect) {
-             if(category) {
+            if(category) {
                 onSelect(category)
-             } else {
-                // If selecting "All", it should deselect any category.
-                // We handle this by passing a mock category object.
+            } else {
                 onSelect({id: 'all', name: 'همه دسته‌بندی‌ها', slug: 'all', value: 'all', label: 'همه دسته‌بندی‌ها'});
-             }
+            }
         } else {
-            const path = category ? `/category/${category.slug}` : `/`;
-            router.push(path);
+            setFilters(prev => ({ ...prev, category: category ? category.value : 'all', specificFilters: {} }));
             onClose();
         }
     };
@@ -74,28 +73,25 @@ const DesktopView = ({
         hasSub: boolean,
     }) => {
         const Icon = categoryIcons[category.slug] || Dot;
-        const Wrapper = onSelect ? 'div' : Link;
-        const props = onSelect ? { onClick: () => onClick(category) } : { href: `/category/${category.slug}`, onClick: onClose };
-
+        
         return (
-            <Wrapper {...props}>
-                <div
-                    role="button"
-                    tabIndex={0}
-                    className={cn(
-                        "flex w-full items-center justify-between h-10 px-3 rounded-md cursor-pointer",
-                        isActive ? "bg-muted font-semibold" : "hover:bg-muted/50"
-                    )}
-                    onMouseEnter={onHover}
-                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick(category)}
-                >
-                    <div className="flex items-center gap-3 overflow-hidden">
-                        <Icon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
-                        <span className="truncate">{category.name}</span>
-                    </div>
-                    {hasSub && <ChevronLeft className="h-4 w-4 flex-shrink-0" />}
+            <div
+                role="button"
+                tabIndex={0}
+                className={cn(
+                    "flex w-full items-center justify-between h-10 px-3 rounded-md cursor-pointer",
+                    isActive ? "bg-muted font-semibold" : "hover:bg-muted/50"
+                )}
+                onMouseEnter={onHover}
+                onClick={() => onClick(category)}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick(category)}
+            >
+                <div className="flex items-center gap-3 overflow-hidden">
+                    <Icon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                    <span className="truncate">{category.name}</span>
                 </div>
-            </Wrapper>
+                {hasSub && <ChevronLeft className="h-4 w-4 flex-shrink-0" />}
+            </div>
         );
     };
 
@@ -214,7 +210,7 @@ const MobileView = ({
 }: Omit<CategorySelectorProps, 'isDesktop'>) => {
     const [history, setHistory] = React.useState<Category[][]>([nestedCategories]);
     const [direction, setDirection] = React.useState(1); // 1 for forward, -1 for back
-    const router = useRouter();
+    const { setFilters } = useFilters();
 
     const currentLevel = history[history.length - 1];
     
@@ -241,7 +237,7 @@ const MobileView = ({
              if (onSelect) {
                 onSelect(category);
             } else {
-                router.push(`/category/${category.slug}`);
+                setFilters(prev => ({ ...prev, category: category.value, specificFilters: {} }));
                 onClose();
             }
         }
@@ -257,22 +253,13 @@ const MobileView = ({
     }
     
     const handleSelectAll = () => {
-        if (parentCategory) {
-            if(onSelect) {
-                onSelect(parentCategory);
-            } else {
-                 router.push(`/category/${parentCategory.slug}`);
-                 onClose();
-            }
+        const categoryToSelect = parentCategory || {id: 'all', name: 'همه دسته‌بندی‌ها', slug: 'all', value: 'all', label: 'همه دسته‌بندی‌ها'};
+
+        if (onSelect) {
+            onSelect(categoryToSelect);
         } else {
-           if (!onSelect) {
-                router.push('/');
-                onClose();
-           } else {
-               if(onSelect) {
-                  onSelect({id: 'all', name: 'همه دسته‌بندی‌ها', slug: 'all', value: 'all', label: 'همه دسته‌بندی‌ها'});
-               }
-           }
+            setFilters(prev => ({ ...prev, category: categoryToSelect.value, specificFilters: {} }));
+            onClose();
         }
     };
 
