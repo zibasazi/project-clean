@@ -10,6 +10,7 @@ import { AuthModalProvider } from '@/contexts/AuthModalContext';
 import { AuthModal } from '@/components/auth-modal';
 import { ThemeProvider } from '@/contexts/theme-provider';
 import { BGPattern } from '@/components/ui/bg-pattern';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -67,19 +68,21 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <AuthProvider>
-            <AuthModalProvider>
-              <FilterProvider>
-                <div className="relative flex min-h-screen flex-col">
-                  <BGPattern variant="dots" size={40} fill="hsl(var(--border))" mask="fade-y" className="opacity-50 fixed" />
-                  <Header />
-                  <main className="flex-1">{children}</main>
-                </div>
-                <Toaster />
-                <AuthModal />
-              </FilterProvider>
-            </AuthModalProvider>
-          </AuthProvider>
+          <TooltipProvider delayDuration={100}>
+            <AuthProvider>
+              <AuthModalProvider>
+                <FilterProvider>
+                  <div className="relative flex min-h-screen flex-col">
+                    <BGPattern variant="dots" size={40} fill="hsl(var(--border))" mask="fade-y" className="opacity-50 fixed" />
+                    <Header />
+                    <main className="flex-1">{children}</main>
+                  </div>
+                  <Toaster />
+                  <AuthModal />
+                </FilterProvider>
+              </AuthModalProvider>
+            </AuthProvider>
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { toggleBookmark } from '@/app/actions';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 interface BookmarkButtonProps {
   requestId: string;
@@ -79,46 +79,44 @@ export function BookmarkButton({ requestId, initialState, className }: BookmarkB
   const tooltipText = isBookmarked ? "حذف از علاقه‌مندی‌ها" : "افزودن به علاقه‌مندی‌ها";
 
   return (
-    <TooltipProvider delayDuration={200}>
-        <Tooltip>
-            <TooltipTrigger asChild>
-                <Button
-                variant="ghost"
-                size="icon"
-                onClick={handleClick}
-                disabled={isLoading}
-                aria-pressed={isBookmarked}
-                aria-label={tooltipText}
-                className={cn("relative rounded-full", className)}
+    <Tooltip>
+        <TooltipTrigger asChild>
+            <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleClick}
+            disabled={isLoading}
+            aria-pressed={isBookmarked}
+            aria-label={tooltipText}
+            className={cn("relative rounded-full", className)}
+            >
+                <motion.div
+                    key={isBookmarked ? 'bookmarked' : 'not-bookmarked'}
+                    initial={animations.icon.initial}
+                    animate={animations.icon.animate}
+                    whileTap={animations.icon.tap}
+                    transition={{ type: "spring", stiffness: 400, damping: 15 }}
+                    className="relative flex items-center justify-center"
                 >
-                    <motion.div
-                        key={isBookmarked ? 'bookmarked' : 'not-bookmarked'}
-                        initial={animations.icon.initial}
-                        animate={animations.icon.animate}
-                        whileTap={animations.icon.tap}
-                        transition={{ type: "spring", stiffness: 400, damping: 15 }}
-                        className="relative flex items-center justify-center"
-                    >
-                        <Bookmark className={cn("transition-all duration-300", isBookmarked ? "text-primary fill-primary" : "text-muted-foreground/60")} size={20} />
-                        <AnimatePresence>
-                            {isBookmarked && (
-                            <motion.div
-                                className="absolute inset-0 rounded-full"
-                                style={{
-                                background:
-                                    "radial-gradient(circle, hsl(var(--primary) / 0.4) 0%, hsl(var(--primary) / 0) 80%)",
-                                }}
-                                {...animations.burst}
-                            />
-                            )}
-                        </AnimatePresence>
-                    </motion.div>
-                </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-                <p>{tooltipText}</p>
-            </TooltipContent>
-        </Tooltip>
-    </TooltipProvider>
+                    <Bookmark className={cn("transition-all duration-300", isBookmarked ? "text-primary fill-primary" : "text-muted-foreground/60")} size={20} />
+                    <AnimatePresence>
+                        {isBookmarked && (
+                        <motion.div
+                            className="absolute inset-0 rounded-full"
+                            style={{
+                            background:
+                                "radial-gradient(circle, hsl(var(--primary) / 0.4) 0%, hsl(var(--primary) / 0) 80%)",
+                            }}
+                            {...animations.burst}
+                        />
+                        )}
+                    </AnimatePresence>
+                </motion.div>
+            </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+            <p>{tooltipText}</p>
+        </TooltipContent>
+    </Tooltip>
   );
 }
