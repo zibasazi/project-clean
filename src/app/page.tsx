@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -143,7 +142,7 @@ function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, i
           </div>
            <BookmarkButton
               requestId={request.id}
-              initialState={bookmarkStatus[request.id] || false}
+              initialState={isBookmarkedInitial}
             />
         </CardFooter>
       </Card>
