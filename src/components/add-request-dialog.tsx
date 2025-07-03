@@ -327,7 +327,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
           <FormItem>
             <FormLabel>{fieldDef.label}</FormLabel>
             {fieldDef.type === 'select' ? (
-              <Select dir="rtl" onValueChange={field.onChange} defaultValue={field.value}>
+              <Select dir="rtl" onValueChange={field.onChange} value={field.value ?? ''}>
                 <FormControl>
                   <SelectTrigger>
                     <SelectValue placeholder={fieldDef.placeholder || 'انتخاب کنید...'} />
@@ -341,11 +341,11 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
               </Select>
             ) : fieldDef.type === 'textarea' ? (
               <FormControl>
-                <Textarea placeholder={fieldDef.placeholder} {...field} />
+                <Textarea placeholder={fieldDef.placeholder} {...field} value={field.value ?? ''}/>
               </FormControl>
             ) : (
               <FormControl>
-                <Input type={fieldDef.type} placeholder={fieldDef.placeholder} {...field} />
+                <Input type={fieldDef.type} placeholder={fieldDef.placeholder} {...field} value={field.value ?? ''}/>
               </FormControl>
             )}
             <FormMessage />
@@ -470,7 +470,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
                                 <FormItem>
                                     <FormLabel>عنوان نیازمندی</FormLabel>
                                     <FormControl>
-                                    <Input placeholder="مثلاً: خریدار فوری آپارتمان دو خوابه" {...field} />
+                                    <Input placeholder="مثلاً: خریدار فوری آپارتمان دو خوابه" {...field} value={field.value ?? ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -487,6 +487,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
                                         placeholder="تمام جزئیاتی که برای شما مهم است را اینجا بنویسید..."
                                         rows={5}
                                         {...field}
+                                        value={field.value ?? ''}
                                     />
                                     </FormControl>
                                     <FormMessage />
