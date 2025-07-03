@@ -298,8 +298,13 @@ export async function getUsers(params: GetUsersParams): Promise<{
 
 
 export async function updateUserRole(uid: string, role: 'admin' | 'user'): Promise<void> {
-    const userDocRef = doc(db, 'users', uid);
-    await updateDoc(userDocRef, { role });
+    try {
+        const userDocRef = doc(db, 'users', uid);
+        await updateDoc(userDocRef, { role });
+    } catch (error) {
+        console.error("Error updating user role:", error);
+        throw error;
+    }
 }
 
 const RequestPaginationSchema = z.object({
@@ -370,12 +375,22 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
 
 
 export async function deleteRequest(id: string): Promise<void> {
-    await deleteDoc(doc(db, 'requests', id));
+    try {
+        await deleteDoc(doc(db, 'requests', id));
+    } catch (error) {
+        console.error("Error deleting request:", error);
+        throw error;
+    }
 }
 
 export async function updateRequestStatus(id: string, status: 'approved' | 'rejected'): Promise<void> {
-  const requestDocRef = doc(db, 'requests', id);
-  await updateDoc(requestDocRef, { status });
+  try {
+    const requestDocRef = doc(db, 'requests', id);
+    await updateDoc(requestDocRef, { status });
+  } catch (error) {
+    console.error("Error updating request status:", error);
+    throw error;
+  }
 }
 
 
@@ -398,25 +413,30 @@ const CreateRequestSchema = z.object({
 
 
 export async function createRequest(data: z.infer<typeof CreateRequestSchema>): Promise<void> {
-    const validatedData = CreateRequestSchema.safeParse(data);
-    if (!validatedData.success) {
-        console.error("Invalid create request data:", validatedData.error);
-        // Throw a more user-friendly error
-        throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
-    }
-    
-    const { user, ...requestData } = validatedData.data;
+    try {
+        const validatedData = CreateRequestSchema.safeParse(data);
+        if (!validatedData.success) {
+            console.error("Invalid create request data:", validatedData.error);
+            // Throw a more user-friendly error
+            throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
+        }
+        
+        const { user, ...requestData } = validatedData.data;
 
-    await addDoc(collection(db, 'requests'), {
-        ...requestData,
-        userId: user.userId,
-        userName: user.userName,
-        username: user.username,
-        avatarImage: user.avatarImage || null,
-        avatarFallback: user.avatarFallback,
-        timestamp: serverTimestamp(),
-        status: 'pending', // New requests need approval
-    });
+        await addDoc(collection(db, 'requests'), {
+            ...requestData,
+            userId: user.userId,
+            userName: user.userName,
+            username: user.username,
+            avatarImage: user.avatarImage || null,
+            avatarFallback: user.avatarFallback,
+            timestamp: serverTimestamp(),
+            status: 'pending', // New requests need approval
+        });
+    } catch (error) {
+        console.error("Error creating request:", error);
+        throw error;
+    }
 }
 
 // --- CATEGORY ACTIONS ---
@@ -858,39 +878,44 @@ const CreateCategorySchema = z.object({
 });
 
 export async function createCategory(data: z.infer<typeof CreateCategorySchema>): Promise<void> {
-  const validatedData = CreateCategorySchema.safeParse(data);
-  if (!validatedData.success) {
-    throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
-  }
-  
-  const { name, slug, parentId, description } = validatedData.data;
-
-  let finalSlug = slug;
-  if (parentId && parentId !== 'none') {
-    const parentDoc = await getDoc(doc(db, 'categories', parentId));
-    if (parentDoc.exists()) {
-      const parentSlug = parentDoc.data().slug;
-      finalSlug = `${parentSlug}-${slug}`;
-    } else {
-      throw new Error('دسته والد انتخاب شده معتبر نیست.');
+  try {
+    const validatedData = CreateCategorySchema.safeParse(data);
+    if (!validatedData.success) {
+      throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
     }
+    
+    const { name, slug, parentId, description } = validatedData.data;
+
+    let finalSlug = slug;
+    if (parentId && parentId !== 'none') {
+      const parentDoc = await getDoc(doc(db, 'categories', parentId));
+      if (parentDoc.exists()) {
+        const parentSlug = parentDoc.data().slug;
+        finalSlug = `${parentSlug}-${slug}`;
+      } else {
+        throw new Error('دسته والد انتخاب شده معتبر نیست.');
+      }
+    }
+    
+    const slugQuery = query(categoryCollection, where('slug', '==', finalSlug));
+    const slugSnapshot = await getDocs(slugQuery);
+    if (!slugSnapshot.empty) {
+      throw new Error('این نامک قبلاً در این مسیر استفاده شده است.');
+    }
+    
+    await addDoc(categoryCollection, {
+      name: name,
+      label: name, 
+      value: finalSlug, 
+      slug: finalSlug,
+      parentId: parentId || null,
+      description: description || null,
+      specificFields: [], 
+    });
+  } catch (error) {
+      console.error("Error creating category:", error);
+      throw error;
   }
-  
-  const slugQuery = query(categoryCollection, where('slug', '==', finalSlug));
-  const slugSnapshot = await getDocs(slugQuery);
-  if (!slugSnapshot.empty) {
-    throw new Error('این نامک قبلاً در این مسیر استفاده شده است.');
-  }
-  
-  await addDoc(categoryCollection, {
-    name: name,
-    label: name, 
-    value: finalSlug, 
-    slug: finalSlug,
-    parentId: parentId || null,
-    description: description || null,
-    specificFields: [], 
-  });
 }
 
 const UpdateCategorySchema = CreateCategorySchema.extend({
@@ -898,84 +923,94 @@ const UpdateCategorySchema = CreateCategorySchema.extend({
 });
 
 export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>): Promise<void> {
-  const validatedData = UpdateCategorySchema.safeParse(data);
-  if (!validatedData.success) {
-    throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
-  }
-  
-  const { id, name, slug, parentId, description } = validatedData.data;
-  
-  const docRef = doc(db, 'categories', id);
-  const docSnap = await getDoc(docRef);
-  if (!docSnap.exists()) {
-    throw new Error('دسته مورد نظر برای ویرایش یافت نشد.');
-  }
-  const oldData = docSnap.data() as Category;
-  
-  // 1. Calculate the new full slug
-  let newFinalSlug = slug;
-  if (parentId && parentId !== 'none') {
-    if (parentId === id) {
-        throw new Error('یک دسته‌بندی نمی‌تواند والد خودش باشد.');
+  try {
+    const validatedData = UpdateCategorySchema.safeParse(data);
+    if (!validatedData.success) {
+      throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
     }
-    const parentDoc = await getDoc(doc(db, 'categories', parentId));
-    if (parentDoc.exists()) {
-      const parentSlug = parentDoc.data().slug;
-      newFinalSlug = `${parentSlug}-${slug}`;
-    } else {
-      throw new Error('دسته والد انتخاب شده معتبر نیست.');
+    
+    const { id, name, slug, parentId, description } = validatedData.data;
+    
+    const docRef = doc(db, 'categories', id);
+    const docSnap = await getDoc(docRef);
+    if (!docSnap.exists()) {
+      throw new Error('دسته مورد نظر برای ویرایش یافت نشد.');
     }
-  }
-
-  // 2. Check for slug uniqueness if it has changed
-  if (newFinalSlug !== oldData.slug) {
-      const slugQuery = query(categoryCollection, where('slug', '==', newFinalSlug));
-      const slugSnapshot = await getDocs(slugQuery);
-      if (!slugSnapshot.empty) {
-          // It's okay if the found doc is the one we're editing, but this check is for a completely different doc.
-          const conflictingDoc = slugSnapshot.docs[0];
-          if (conflictingDoc.id !== id) {
-              throw new Error('این نامک قبلاً در این مسیر استفاده شده است.');
-          }
+    const oldData = docSnap.data() as Category;
+    
+    // 1. Calculate the new full slug
+    let newFinalSlug = slug;
+    if (parentId && parentId !== 'none') {
+      if (parentId === id) {
+          throw new Error('یک دسته‌بندی نمی‌تواند والد خودش باشد.');
       }
-  }
-  
-  const batch = writeBatch(db);
-
-  // 3. Update the category itself
-  batch.update(docRef, {
-    name: name,
-    label: name,
-    value: newFinalSlug,
-    slug: newFinalSlug,
-    parentId: parentId || null,
-    description: description || null,
-  });
-  
-  // 4. If slug has changed, update all descendants
-  if (newFinalSlug !== oldData.slug) {
-      const descendantsQuery = query(categoryCollection, where('slug', '>=', oldData.slug), where('slug', '<', oldData.slug + '\uf8ff'));
-      const descendantsSnapshot = await getDocs(descendantsQuery);
-
-      for (const childDoc of descendantsSnapshot.docs) {
-          if (childDoc.id === id) continue; // Skip the document we just updated
-          const childData = childDoc.data();
-          // Replace the old prefix with the new prefix
-          const newChildSlug = childData.slug.replace(oldData.slug, newFinalSlug);
-          batch.update(childDoc.ref, { slug: newChildSlug, value: newChildSlug });
+      const parentDoc = await getDoc(doc(db, 'categories', parentId));
+      if (parentDoc.exists()) {
+        const parentSlug = parentDoc.data().slug;
+        newFinalSlug = `${parentSlug}-${slug}`;
+      } else {
+        throw new Error('دسته والد انتخاب شده معتبر نیست.');
       }
-  }
+    }
 
-  await batch.commit();
+    // 2. Check for slug uniqueness if it has changed
+    if (newFinalSlug !== oldData.slug) {
+        const slugQuery = query(categoryCollection, where('slug', '==', newFinalSlug));
+        const slugSnapshot = await getDocs(slugQuery);
+        if (!slugSnapshot.empty) {
+            // It's okay if the found doc is the one we're editing, but this check is for a completely different doc.
+            const conflictingDoc = slugSnapshot.docs[0];
+            if (conflictingDoc.id !== id) {
+                throw new Error('این نامک قبلاً در این مسیر استفاده شده است.');
+            }
+        }
+    }
+    
+    const batch = writeBatch(db);
+
+    // 3. Update the category itself
+    batch.update(docRef, {
+      name: name,
+      label: name,
+      value: newFinalSlug,
+      slug: newFinalSlug,
+      parentId: parentId || null,
+      description: description || null,
+    });
+    
+    // 4. If slug has changed, update all descendants
+    if (newFinalSlug !== oldData.slug) {
+        const descendantsQuery = query(categoryCollection, where('slug', '>=', oldData.slug), where('slug', '<', oldData.slug + '\uf8ff'));
+        const descendantsSnapshot = await getDocs(descendantsQuery);
+
+        for (const childDoc of descendantsSnapshot.docs) {
+            if (childDoc.id === id) continue; // Skip the document we just updated
+            const childData = childDoc.data();
+            // Replace the old prefix with the new prefix
+            const newChildSlug = childData.slug.replace(oldData.slug, newFinalSlug);
+            batch.update(childDoc.ref, { slug: newChildSlug, value: newChildSlug });
+        }
+    }
+
+    await batch.commit();
+  } catch (error) {
+      console.error("Error updating category:", error);
+      throw error;
+  }
 }
 
 export async function deleteCategory(id: string): Promise<void> {
-    const childrenQuery = query(categoryCollection, where('parentId', '==', id));
-    const childrenSnapshot = await getDocs(childrenQuery);
-    if (!childrenSnapshot.empty) {
-      throw new Error('نمی‌توانید دسته‌بندی‌ای که دارای فرزند است را حذف کنید.');
+    try {
+        const childrenQuery = query(categoryCollection, where('parentId', '==', id));
+        const childrenSnapshot = await getDocs(childrenQuery);
+        if (!childrenSnapshot.empty) {
+        throw new Error('نمی‌توانید دسته‌بندی‌ای که دارای فرزند است را حذف کنید.');
+        }
+        await deleteDoc(doc(db, 'categories', id));
+    } catch (error) {
+        console.error("Error deleting category:", error);
+        throw error;
     }
-    await deleteDoc(doc(db, 'categories', id));
 }
 
 
@@ -1037,76 +1072,82 @@ export async function getLocations(): Promise<Province[]> {
 }
 
 export async function addProvince(name: string): Promise<void> {
-    await addDoc(locationsCollection, { name, type: 'province' });
+    try {
+        await addDoc(locationsCollection, { name, type: 'province' });
+    } catch (error) {
+        console.error("Error adding province:", error);
+        throw error;
+    }
 }
 
 export async function addCity(provinceId: string, name: string): Promise<void> {
-    const citiesColRef = collection(db, `locations/${provinceId}/cities`);
-    await addDoc(citiesColRef, { name });
+    try {
+        const citiesColRef = collection(db, `locations/${provinceId}/cities`);
+        await addDoc(citiesColRef, { name });
+    } catch (error) {
+        console.error("Error adding city:", error);
+        throw error;
+    }
 }
 
 export async function updateLocation(id: string, name: string): Promise<void> {
-    // This is a bit tricky since we don't know if it's a province or city.
-    // We can try to update it as a province first.
-    const provinceRef = doc(db, 'locations', id);
-    const provinceSnap = await getDoc(provinceRef);
+    try {
+        const provinceRef = doc(db, 'locations', id);
+        const provinceSnap = await getDoc(provinceRef);
 
-    if (provinceSnap.exists()) {
-        await updateDoc(provinceRef, { name });
-        return;
-    }
+        if (provinceSnap.exists()) {
+            await updateDoc(provinceRef, { name });
+            return;
+        }
+        
+        const allProvincesSnap = await getDocs(query(locationsCollection, where('type', '==', 'province')));
+        for (const pDoc of allProvincesSnap.docs) {
+            const cityRef = doc(db, `locations/${pDoc.id}/cities`, id);
+            const citySnap = await getDoc(cityRef);
+            if (citySnap.exists()) {
+                await updateDoc(cityRef, { name });
+                return;
+            }
+        }
     
-    // If not a province, we have to find which province it belongs to. This is inefficient.
-    // A better data model would store cities in the same collection with a provinceId field.
-    // For now, the UI should handle passing the provinceId for city updates.
-    // This server action assumes the UI will call a more specific update function if needed.
-    // For simplicity, we'll just update the top-level collection.
-    // This logic is simplified based on the new UI which will determine the type.
-    
-    // The UI will likely call this for a province. For a city, it needs a different path.
-    // Let's find the city in all subcollections.
-    const allProvincesSnap = await getDocs(query(locationsCollection, where('type', '==', 'province')));
-    for (const pDoc of allProvincesSnap.docs) {
-         const cityRef = doc(db, `locations/${pDoc.id}/cities`, id);
-         const citySnap = await getDoc(cityRef);
-         if (citySnap.exists()) {
-             await updateDoc(cityRef, { name });
-             return;
-         }
+        throw new Error('موقعیت مورد نظر یافت نشد.');
+    } catch (error) {
+        console.error("Error updating location:", error);
+        throw error;
     }
-   
-    throw new Error('موقعیت مورد نظر یافت نشد.');
 }
 
 
 export async function deleteLocation(id: string): Promise<void> {
-    // Check if it's a province
-    const provinceRef = doc(db, 'locations', id);
-    const provinceSnap = await getDoc(provinceRef);
+    try {
+        const provinceRef = doc(db, 'locations', id);
+        const provinceSnap = await getDoc(provinceRef);
 
-    if (provinceSnap.exists()) {
-        // It's a province, check if it has cities
-        const citiesColRef = collection(db, `locations/${id}/cities`);
-        const citiesSnap = await getDocs(query(citiesColRef, limit(1)));
-        if (!citiesSnap.empty) {
-            throw new Error('نمی‌توانید استانی که دارای شهر است را حذف کنید.');
+        if (provinceSnap.exists()) {
+            const citiesColRef = collection(db, `locations/${id}/cities`);
+            const citiesSnap = await getDocs(query(citiesColRef, limit(1)));
+            if (!citiesSnap.empty) {
+                throw new Error('نمی‌توانید استانی که دارای شهر است را حذف کنید.');
+            }
+            await deleteDoc(provinceRef);
+            return;
         }
-        await deleteDoc(provinceRef);
-        return;
-    }
 
-    // If not a province, it must be a city. Find its parent province.
-    const allProvincesSnap = await getDocs(query(locationsCollection, where('type', '==', 'province')));
-    for (const pDoc of allProvincesSnap.docs) {
-         const cityRef = doc(db, `locations/${pDoc.id}/cities`, id);
-         const citySnap = await getDoc(cityRef);
-         if (citySnap.exists()) {
-             await deleteDoc(cityRef);
-             return;
-         }
+        const allProvincesSnap = await getDocs(query(locationsCollection, where('type', '==', 'province')));
+        for (const pDoc of allProvincesSnap.docs) {
+            const cityRef = doc(db, `locations/${pDoc.id}/cities`, id);
+            const citySnap = await getDoc(cityRef);
+            if (citySnap.exists()) {
+                await deleteDoc(cityRef);
+                return;
+            }
+        }
+        
+        throw new Error('موقعیت مورد نظر یافت نشد.');
+    } catch (error) {
+        console.error("Error deleting location:", error);
+        throw error;
     }
-    
-    throw new Error('موقعیت مورد نظر یافت نشد.');
 }
 
 
@@ -1145,7 +1186,7 @@ export async function getOrCreateChat(uid1: string, uid2: string): Promise<strin
         }
     } catch (error) {
         console.error("Error getting or creating chat:", error);
-        throw new Error("Could not initiate chat session.");
+        throw error;
     }
 }
 
@@ -1168,50 +1209,55 @@ const SendMessageSchema = z.object({
 type SendMessageData = z.infer<typeof SendMessageSchema>;
 
 export async function sendMessage(data: SendMessageData): Promise<{ messageId: string }> {
-    const validation = SendMessageSchema.safeParse(data);
-    if (!validation.success) {
-        throw new Error("Invalid message data.");
+    try {
+        const validation = SendMessageSchema.safeParse(data);
+        if (!validation.success) {
+            throw new Error("Invalid message data.");
+        }
+        
+        const { chatId, ...messageData } = validation.data;
+        
+        // Get user IDs from chatId to update their respective subcollections
+        const userIds = chatId.split('_');
+        if (userIds.length !== 2) {
+            throw new Error("Invalid chat ID format.");
+        }
+        const [uid1, uid2] = userIds;
+
+        const messagesColRef = collection(db, `chats/${chatId}/messages`);
+        const chatDocRef = doc(db, 'chats', chatId);
+        const user1ChatRef = doc(db, `users/${uid1}/chats`, chatId);
+        const user2ChatRef = doc(db, `users/${uid2}/chats`, chatId);
+
+        const batch = writeBatch(db);
+        const timestamp = serverTimestamp();
+        
+        // 1. Add new message to the messages subcollection
+        const newMessageRef = doc(messagesColRef);
+        batch.set(newMessageRef, {
+            ...messageData,
+            timestamp,
+        });
+
+        // 2. Prepare the lastMessage payload
+        const lastMessagePayload = {
+            text: messageData.text,
+            senderId: messageData.senderId,
+            timestamp,
+        };
+
+        // 3. Update last message on the main chat doc and both user-chat docs
+        batch.update(chatDocRef, { lastMessage: lastMessagePayload });
+        batch.update(user1ChatRef, { lastMessage: lastMessagePayload });
+        batch.update(user2ChatRef, { lastMessage: lastMessagePayload });
+
+        await batch.commit();
+
+        return { messageId: newMessageRef.id };
+    } catch (error) {
+        console.error("Error sending message:", error);
+        throw error;
     }
-    
-    const { chatId, ...messageData } = validation.data;
-    
-    // Get user IDs from chatId to update their respective subcollections
-    const userIds = chatId.split('_');
-    if (userIds.length !== 2) {
-        throw new Error("Invalid chat ID format.");
-    }
-    const [uid1, uid2] = userIds;
-
-    const messagesColRef = collection(db, `chats/${chatId}/messages`);
-    const chatDocRef = doc(db, 'chats', chatId);
-    const user1ChatRef = doc(db, `users/${uid1}/chats`, chatId);
-    const user2ChatRef = doc(db, `users/${uid2}/chats`, chatId);
-
-    const batch = writeBatch(db);
-    const timestamp = serverTimestamp();
-    
-    // 1. Add new message to the messages subcollection
-    const newMessageRef = doc(messagesColRef);
-    batch.set(newMessageRef, {
-        ...messageData,
-        timestamp,
-    });
-
-    // 2. Prepare the lastMessage payload
-    const lastMessagePayload = {
-        text: messageData.text,
-        senderId: messageData.senderId,
-        timestamp,
-    };
-
-    // 3. Update last message on the main chat doc and both user-chat docs
-    batch.update(chatDocRef, { lastMessage: lastMessagePayload });
-    batch.update(user1ChatRef, { lastMessage: lastMessagePayload });
-    batch.update(user2ChatRef, { lastMessage: lastMessagePayload });
-
-    await batch.commit();
-
-    return { messageId: newMessageRef.id };
 }
 
 
@@ -1224,32 +1270,37 @@ const NotificationSubscriptionSchema = z.object({
 type NotificationSubscriptionData = z.infer<typeof NotificationSubscriptionSchema>;
 
 export async function createNotificationSubscription(data: NotificationSubscriptionData): Promise<void> {
-    const validation = NotificationSubscriptionSchema.safeParse(data);
-    if (!validation.success) {
-        throw new Error("اطلاعات ارسال شده برای ثبت اعلان نامعتبر است.");
+    try {
+        const validation = NotificationSubscriptionSchema.safeParse(data);
+        if (!validation.success) {
+            throw new Error("اطلاعات ارسال شده برای ثبت اعلان نامعتبر است.");
+        }
+
+        const { userId, filters } = validation.data;
+        const subscriptionsCollection = collection(db, 'notification_subscriptions');
+
+        // Check for existing identical subscription for this user
+        const q = query(
+            subscriptionsCollection, 
+            where('userId', '==', userId), 
+            where('filters', '==', filters)
+        );
+        const existingSubscription = await getDocs(q);
+
+        if (!existingSubscription.empty) {
+            throw new Error("شما قبلاً برای این مجموعه فیلتر، اعلان ثبت کرده‌اید.");
+        }
+
+        // Add new subscription
+        await addDoc(subscriptionsCollection, {
+            userId,
+            filters,
+            createdAt: serverTimestamp(),
+        });
+    } catch (error) {
+        console.error("Error creating notification subscription:", error);
+        throw error;
     }
-
-    const { userId, filters } = validation.data;
-    const subscriptionsCollection = collection(db, 'notification_subscriptions');
-
-    // Check for existing identical subscription for this user
-    const q = query(
-        subscriptionsCollection, 
-        where('userId', '==', userId), 
-        where('filters', '==', filters)
-    );
-    const existingSubscription = await getDocs(q);
-
-    if (!existingSubscription.empty) {
-        throw new Error("شما قبلاً برای این مجموعه فیلتر، اعلان ثبت کرده‌اید.");
-    }
-
-    // Add new subscription
-    await addDoc(subscriptionsCollection, {
-        userId,
-        filters,
-        createdAt: serverTimestamp(),
-    });
 }
 
 export async function getUserNotificationSubscriptions(userId: string): Promise<string[]> {
@@ -1318,34 +1369,39 @@ const UpdateProfileSchema = z.object({
 });
 
 export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema>): Promise<void> {
-  const validation = UpdateProfileSchema.safeParse(data);
-  if (!validation.success) {
-    throw new Error(validation.error.errors.map(e => e.message).join('\n'));
-  }
-  
-  const { uid, username, ...profileData } = validation.data;
-  
-  const userDocRef = doc(db, 'users', uid);
-  const userDoc = await getDoc(userDocRef);
-
-  if (!userDoc.exists()) {
-    throw new Error('کاربر یافت نشد.');
-  }
-  
-  // Check for username uniqueness if it has changed
-  if (userDoc.data().username !== username) {
-    const usernameQuery = query(collection(db, 'users'), where('username', '==', username));
-    const querySnapshot = await getDocs(usernameQuery);
-    if (!querySnapshot.empty) {
-      throw new Error('این نام کاربری قبلاً توسط شخص دیگری انتخاب شده است.');
+  try {
+    const validation = UpdateProfileSchema.safeParse(data);
+    if (!validation.success) {
+      throw new Error(validation.error.errors.map(e => e.message).join('\n'));
     }
+    
+    const { uid, username, ...profileData } = validation.data;
+    
+    const userDocRef = doc(db, 'users', uid);
+    const userDoc = await getDoc(userDocRef);
+
+    if (!userDoc.exists()) {
+      throw new Error('کاربر یافت نشد.');
+    }
+    
+    // Check for username uniqueness if it has changed
+    if (userDoc.data().username !== username) {
+      const usernameQuery = query(collection(db, 'users'), where('username', '==', username));
+      const querySnapshot = await getDocs(usernameQuery);
+      if (!querySnapshot.empty) {
+        throw new Error('این نام کاربری قبلاً توسط شخص دیگری انتخاب شده است.');
+      }
+    }
+    
+    // Update the document
+    await updateDoc(userDocRef, {
+      username,
+      ...profileData,
+    });
+  } catch (error) {
+      console.error("Error updating user profile:", error);
+      throw error;
   }
-  
-  // Update the document
-  await updateDoc(userDocRef, {
-    username,
-    ...profileData,
-  });
 }
 
 // --- BOOKMARK ACTIONS ---
@@ -1395,17 +1451,22 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
 
 
 export async function toggleBookmark(userId: string, requestId: string): Promise<{ bookmarked: boolean }> {
-  const bookmarkRef = doc(db, `users/${userId}/bookmarks`, requestId);
+  try {
+    const bookmarkRef = doc(db, `users/${userId}/bookmarks`, requestId);
   
-  const docSnap = await getDoc(bookmarkRef);
-  if (docSnap.exists()) {
-    // It exists, so we delete it (unbookmark)
-    await deleteDoc(bookmarkRef);
-    return { bookmarked: false };
-  } else {
-    // It doesn't exist, so we create it (bookmark)
-    await setDoc(bookmarkRef, { bookmarkedAt: serverTimestamp() });
-    return { bookmarked: true };
+    const docSnap = await getDoc(bookmarkRef);
+    if (docSnap.exists()) {
+      // It exists, so we delete it (unbookmark)
+      await deleteDoc(bookmarkRef);
+      return { bookmarked: false };
+    } else {
+      // It doesn't exist, so we create it (bookmark)
+      await setDoc(bookmarkRef, { bookmarkedAt: serverTimestamp() });
+      return { bookmarked: true };
+    }
+  } catch (error) {
+    console.error("Error toggling bookmark:", error);
+    throw error;
   }
 }
 
@@ -1439,16 +1500,21 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
 
 // --- JUMP ACTIONS ---
 export async function purchaseJump(requestId: string, userId: string): Promise<void> {
-    const requestRef = doc(db, 'requests', requestId);
-    const requestSnap = await getDoc(requestRef);
-    if (!requestSnap.exists() || requestSnap.data().userId !== userId) {
-      throw new Error('شما فقط می‌توانید آگهی‌های خودتان را پرش دهید.');
-    }
+    try {
+        const requestRef = doc(db, 'requests', requestId);
+        const requestSnap = await getDoc(requestRef);
+        if (!requestSnap.exists() || requestSnap.data().userId !== userId) {
+        throw new Error('شما فقط می‌توانید آگهی‌های خودتان را پرش دهید.');
+        }
 
-    const currentJumps = requestSnap.data().jumps || 0;
-    await updateDoc(requestRef, {
-      jumps: currentJumps + 1,
-    });
+        const currentJumps = requestSnap.data().jumps || 0;
+        await updateDoc(requestRef, {
+        jumps: currentJumps + 1,
+        });
+    } catch (error) {
+        console.error("Error purchasing jump:", error);
+        throw error;
+    }
 }
 
 
@@ -1472,17 +1538,22 @@ type ReportData = {
 
 
 export async function submitReport(data: z.infer<typeof SubmitReportSchema>): Promise<void> {
-  const validation = SubmitReportSchema.safeParse(data);
-  if (!validation.success) {
-    throw new Error(validation.error.errors.map(e => e.message).join('\n'));
+  try {
+    const validation = SubmitReportSchema.safeParse(data);
+    if (!validation.success) {
+      throw new Error(validation.error.errors.map(e => e.message).join('\n'));
+    }
+    
+    const reportsCollection = collection(db, 'reports');
+    await addDoc(reportsCollection, {
+      ...validation.data,
+      status: 'new',
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    console.error("Error submitting report:", error);
+    throw error;
   }
-  
-  const reportsCollection = collection(db, 'reports');
-  await addDoc(reportsCollection, {
-    ...validation.data,
-    status: 'new',
-    createdAt: serverTimestamp(),
-  });
 }
 
 
@@ -1514,18 +1585,23 @@ export async function getReportsForAdmin(): Promise<ReportData[]> {
 }
 
 export async function resolveReport(reportId: string, action: 'dismiss' | 'delete-request'): Promise<void> {
-    const reportRef = doc(db, 'reports', reportId);
-    const reportSnap = await getDoc(reportRef);
+    try {
+        const reportRef = doc(db, 'reports', reportId);
+        const reportSnap = await getDoc(reportRef);
 
-    if (!reportSnap.exists()) {
-        throw new Error("گزارش مورد نظر یافت نشد.");
-    }
+        if (!reportSnap.exists()) {
+            throw new Error("گزارش مورد نظر یافت نشد.");
+        }
 
-    if (action === 'delete-request') {
-        const requestId = reportSnap.data().requestId;
-        await deleteDoc(doc(db, 'requests', requestId));
-        await updateDoc(reportRef, { status: 'resolved' });
-    } else { // dismiss
-        await updateDoc(reportRef, { status: 'resolved' });
+        if (action === 'delete-request') {
+            const requestId = reportSnap.data().requestId;
+            await deleteDoc(doc(db, 'requests', requestId));
+            await updateDoc(reportRef, { status: 'resolved' });
+        } else { // dismiss
+            await updateDoc(reportRef, { status: 'resolved' });
+        }
+    } catch (error) {
+        console.error("Error resolving report:", error);
+        throw error;
     }
 }
