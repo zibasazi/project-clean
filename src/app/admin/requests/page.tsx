@@ -37,7 +37,7 @@ const statusBadges: Record<RequestData['status'], React.ReactNode> = {
 
 const RequestTableRow = ({ request, onMutate }: { 
     request: RequestData & { formattedDate: string },
-    onMutate: () => void,
+    onMutate: (id: string) => void,
 }) => {
   const { toast } = useToast();
   
@@ -45,7 +45,7 @@ const RequestTableRow = ({ request, onMutate }: {
     const result = await updateRequestStatus(id, status);
     if (result.success) {
       toast({ title: "موفق", description: result.message });
-      onMutate();
+      onMutate(id);
     } else {
       toast({ title: "خطا", description: result.message, variant: "destructive" });
     }
@@ -55,7 +55,7 @@ const RequestTableRow = ({ request, onMutate }: {
     const result = await deleteRequest(id);
     if (result.success) {
         toast({ title: "موفق", description: result.message });
-        onMutate();
+        onMutate(id);
     } else {
         toast({ title: "خطا", description: result.message, variant: "destructive" });
     }
@@ -113,7 +113,6 @@ const RequestTable = ({ status, searchQuery }: {
   const [error, setError] = React.useState<string | null>(null);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
-  const [mutationKey, setMutationKey] = React.useState(0);
 
   const fetchRequests = React.useCallback(async (cursor: string | null = null, isNewSearch = false) => {
     if (loading && cursor) return;
@@ -145,17 +144,16 @@ const RequestTable = ({ status, searchQuery }: {
     } finally {
       setLoading(false);
     }
-  }, [loading, status, searchQuery]);
+  }, [status, searchQuery]); // Removed `loading` dependency to prevent potential re-render loops
   
   React.useEffect(() => {
-    // A small delay to let debounced value settle before fetching
-    const timer = setTimeout(() => fetchRequests(null, true), 100);
-    return () => clearTimeout(timer);
-  }, [fetchRequests, mutationKey]);
+    fetchRequests(null, true);
+  }, [fetchRequests]);
 
-  const handleMutate = () => {
-    setRequests([]); // Clear current requests to show loading state
-    setMutationKey(prev => prev + 1); // Trigger refetch
+  const handleMutate = (mutatedRequestId: string) => {
+    // Instantly remove the item from the list for a fast and smooth UX.
+    // No slow refetching needed.
+    setRequests(prev => prev.filter(req => req.id !== mutatedRequestId));
   };
 
   const tableIsLoading = loading && requests.length === 0;
