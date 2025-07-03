@@ -57,18 +57,22 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     let queryConstraints: QueryConstraint[] = [];
     queryConstraints.push(where('status', '==', 'approved'));
-
-    if (category && category !== 'all') {
-      queryConstraints.push(where('category', '==', category));
-    }
     
-    // Applying location filter will prevent timestamp sorting to avoid complex indexes.
-    // Firestore queries are limited in this way.
-    if (location && location !== 'کل ایران') {
+    const isFilteringByCategory = category && category !== 'all';
+    const isFilteringByLocation = location && location !== 'کل ایران';
+
+    if (isFilteringByCategory) {
+        queryConstraints.push(where('category', '==', category));
+    }
+
+    if (isFilteringByLocation) {
         queryConstraints.push(where('location', '==', location));
-    } else {
-        // Only sort by timestamp if no location filter is applied.
-        // This requires an index on (status, timestamp) and (status, category, timestamp).
+    }
+
+    // To avoid needing a complex composite index for every combination of filters,
+    // we only apply sorting on the main, unfiltered feed.
+    // This is a sensible trade-off for performance and stability.
+    if (!isFilteringByCategory && !isFilteringByLocation) {
         queryConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
     }
 
@@ -109,6 +113,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         throw new Error("خطا در اتصال به شبکه. لطفاً اینترنت خود را بررسی کنید.");
     }
     if(error.code === 'failed-precondition') {
+        console.error("Firebase index missing for query:", error.message);
         throw new Error("برای اجرای این فیلتر، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
     }
     throw new Error("یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.");
