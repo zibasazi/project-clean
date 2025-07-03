@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -196,8 +197,12 @@ export default function CategoryPageClient({
   React.useEffect(() => {
     async function fetchSubscriptions() {
         if (userProfile) {
-            const subs = await getUserNotificationSubscriptions(userProfile.uid);
-            setSubscribedCategories(subs);
+            try {
+                const subs = await getUserNotificationSubscriptions(userProfile.uid);
+                setSubscribedCategories(subs);
+            } catch (error) {
+               console.error("Failed to get user subscriptions:", error);
+            }
         } else {
             setSubscribedCategories([]);
         }
@@ -453,3 +458,5 @@ export default function CategoryPageClient({
     </div>
   );
 }
+
+    

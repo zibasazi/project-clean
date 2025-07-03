@@ -202,8 +202,13 @@ export default function HomePage() {
   React.useEffect(() => {
     async function fetchSubscriptions() {
         if (userProfile) {
-            const subs = await getUserNotificationSubscriptions(userProfile.uid);
-            setSubscribedCategories(subs);
+            try {
+                const subs = await getUserNotificationSubscriptions(userProfile.uid);
+                setSubscribedCategories(subs);
+            } catch (error) {
+                console.error("Failed to get user subscriptions:", error);
+                // Silently fail is okay for this non-critical feature.
+            }
         } else {
             setSubscribedCategories([]);
         }
@@ -406,9 +411,14 @@ export default function HomePage() {
   React.useEffect(() => {
     const fetchStatusForExistingRequests = async () => {
         if (userProfile && requests.length > 0) {
-            const requestIds = requests.map(r => r.id);
-            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
-            setBookmarkStatus(statuses);
+            try {
+                const requestIds = requests.map(r => r.id);
+                const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+                setBookmarkStatus(statuses);
+            } catch (error) {
+                console.error("Failed to get bookmark statuses:", error);
+                // Silently fail is okay for this non-critical feature.
+            }
         } else if (!userProfile) {
             setBookmarkStatus({});
         }
