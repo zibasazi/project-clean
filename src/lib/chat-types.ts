@@ -1,11 +1,10 @@
-
 import type { UserProfile } from './mock-requests';
 
 export interface Message {
   id: string;
   senderId: string;
   text: string;
-  timestamp: Date; // Use Date object on client
+  timestamp: Date;
   type: 'text' | 'image' | 'audio' | 'video';
   replyTo?: {
     messageId: string;
@@ -13,20 +12,26 @@ export interface Message {
     senderName: string;
   };
   mediaUrl?: string;
-  status?: 'sending' | 'sent' | 'read'; // For UI feedback
+  status?: 'sending' | 'sent' | 'read';
 }
 
-export interface Chat {
+export interface Conversation {
   id: string; // Firestore document ID
-  companion: UserProfile; // The other user in the chat
+  participants: string[]; // Array of user UIDs
+  participantsInfo: {
+    [uid: string]: {
+      displayName: string;
+      photoURL: string | null;
+      username: string;
+    }
+  };
+  companion: Omit<UserProfile, 'email' | 'createdAt' | 'role' | 'phoneNumber' | 'bio'>; // Denormalized data for the OTHER user
   lastMessage: {
     text: string;
     senderId: string;
     timestamp: Date;
   } | null;
-  unreadCount?: number;
-  isPinned?: boolean;
-  isMuted?: boolean;
-  requestId?: string;
-  requestTitle?: string;
+  updatedAt: Date;
+  requestId?: string | null;
+  requestTitle?: string | null;
 }

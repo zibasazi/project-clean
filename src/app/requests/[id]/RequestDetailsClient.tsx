@@ -15,8 +15,7 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
-import { useRouter } from 'next/navigation';
-import { getOrCreateChat, getBookmarkStatus } from '@/app/actions';
+import { getBookmarkStatus } from '@/app/actions';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -33,7 +32,6 @@ export default function RequestDetailsClient({ request }: { request: RequestData
     const { userProfile } = useAuth();
     const { openAuthModal } = useAuthModal();
     const { openWidget } = useChat();
-    const router = useRouter();
     const { toast } = useToast();
     const [isStartingChat, setIsStartingChat] = React.useState(false);
     const [isBookmarked, setIsBookmarked] = React.useState(false);
@@ -80,11 +78,10 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         
         setIsStartingChat(true);
         try {
-            const chatId = await getOrCreateChat(userProfile.uid, request.userId, { 
-                requestId: request.id, 
-                requestTitle: request.title 
+            openWidget({ 
+                companionId: request.userId,
+                adContext: { requestId: request.id, requestTitle: request.title }
             });
-            openWidget(chatId);
         } catch (error) {
             console.error("Failed to start chat:", error);
             toast({

@@ -1,39 +1,58 @@
 'use client';
 
-import React, { createContext, useState, useContext, ReactNode } from 'react';
+import React, { createContext, useState, useContext, ReactNode, useCallback } from 'react';
+
+interface AdContext {
+  requestId: string;
+  requestTitle: string;
+}
+
+interface StartConversationPayload {
+  companionId: string;
+  adContext?: AdContext;
+}
 
 interface ChatContextType {
   isWidgetOpen: boolean;
-  openWidget: (chatId?: string) => void;
+  openWidget: (payload: Partial<StartConversationPayload>) => void;
   closeWidget: () => void;
-  selectedChatId: string | null;
+  activeConversationId: string | null;
+  setActiveConversationId: (id: string | null) => void;
+  startConversationPayload: StartConversationPayload | null;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
 export const ChatProvider = ({ children }: { children: ReactNode }) => {
   const [isWidgetOpen, setIsWidgetOpen] = useState(false);
-  const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [startConversationPayload, setStartConversationPayload] = useState<StartConversationPayload | null>(null);
 
-  const openWidget = (chatId?: string) => {
-    if (chatId) {
-      setSelectedChatId(chatId);
+  const openWidget = useCallback((payload: Partial<StartConversationPayload>) => {
+    if (payload.companionId) {
+      setStartConversationPayload(payload as StartConversationPayload);
     } else {
-        // If no chat is specified, clear selection
-        // This will cause the chat list to be shown
-        setSelectedChatId(null);
+      setStartConversationPayload(null);
+      setActiveConversationId(null);
     }
     setIsWidgetOpen(true);
-  };
+  }, []);
 
   const closeWidget = () => {
     setIsWidgetOpen(false);
-    // Optionally reset selected chat when closing
-    // setSelectedChatId(null);
+  };
+
+  const contextValue = {
+    isWidgetOpen,
+    openWidget,
+    closeWidget,
+    activeConversationId,
+    setActiveConversationId,
+    startConversationPayload,
   };
 
   return (
-    <ChatContext.Provider value={{ isWidgetOpen, openWidget, closeWidget, selectedChatId }}>
+    <ChatContext.Provider value={contextValue}>
       {children}
     </ChatContext.Provider>
   );

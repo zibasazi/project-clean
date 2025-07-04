@@ -2,101 +2,115 @@
 
 import * as React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MessageSquare, X } from 'lucide-react';
-import { collection, onSnapshot, query, getDoc, doc } from 'firebase/firestore';
+import { MessageSquare, Loader2 } from 'lucide-react';
+import { collection, onSnapshot, query, where, orderBy } from 'firebase/firestore';
 
 import { useChat } from '@/contexts/ChatContext';
 import { useAuth } from '@/hooks/useAuth';
 import { db } from '@/lib/firebase';
-import type { Chat } from '@/lib/chat-types';
+import type { Conversation } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import ChatLayout from '@/components/chat/chat-layout';
 import { Button } from '@/components/ui/button';
+import { getOrCreateConversation } from '@/app/actions';
 
 export function ChatWidget() {
   const { userProfile } = useAuth();
-  const { isWidgetOpen, openWidget, closeWidget, selectedChatId } = useChat();
+  const { 
+    isWidgetOpen, 
+    openWidget, 
+    closeWidget, 
+    startConversationPayload, 
+    setActiveConversationId,
+    activeConversationId,
+  } = useChat();
 
-  const [chats, setChats] = React.useState<Chat[]>([]);
-  const [selectedChat, setSelectedChat] = React.useState<Chat | null>(null);
+  const [conversations, setConversations] = React.useState<Conversation[]>([]);
+  const [selectedConversation, setSelectedConversation] = React.useState<Conversation | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   
-  // Fetch user's chats when they are logged in
+  // Effect to listen for user's conversations in real-time
   React.useEffect(() => {
     if (!userProfile) {
-      setChats([]);
+      setConversations([]);
       setLoading(false);
       return;
     }
 
     setLoading(true);
-    const q = query(collection(db, `users/${userProfile.uid}/chats`));
+    const q = query(
+      collection(db, 'conversations'), 
+      where('participants', 'array-contains', userProfile.uid),
+      orderBy('updatedAt', 'desc')
+    );
 
-    const unsubscribe = onSnapshot(q, async (querySnapshot) => {
-      const chatsDataPromises = querySnapshot.docs.map(async (docSnap) => {
-        const chatSubDocData = docSnap.data();
-        const companionUid = chatSubDocData.companionId;
-        
-        if (!companionUid) return null;
-
-        const userDocRef = doc(db, 'users', companionUid);
-        const userSnap = await getDoc(userDocRef);
-        if (!userSnap.exists()) return null;
-
-        const companionProfile = {
-          ...(userSnap.data()),
-          uid: userSnap.id,
-          createdAt: userSnap.data().createdAt?.toMillis() || Date.now(),
-        } as UserProfile;
-
-        const lastMessageData = chatSubDocData.lastMessage;
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const convsData = querySnapshot.docs.map(docSnap => {
+        const data = docSnap.data();
+        const companionUID = data.participants.find((p: string) => p !== userProfile.uid);
         
         return {
           id: docSnap.id,
-          companion: companionProfile,
-          requestId: chatSubDocData.requestId,
-          requestTitle: chatSubDocData.requestTitle,
-          lastMessage: lastMessageData ? {
-            text: lastMessageData.text,
-            senderId: lastMessageData.senderId,
-            timestamp: lastMessageData.timestamp?.toDate() || new Date(0),
+          participants: data.participants,
+          lastMessage: data.lastMessage ? {
+            ...data.lastMessage,
+            timestamp: data.lastMessage.timestamp?.toDate() || new Date(0),
           } : null,
-        } as Chat;
+          updatedAt: data.updatedAt?.toDate() || new Date(0),
+          requestId: data.requestId,
+          requestTitle: data.requestTitle,
+          companion: {
+            uid: companionUID,
+            displayName: data.participantsInfo?.[companionUID]?.displayName || 'کاربر',
+            photoURL: data.participantsInfo?.[companionUID]?.photoURL,
+            username: data.participantsInfo?.[companionUID]?.username || 'نامشخص',
+          }
+        } as Conversation;
       });
 
-      const resolvedChats = (await Promise.all(chatsDataPromises)).filter(Boolean) as Chat[];
-      
-      resolvedChats.sort((a, b) => {
-        const timeA = a.lastMessage?.timestamp.getTime() || 0;
-        const timeB = b.lastMessage?.timestamp.getTime() || 0;
-        return timeB - timeA;
-      });
-
-      setChats(resolvedChats);
+      setConversations(convsData);
       setLoading(false);
+      setError(null);
     }, (err) => {
-      console.error("Error fetching chats for widget:", err);
+      console.error("Error fetching conversations for widget:", err);
       setError("خطا در بارگذاری چت‌ها.");
       setLoading(false);
     });
 
     return () => unsubscribe();
   }, [userProfile]);
-
-  // Handle chat selection when context's selectedChatId changes
-  React.useEffect(() => {
-    if (selectedChatId && chats.length > 0) {
-      const chatToSelect = chats.find(c => c.id === selectedChatId);
-      if (chatToSelect) {
-        setSelectedChat(chatToSelect);
-      }
-    } else if (selectedChatId === null) {
-      setSelectedChat(null);
-    }
-  }, [selectedChatId, chats]);
   
-  // Don't render anything if user is not logged in
+  // Effect to handle starting a new conversation
+  React.useEffect(() => {
+    const startNewConv = async () => {
+        if (startConversationPayload && userProfile) {
+            try {
+                const conversationId = await getOrCreateConversation(
+                    userProfile.uid, 
+                    startConversationPayload.companionId, 
+                    startConversationPayload.adContext
+                );
+                setActiveConversationId(conversationId);
+            } catch (error) {
+                console.error("Failed to start conversation:", error);
+            }
+        }
+    }
+    startNewConv();
+  }, [startConversationPayload, userProfile, setActiveConversationId]);
+
+
+  // Effect to set the selected conversation based on active ID
+  React.useEffect(() => {
+    if (activeConversationId && conversations.length > 0) {
+      const chatToSelect = conversations.find(c => c.id === activeConversationId);
+      setSelectedConversation(chatToSelect || null);
+    } else {
+      setSelectedConversation(null);
+    }
+  }, [activeConversationId, conversations]);
+  
   if (!userProfile) {
     return null;
   }
@@ -114,7 +128,7 @@ export function ChatWidget() {
             >
               <Button
                 className="w-16 h-16 rounded-full shadow-2xl"
-                onClick={() => openWidget()}
+                onClick={() => openWidget({})}
                 aria-label="Open chat"
               >
                 <MessageSquare className="w-8 h-8" />
@@ -136,16 +150,22 @@ export function ChatWidget() {
             aria-modal="true"
             aria-labelledby="chat-widget-title"
           >
-            <ChatLayout
-              currentUser={userProfile}
-              chats={chats}
-              selectedChat={selectedChat}
-              onChatSelect={setSelectedChat}
-              isLoading={loading}
-              error={error}
-              isWidget={true}
-              onClose={closeWidget}
-            />
+            {loading ? (
+                <div className="flex h-full w-full items-center justify-center rounded-2xl bg-card border">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                </div>
+            ) : (
+                <ChatLayout
+                  currentUser={userProfile}
+                  conversations={conversations}
+                  selectedConversation={selectedConversation}
+                  onConversationSelect={setSelectedConversation}
+                  isLoading={loading}
+                  error={error}
+                  isWidget={true}
+                  onClose={closeWidget}
+                />
+            )}
           </motion.div>
         )}
       </AnimatePresence>

@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import type { Chat } from '@/lib/chat-types';
+import type { Conversation } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { ChatList } from './chat-list';
 import { ChatPanel } from './chat-panel';
@@ -12,9 +12,9 @@ import { X, MessageSquare } from 'lucide-react';
 
 interface ChatLayoutProps {
   currentUser: UserProfile;
-  chats: Chat[];
-  selectedChat: Chat | null;
-  onChatSelect: (chat: Chat | null) => void;
+  conversations: Conversation[];
+  selectedConversation: Conversation | null;
+  onConversationSelect: (conversation: Conversation | null) => void;
   isLoading: boolean;
   error: string | null;
   isWidget?: boolean;
@@ -23,9 +23,9 @@ interface ChatLayoutProps {
 
 export default function ChatLayout({
   currentUser,
-  chats,
-  selectedChat,
-  onChatSelect,
+  conversations,
+  selectedConversation,
+  onConversationSelect,
   isLoading,
   error,
   isWidget = false,
@@ -46,18 +46,18 @@ export default function ChatLayout({
 
   return (
     <div className={cn("z-10 flex h-full w-full text-sm overflow-hidden", isWidget ? "rounded-2xl shadow-2xl border flex-col" : "max-w-[1600px] lg:h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-2xl border")}>
-      {isWidget && !selectedChat && <WidgetHeader />}
+      {isWidget && !selectedConversation && <WidgetHeader />}
       <div className={cn("flex flex-1 overflow-hidden", isWidget ? "" : "h-full")}>
         <aside
           className={cn(
             'h-full w-full flex-shrink-0 flex flex-col md:w-full md:max-w-xs',
-            selectedChat ? 'hidden md:flex' : 'flex'
+            selectedConversation ? 'hidden md:flex' : 'flex'
           )}
         >
           <ChatList
-            chats={chats}
-            selectedChatId={selectedChat?.id}
-            onChatSelect={onChatSelect}
+            conversations={conversations}
+            selectedConversationId={selectedConversation?.id}
+            onConversationSelect={onConversationSelect}
             currentUser={currentUser}
             isLoading={isLoading}
             error={error}
@@ -67,15 +67,15 @@ export default function ChatLayout({
         <section
           className={cn(
             'flex-1 bg-card',
-            selectedChat ? 'flex flex-col' : 'hidden md:flex flex-col'
+            selectedConversation ? 'flex flex-col' : 'hidden md:flex flex-col'
           )}
         >
-          {selectedChat ? (
+          {selectedConversation ? (
             <ChatPanel
-              key={selectedChat.id}
-              chat={selectedChat}
+              key={selectedConversation.id}
+              conversation={selectedConversation}
               currentUser={currentUser}
-              onBack={() => onChatSelect(null)}
+              onBack={() => onConversationSelect(null)}
             />
           ) : (
             isWidget ? null : (

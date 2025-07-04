@@ -485,7 +485,6 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
 
         await addDoc(collection(db, 'requests'), {
             ...requestData,
-            location: requestData.city, // For compatibility
             userId: user.userId,
             userName: user.userName,
             username: user.username,
@@ -1215,63 +1214,69 @@ export async function deleteLocation(id: string): Promise<void> {
 }
 
 
-// --- CHAT ACTIONS ---
+// --- CONVERSATION ACTIONS (Refactored Chat System) ---
 
-const getChatDocId = (uid1: string, uid2: string) => [uid1, uid2].sort().join('_');
+export async function getOrCreateConversation(
+  currentUserId: string, 
+  companionId: string, 
+  adContext?: { requestId: string; requestTitle: string }
+): Promise<string> {
+  const participants = [currentUserId, companionId].sort();
+  const conversationsRef = collection(db, 'conversations');
+  
+  // Create a query to find an existing conversation
+  let q = query(conversationsRef, where('participants', '==', participants));
+  if (adContext?.requestId) {
+    q = query(q, where('requestId', '==', adContext.requestId));
+  } else {
+    q = query(q, where('requestId', '==', null));
+  }
 
-export async function getOrCreateChat(uid1: string, uid2: string, adContext?: { requestId: string; requestTitle: string }): Promise<string> {
-    const chatId = getChatDocId(uid1, uid2);
-    const chatRef = doc(db, 'chats', chatId);
+  try {
+    const querySnapshot = await getDocs(q);
     
-    try {
-        const chatSnap = await getDoc(chatRef);
-        if (chatSnap.exists()) {
-            return chatId;
-        } else {
-            const batch = writeBatch(db);
-            const chatPayload: any = {
-                users: [uid1, uid2],
-                createdAt: serverTimestamp(),
-                lastMessage: null,
-            };
-            if (adContext) {
-                chatPayload.requestId = adContext.requestId;
-                chatPayload.requestTitle = adContext.requestTitle;
-            }
-            batch.set(chatRef, chatPayload);
-
-            const user1ChatRef = doc(db, `users/${uid1}/chats`, chatId);
-            const user2ChatRef = doc(db, `users/${uid2}/chats`, chatId);
-            
-            const user1ChatPayload: any = { companionId: uid2, lastMessage: null };
-            if (adContext) {
-                user1ChatPayload.requestId = adContext.requestId;
-                user1ChatPayload.requestTitle = adContext.requestTitle;
-            }
-            batch.set(user1ChatRef, user1ChatPayload);
-
-            const user2ChatPayload: any = { companionId: uid1, lastMessage: null };
-            if (adContext) {
-                user2ChatPayload.requestId = adContext.requestId;
-                user2ChatPayload.requestTitle = adContext.requestTitle;
-            }
-            batch.set(user2ChatRef, user2ChatPayload);
-            
-            await batch.commit();
-
-            return chatId;
+    if (!querySnapshot.empty) {
+      // Conversation already exists
+      return querySnapshot.docs[0].id;
+    } else {
+      // Create a new conversation
+      const conversationPayload: any = {
+        participants: participants,
+        participantsInfo: {}, // Will be populated below
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        lastMessage: null,
+        requestId: adContext?.requestId || null,
+        requestTitle: adContext?.requestTitle || null,
+      };
+      
+      // Fetch participant info to store denormalized data for easier access
+      const userDocs = await Promise.all(participants.map(uid => getDoc(doc(db, 'users', uid))));
+      userDocs.forEach(userDoc => {
+        if (userDoc.exists()) {
+          const userData = userDoc.data();
+          conversationPayload.participantsInfo[userDoc.id] = {
+            displayName: userData.displayName,
+            photoURL: userData.photoURL || null,
+            username: userData.username,
+          };
         }
-    } catch (error: any) {
-        console.error("Error getting or creating chat:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
-        throw new Error("مشکلی در شروع گفتگو پیش آمد.");
+      });
+
+      const newConversationRef = await addDoc(conversationsRef, conversationPayload);
+      return newConversationRef.id;
     }
+  } catch (error: any) {
+    console.error("Error getting or creating conversation:", error);
+    if (error.code === 'unavailable') {
+      throw new Error("اتصال به سرور برقرار نشد.");
+    }
+    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
+  }
 }
 
 const SendMessageSchema = z.object({
-  chatId: z.string(),
+  conversationId: z.string(),
   senderId: z.string(),
   text: z.string().min(1),
   type: z.enum(['text', 'image', 'audio', 'video']).default('text'),
@@ -1287,19 +1292,10 @@ type SendMessageData = z.infer<typeof SendMessageSchema>;
 export async function sendMessage(data: SendMessageData): Promise<{ messageId: string }> {
     try {
         const validation = SendMessageSchema.parse(data);
-        
-        const { chatId, ...messageData } = validation;
-        
-        const userIds = chatId.split('_');
-        if (userIds.length !== 2) {
-            throw new Error("Invalid chat ID format.");
-        }
-        const [uid1, uid2] = userIds;
+        const { conversationId, ...messageData } = validation;
 
-        const messagesColRef = collection(db, `chats/${chatId}/messages`);
-        const chatDocRef = doc(db, 'chats', chatId);
-        const user1ChatRef = doc(db, `users/${uid1}/chats`, chatId);
-        const user2ChatRef = doc(db, `users/${uid2}/chats`, chatId);
+        const messagesColRef = collection(db, `conversations/${conversationId}/messages`);
+        const conversationDocRef = doc(db, 'conversations', conversationId);
 
         const batch = writeBatch(db);
         const timestamp = serverTimestamp();
@@ -1313,10 +1309,11 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
             timestamp,
         };
 
-        batch.update(chatDocRef, { lastMessage: lastMessagePayload });
-        batch.update(user1ChatRef, { lastMessage: lastMessagePayload });
-        batch.update(user2ChatRef, { lastMessage: lastMessagePayload });
-
+        batch.update(conversationDocRef, { 
+            lastMessage: lastMessagePayload,
+            updatedAt: timestamp
+        });
+        
         await batch.commit();
 
         return { messageId: newMessageRef.id };

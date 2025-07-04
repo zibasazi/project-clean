@@ -5,18 +5,18 @@ import * as React from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { MoreVertical, Phone, Video, Search, ArrowLeft } from 'lucide-react';
-import type { Chat } from '@/lib/chat-types';
+import type { Conversation } from '@/lib/chat-types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
 interface ChatHeaderProps {
-  chat: Chat;
+  conversation: Conversation;
   onBack?: () => void;
 }
 
-export function ChatHeader({ chat, onBack }: ChatHeaderProps) {
+export function ChatHeader({ conversation, onBack }: ChatHeaderProps) {
   const { toast } = useToast();
-  const { companion, requestId, requestTitle } = chat;
+  const { companion, requestId, requestTitle } = conversation;
 
   const handleFeatureClick = () => {
     toast({
@@ -24,6 +24,10 @@ export function ChatHeader({ chat, onBack }: ChatHeaderProps) {
       description: 'این قابلیت به زودی اضافه خواهد شد.',
     });
   };
+  
+  if (!companion) {
+    return null; // or a skeleton loader
+  }
 
   return (
     <div className="flex items-center justify-between p-3 border-b bg-card text-card-foreground">

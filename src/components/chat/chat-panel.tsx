@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import type { Chat, Message } from '@/lib/chat-types';
+import type { Conversation, Message } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { sendMessage } from '@/app/actions';
 import { ChatHeader } from './chat-header';
@@ -14,25 +14,25 @@ import { collection, onSnapshot, query, orderBy, Timestamp } from 'firebase/fire
 import { db } from '@/lib/firebase';
 
 interface ChatPanelProps {
-  chat: Chat;
+  conversation: Conversation;
   currentUser: UserProfile;
   onBack?: () => void;
 }
 
-export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
+export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps) {
   const [messages, setMessages] = React.useState<Message[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [replyTo, setReplyTo] = React.useState<Message | null>(null);
   const { toast } = useToast();
 
   React.useEffect(() => {
-    if (!chat.id) {
+    if (!conversation.id) {
       setLoading(false);
       return;
     };
 
     setLoading(true);
-    const messagesQuery = query(collection(db, `chats/${chat.id}/messages`), orderBy('timestamp', 'asc'));
+    const messagesQuery = query(collection(db, `conversations/${conversation.id}/messages`), orderBy('timestamp', 'asc'));
     
     const unsubscribe = onSnapshot(messagesQuery, (querySnapshot) => {
         const fetchedMessages = querySnapshot.docs.map(docSnap => {
@@ -51,17 +51,17 @@ export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
         setMessages(fetchedMessages);
         setLoading(false);
     }, (error) => {
-        console.error("Chat snapshot error:", error);
+        console.error("Conversation snapshot error:", error);
         toast({ title: "خطا", description: "ارتباط با سرور چت قطع شد.", variant: "destructive" });
         setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [chat.id, toast]);
+  }, [conversation.id, toast]);
 
 
   const handleSendMessage = async (text: string) => {
-    if (!text.trim() || !chat.id) return;
+    if (!text.trim() || !conversation.id) return;
 
     const optimisticMessage: Message = {
       id: `temp-${Date.now()}`,
@@ -79,13 +79,13 @@ export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
 
     try {
         await sendMessage({
-          chatId: chat.id,
+          conversationId: conversation.id,
           senderId: currentUser.uid,
           text,
           replyTo: currentReplyTo ? {
               messageId: currentReplyTo.id,
               text: currentReplyTo.text,
-              senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : chat.companion.displayName || 'کاربر'
+              senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
           } : null,
         });
     } catch (err: any) {
@@ -109,7 +109,7 @@ export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
 
   return (
     <div className="flex flex-col h-full bg-card">
-      <ChatHeader chat={chat} onBack={onBack} />
+      <ChatHeader conversation={conversation} onBack={onBack} />
       <ChatMessagesList
         messages={messages}
         currentUser={currentUser}

@@ -1,14 +1,58 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // WARNING: These rules are insecure and are meant for development only.
-    // They allow anyone to read and write to your entire database.
-    // Make sure to secure your database before deploying to production.
-    // https://firebase.google.com/docs/firestore/security/get-started
-    match /{document=**} {
-      allow read, write: if true;
+  
+    // Users can only read and write their own profile data.
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Requests (ads) are publicly readable.
+    // Only the owner can create, update, or delete their own request.
+    match /requests/{requestId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+
+    // A user can only read or write a conversation if they are a participant.
+    match /conversations/{conversationId} {
+      allow read, write: if request.auth != null && request.auth.uid in resource.data.participants;
+      
+      // Messages can only be read or written by conversation participants.
+      // This is secure because it checks the parent conversation document for participants.
+      match /messages/{messageId} {
+        allow read, write: if request.auth != null && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+      }
+    }
+    
+    // Users can only manage their own bookmarks.
+    match /users/{userId}/bookmarks/{requestId} {
+      allow read, write, delete: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Reports can be created by any authenticated user.
+    // They are not readable by other users, only admins (via server-side code).
+    match /reports/{reportId} {
+      allow create: if request.auth != null;
+      allow read, write: if false; // Only accessible via admin SDK
+    }
+    
+    // Categories are publicly readable, but only writeable by admins (via server-side code).
+    match /categories/{categoryId} {
+        allow read: if true;
+        allow write: if false; // Only accessible via admin SDK
+    }
+    
+    // Locations are publicly readable, but only writeable by admins (via server-side code).
+    match /locations/{locationId} {
+        allow read: if true;
+        allow write: if false; // Only accessible via admin SDK
+        
+        match /cities/{cityId} {
+            allow read: if true;
+            allow write: if false; // Only accessible via admin SDK
+        }
     }
   }
 }

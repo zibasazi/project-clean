@@ -18,7 +18,7 @@ export default function ChatRedirectPage() {
     // If user is logged in, open widget and go home.
     // If not, the auth context will eventually redirect them or they'll see the homepage without chat.
     if(userProfile) {
-        openWidget();
+        openWidget({}); // Open widget to the list of conversations
     }
     router.replace('/');
 

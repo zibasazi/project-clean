@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { FolderClock, Pin, CheckCheck, Loader2, AlertCircle } from 'lucide-react';
-import type { Chat } from '@/lib/chat-types';
+import type { Conversation } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -19,9 +19,9 @@ dayjs.extend(relativeTime);
 dayjs.locale('fa');
 
 interface ChatListProps {
-  chats: Chat[];
-  selectedChatId?: string | null;
-  onChatSelect: (chat: Chat) => void;
+  conversations: Conversation[];
+  selectedConversationId?: string | null;
+  onConversationSelect: (conversation: Conversation) => void;
   currentUser: UserProfile;
   isLoading: boolean;
   error: string | null;
@@ -33,22 +33,26 @@ const ChatStatusIcon = ({ sentByMe, status }: { sentByMe?: boolean; status?: 'se
 };
 
 const ChatListItem = ({
-  chat,
+  conversation,
   isSelected,
   onSelect,
   currentUser
 }: {
-  chat: Chat;
+  conversation: Conversation;
   isSelected: boolean;
   onSelect: () => void;
   currentUser: UserProfile;
 }) => {
-  const lastMessageTime = chat.lastMessage?.timestamp ? dayjs(chat.lastMessage.timestamp).fromNow(true) : '';
-  const sentByMe = chat.lastMessage?.senderId === currentUser.uid;
+  const { companion, lastMessage, requestTitle } = conversation;
+  
+  if (!companion) return null; // Should not happen if data is clean
 
-  const displayMessage = chat.lastMessage?.text 
-    ? (sentByMe ? 'شما: ' : '') + chat.lastMessage.text
-    : `درباره: ${chat.requestTitle || 'آگهی'}`;
+  const lastMessageTime = lastMessage?.timestamp ? dayjs(lastMessage.timestamp).fromNow(true) : '';
+  const sentByMe = lastMessage?.senderId === currentUser.uid;
+
+  const displayMessage = lastMessage?.text 
+    ? (sentByMe ? 'شما: ' : '') + lastMessage.text
+    : `درباره: ${requestTitle || 'آگهی'}`;
 
   return (
     <div
@@ -59,12 +63,12 @@ const ChatListItem = ({
       )}
     >
       <Avatar>
-        <AvatarImage src={chat.companion.photoURL || undefined} alt={chat.companion.displayName || 'User'} />
-        <AvatarFallback>{chat.companion.displayName?.charAt(0) || 'U'}</AvatarFallback>
+        <AvatarImage src={companion.photoURL || undefined} alt={companion.displayName || 'User'} />
+        <AvatarFallback>{companion.displayName?.charAt(0) || 'U'}</AvatarFallback>
       </Avatar>
       <div className="flex-1 overflow-hidden">
         <div className="flex justify-between items-center">
-          <h3 className={cn("font-semibold truncate", isSelected ? 'text-primary-foreground' : 'text-foreground')}>{chat.companion.displayName}</h3>
+          <h3 className={cn("font-semibold truncate", isSelected ? 'text-primary-foreground' : 'text-foreground')}>{companion.displayName}</h3>
           <p className={cn("text-xs shrink-0", isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{lastMessageTime}</p>
         </div>
         <div className="flex justify-between items-center mt-1">
@@ -80,7 +84,7 @@ const ChatListItem = ({
   );
 };
 
-export function ChatList({ chats, selectedChatId, onChatSelect, currentUser, isLoading, error }: ChatListProps) {
+export function ChatList({ conversations, selectedConversationId, onConversationSelect, currentUser, isLoading, error }: ChatListProps) {
   return (
     <div className="flex h-full w-full flex-col border-l bg-card text-card-foreground">
       <div className="p-3">
@@ -110,17 +114,17 @@ export function ChatList({ chats, selectedChatId, onChatSelect, currentUser, isL
                 </Alert>
             </div>
         )}
-        {!isLoading && !error && chats.length === 0 && (
+        {!isLoading && !error && conversations.length === 0 && (
           <div className="text-center text-muted-foreground p-4 text-sm">
             هیچ گفتگویی برای نمایش وجود ندارد.
           </div>
         )}
-        {chats.map((chat) => (
+        {conversations.map((conv) => (
           <ChatListItem
-            key={chat.id}
-            chat={chat}
-            isSelected={selectedChatId === chat.id}
-            onSelect={() => onChatSelect(chat)}
+            key={conv.id}
+            conversation={conv}
+            isSelected={selectedConversationId === conv.id}
+            onSelect={() => onConversationSelect(conv)}
             currentUser={currentUser}
           />
         ))}
