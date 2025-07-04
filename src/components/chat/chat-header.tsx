@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { MoreVertical, Phone, Video, Search, ArrowLeft } from 'lucide-react';
 import type { UserProfile } from '@/lib/mock-requests';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 interface ChatHeaderProps {
   user: UserProfile;
@@ -30,15 +31,19 @@ export function ChatHeader({ user, onBack }: ChatHeaderProps) {
             <ArrowLeft className="h-5 w-5" />
             <span className="sr-only">بازگشت به لیست چت‌ها</span>
         </Button>
-        <Avatar className="cursor-pointer">
-          <AvatarImage
-            src={user.photoURL ?? undefined}
-            alt={user.displayName ?? 'User'}
-          />
-          <AvatarFallback>{user.displayName?.charAt(0) ?? 'U'}</AvatarFallback>
-        </Avatar>
+        <Link href={`/profile/${user.username}`}>
+            <Avatar className="cursor-pointer">
+              <AvatarImage
+                src={user.photoURL ?? undefined}
+                alt={user.displayName ?? 'User'}
+              />
+              <AvatarFallback>{user.displayName?.charAt(0) ?? 'U'}</AvatarFallback>
+            </Avatar>
+        </Link>
         <div>
-          <h2 className="font-semibold text-base">{user.displayName}</h2>
+          <Link href={`/profile/${user.username}`}>
+              <h2 className="font-semibold text-base hover:underline">{user.displayName}</h2>
+          </Link>
           <p className="text-xs text-muted-foreground font-mono" dir="ltr">@{user.username}</p>
         </div>
       </div>
