@@ -65,10 +65,8 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     if (isFiltering) {
       // --- Filtering Logic ---
-      // To prevent index errors, when filtering, we fetch a larger batch of documents
-      // without server-side sorting by timestamp, and then sort in memory.
-      // This means pagination (infinite scroll) is disabled when filters are active.
-      
+      // This path is designed to avoid composite indexes that include ordering.
+      // It fetches a larger batch and we sort in memory. Pagination is disabled.
       let filterConstraints: QueryConstraint[] = [];
       if (isFilteringByCategory) {
         filterConstraints.push(where('category', '==', category));
@@ -80,19 +78,18 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       if (hasSpecificFilters) {
           for (const [key, value] of Object.entries(specificFilters!)) {
               if (value) {
-                  // This assumes specifics are stored in a map in Firestore
                   filterConstraints.push(where(`specifics.${key}`, '==', value));
               }
           }
       }
-
-      // We don't add orderBy('timestamp') here to avoid needing composite indexes for every filter combination.
+      
       dbQuery = query(requestsCollection, ...filterConstraints, limit(FILTER_RESULT_LIMIT));
 
     } else {
       // --- Default Feed Logic (with pagination) ---
+      // To avoid composite index on (status, timestamp), we ONLY order by timestamp
+      // and filter status in-memory. This keeps infinite scroll working without errors.
       let queryConstraints: QueryConstraint[] = [
-        where('status', '==', 'approved'),
         orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc')
       ];
       
@@ -120,17 +117,20 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       } as RequestData;
     });
     
-    let requests = allFetchedRequests;
+    // Since we're not always filtering by status in the query anymore,
+    // we must filter for 'approved' status in memory for ALL cases.
+    let requests = allFetchedRequests.filter((req) => req.status === 'approved');
 
     if (isFiltering) {
-      // When filtering, we manually filter for approved status and sort in memory.
-      requests = allFetchedRequests.filter((req) => req.status === 'approved');
+      // When filtering, we also need to sort in memory because we couldn't do it in the query.
       requests.sort((a, b) => sort === 'newest' ? b.timestamp - a.timestamp : a.timestamp - b.timestamp);
     }
 
-    // When filtering, we don't paginate, so nextCursor is null and hasMore is false.
+    // Pagination is disabled when filtering.
     const hasMore = isFiltering ? false : querySnapshot.docs.length === PAGE_SIZE;
-    const nextCursor = isFiltering || !hasMore ? null : (querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null);
+    const nextCursor = !hasMore || querySnapshot.docs.length === 0 
+        ? null 
+        : querySnapshot.docs[querySnapshot.docs.length - 1].id;
     
     return { requests, nextCursor, hasMore };
 
@@ -359,25 +359,17 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         const requestsCollection = collection(db, 'requests');
         let constraints: QueryConstraint[] = [];
         
-        const isFiltering = status !== 'all' || (searchQuery && searchQuery.trim());
+        const isSearching = !!(searchQuery && searchQuery.trim());
 
-        if (isFiltering) {
-             if (status !== 'all') {
-                constraints.push(where('status', '==', status));
-            }
-            if (searchQuery && searchQuery.trim()) {
-                const sq = searchQuery.trim();
-                // To search by title and filter by status, we must do one in memory.
-                // Searching is more selective, so we do that in the DB.
-                constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
-                constraints.push(orderBy('title'));
-            }
-            // When filtering, we cannot reliably paginate without a consistent order from the DB,
-            // and we cannot add orderBy('timestamp') without an index.
-            // So we fetch a larger, single batch.
+        if (isSearching) {
+            // If searching, we must order by the search field.
+            // We'll sort by timestamp and filter by status in-memory later.
+            const sq = searchQuery.trim();
+            constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
+            constraints.push(orderBy('title'));
             constraints.push(limit(FILTER_RESULT_LIMIT));
         } else {
-            // Default, paginated view with no filters
+            // Default, paginated view. Order by timestamp for a consistent feed.
             constraints.push(orderBy('timestamp', 'desc'));
             if (lastDocId) {
                 const lastDoc = await getDocumentById('requests', lastDocId);
@@ -391,7 +383,7 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         const finalQuery = query(requestsCollection, ...constraints);
         const querySnapshot = await getDocs(finalQuery);
 
-        let requests = querySnapshot.docs.map((docSnapshot) => {
+        const allFetchedRequests = querySnapshot.docs.map((docSnapshot) => {
             const data = docSnapshot.data();
             return {
                 ...data,
@@ -400,18 +392,21 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
             } as RequestData;
         });
 
-        // If we filtered by search, we now need to filter by status in memory.
-        if (searchQuery && searchQuery.trim() && status !== 'all') {
-            requests = requests.filter(req => req.status === status);
-        }
-
-        // Manually sort results when filtering, as DB sort is not applied.
-        if (isFiltering) {
+        // Always filter by status in-memory to avoid composite index errors.
+        let requests = status === 'all' 
+            ? allFetchedRequests
+            : allFetchedRequests.filter(req => req.status === status);
+        
+        // If we were searching, results are ordered by title from DB,
+        // so we must re-sort by timestamp in-memory.
+        if (isSearching) {
             requests.sort((a, b) => b.timestamp - a.timestamp); // Sort newest first
         }
         
-        const hasMore = isFiltering ? false : requests.length === pageSize;
-        const nextCursor = isFiltering || !hasMore ? (querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null) : null;
+        const hasMore = isSearching ? false : querySnapshot.docs.length === pageSize;
+        const nextCursor = isSearching || !hasMore || querySnapshot.docs.length === 0
+            ? null
+            : querySnapshot.docs[querySnapshot.docs.length - 1].id;
 
         return { requests, nextCursor, hasMore };
     } catch (error: any) {
@@ -1632,3 +1627,4 @@ export async function resolveReport(reportId: string, action: 'dismiss' | 'delet
         throw new Error("مشکلی در پردازش گزارش پیش آمد.");
     }
 }
+
