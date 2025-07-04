@@ -7,6 +7,8 @@ import type { UserProfile } from '@/lib/mock-requests';
 import { ChatList } from './chat-list';
 import { ChatPanel } from './chat-panel';
 import { cn } from '@/lib/utils';
+import { Button } from '../ui/button';
+import { X, MessageSquare } from 'lucide-react';
 
 interface ChatLayoutProps {
   currentUser: UserProfile;
@@ -15,6 +17,8 @@ interface ChatLayoutProps {
   onChatSelect: (chat: Chat | null) => void;
   isLoading: boolean;
   error: string | null;
+  isWidget?: boolean;
+  onClose?: () => void;
 }
 
 export default function ChatLayout({
@@ -24,45 +28,65 @@ export default function ChatLayout({
   onChatSelect,
   isLoading,
   error,
+  isWidget = false,
+  onClose
 }: ChatLayoutProps) {
-  return (
-    <div className="z-10 flex h-full w-full max-w-[1600px] text-sm lg:h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-2xl overflow-hidden border">
-      <aside
-        className={cn(
-          'h-full w-full flex-shrink-0 md:w-full md:max-w-xs md:flex',
-          selectedChat ? 'hidden md:flex' : 'flex'
-        )}
-      >
-        <ChatList
-          chats={chats}
-          selectedChatId={selectedChat?.id}
-          onChatSelect={onChatSelect}
-          currentUser={currentUser}
-          isLoading={isLoading}
-          error={error}
-        />
-      </aside>
+  
+  const WidgetHeader = () => (
+    <div className="flex items-center justify-between p-3 bg-card border-b rounded-t-2xl">
+      <div className="flex items-center gap-2">
+        <MessageSquare className="w-5 h-5 text-primary"/>
+        <h2 id="chat-widget-title" className="text-lg font-semibold">گفتگوها</h2>
+      </div>
+      <Button variant="ghost" size="icon" onClick={onClose}>
+        <X className="w-5 h-5"/>
+      </Button>
+    </div>
+  );
 
-      <section
-        className={cn(
-          'flex-1 bg-card',
-          selectedChat ? 'flex flex-col' : 'hidden md:flex flex-col'
-        )}
-      >
-        {selectedChat ? (
-          <ChatPanel
-            key={selectedChat.id}
-            chat={selectedChat}
+  return (
+    <div className={cn("z-10 flex h-full w-full text-sm overflow-hidden", isWidget ? "rounded-2xl shadow-2xl border flex-col" : "max-w-[1600px] lg:h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-2xl border")}>
+      {isWidget && !selectedChat && <WidgetHeader />}
+      <div className={cn("flex flex-1 overflow-hidden", isWidget ? "" : "h-full")}>
+        <aside
+          className={cn(
+            'h-full w-full flex-shrink-0 flex flex-col md:w-full md:max-w-xs',
+            selectedChat ? 'hidden md:flex' : 'flex'
+          )}
+        >
+          <ChatList
+            chats={chats}
+            selectedChatId={selectedChat?.id}
+            onChatSelect={onChatSelect}
             currentUser={currentUser}
-            onBack={() => onChatSelect(null)}
+            isLoading={isLoading}
+            error={error}
           />
-        ) : (
-          <div className="h-full flex-col items-center justify-center bg-card text-muted-foreground flex">
-            <p className="text-lg font-semibold">یک گفتگو را انتخاب کنید</p>
-            <p className="text-sm mt-1">برای شروع، روی یکی از چت‌های موجود در لیست کلیک کنید.</p>
-          </div>
-        )}
-      </section>
+        </aside>
+
+        <section
+          className={cn(
+            'flex-1 bg-card',
+            selectedChat ? 'flex flex-col' : 'hidden md:flex flex-col'
+          )}
+        >
+          {selectedChat ? (
+            <ChatPanel
+              key={selectedChat.id}
+              chat={selectedChat}
+              currentUser={currentUser}
+              onBack={() => onChatSelect(null)}
+            />
+          ) : (
+            isWidget ? null : (
+              <div className="h-full flex-col items-center justify-center bg-card text-muted-foreground flex">
+                <p className="text-lg font-semibold">یک گفتگو را انتخاب کنید</p>
+                <p className="text-sm mt-1">برای شروع، روی یکی از چت‌های موجود در لیست کلیک کنید.</p>
+              </div>
+            )
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -86,6 +86,7 @@ import type { Category, Province } from '@/lib/constants';
 import { useFilters } from '@/contexts/FilterContext';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
+import { useChat } from '@/contexts/ChatContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AddRequestDialog } from '@/components/add-request-dialog';
 import { DockMenu, type DockMenuItem } from '@/components/ui/dock-menu';
@@ -175,6 +176,7 @@ export default function HomePage() {
   const router = useRouter();
   const { userProfile } = useAuth();
   const { openAuthModal } = useAuthModal();
+  const { openWidget } = useChat();
   
   const [requests, setRequests] = React.useState<RequestData[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -351,7 +353,7 @@ export default function HomePage() {
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, onClick: () => window.scrollTo(0, 0) },
     { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
-    { label: 'چت', icon: MessageSquare, href: '/chat' },
+    { label: 'چت', icon: MessageSquare, onClick: () => openWidget() },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
 

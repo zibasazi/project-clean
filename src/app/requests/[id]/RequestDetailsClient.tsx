@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, MessageSquare, Loader2, User, Clock, Phone, Bookmark, ShieldAlert, Rocket, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
+import { useChat } from '@/contexts/ChatContext';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -31,9 +32,10 @@ dayjs.locale('fa');
 export default function RequestDetailsClient({ request }: { request: RequestData }) {
     const { userProfile } = useAuth();
     const { openAuthModal } = useAuthModal();
+    const { openWidget } = useChat();
     const router = useRouter();
     const { toast } = useToast();
-    const [isRedirecting, setIsRedirecting] = React.useState(false);
+    const [isStartingChat, setIsStartingChat] = React.useState(false);
     const [isBookmarked, setIsBookmarked] = React.useState(false);
     const [isLoadingBookmark, setIsLoadingBookmark] = React.useState(true);
     const [isReportDialogOpen, setIsReportDialogOpen] = React.useState(false);
@@ -76,10 +78,10 @@ export default function RequestDetailsClient({ request }: { request: RequestData
             return;
         }
         
-        setIsRedirecting(true);
+        setIsStartingChat(true);
         try {
             const chatId = await getOrCreateChat(userProfile.uid, request.userId);
-            router.push(`/chat?id=${chatId}`);
+            openWidget(chatId);
         } catch (error) {
             console.error("Failed to start chat:", error);
             toast({
@@ -87,7 +89,8 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                 description: "مشکلی در شروع گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
                 variant: "destructive"
             });
-            setIsRedirecting(false);
+        } finally {
+            setIsStartingChat(false);
         }
     }
 
@@ -188,13 +191,13 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                             )}
                         </CardContent>
                         <CardFooter className="p-6 bg-muted/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-                            <Button size="lg" className="w-full sm:w-auto flex-1" onClick={handleStartChat} disabled={isRedirecting}>
-                                {isRedirecting ? (
+                            <Button size="lg" className="w-full sm:w-auto flex-1" onClick={handleStartChat} disabled={isStartingChat}>
+                                {isStartingChat ? (
                                     <Loader2 className="animate-spin" />
                                 ) : (
                                     <MessageSquare />
                                 )}
-                                {isRedirecting ? 'در حال انتقال...' : 'چت و ارسال پیشنهاد'}
+                                {isStartingChat ? 'در حال انتقال...' : 'چت و ارسال پیشنهاد'}
                             </Button>
                             <Button size="lg" variant="outline" className="w-full sm:w-auto flex-1" onClick={handleShowContactInfo}>
                                 <Phone />
