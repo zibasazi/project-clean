@@ -42,6 +42,8 @@ import { useMediaQuery } from 'usehooks-ts';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
 import { CategorySelector } from './category-selector';
+import { useFilters } from '@/contexts/FilterContext';
+import { Badge } from '@/components/ui/badge';
 
 const step1Schema = z.object({
   categoryValue: z.string().min(1, 'انتخاب دسته‌بندی الزامی است.'),
@@ -72,6 +74,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   const { userProfile } = useAuth();
   const { openAuthModal } = useAuthModal();
   const isDesktop = useMediaQuery('(min-width: 768px)');
+  const { filters } = useFilters();
 
   const [step, setStep] = React.useState(1);
   const [categories, setCategories] = React.useState<Category[]>([]);
@@ -81,6 +84,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isCategorySelectorOpen, setCategorySelectorOpen] = React.useState(false);
+  const [isLocationPreset, setIsLocationPreset] = React.useState(false);
 
   const form = useForm<AddRequestFormValues>({
     resolver: zodResolver(step === 1 ? step1Schema : fullSchema),
@@ -95,6 +99,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
             setStep(1);
             setSelectedCategory(null);
             setIsSubmitting(false);
+            setIsLocationPreset(false);
         }, 300); // Delay to allow exit animation
     }
   }, [open, form]);
@@ -132,6 +137,33 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     }
     fetchInitialData();
   }, [toast]);
+
+  // Sync with global filters when dialog opens
+  React.useEffect(() => {
+    if (open && locations.length > 0) {
+        if (filters.location.length === 1) {
+            const selectedCityName = filters.location[0];
+            let found = false;
+            for (const province of locations) {
+                const city = province.cities.find(c => c.name === selectedCityName);
+                if (city) {
+                    form.setValue('province', province.name, { shouldValidate: true });
+                    form.setValue('city', city.name, { shouldValidate: true });
+                    setIsLocationPreset(true);
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) setIsLocationPreset(false);
+        } else {
+            // If multiple or no cities are selected, user must choose from scratch.
+            form.setValue('province', '');
+            form.setValue('city', '');
+            form.setValue('neighborhood', '');
+            setIsLocationPreset(false);
+        }
+    }
+  }, [open, locations, filters.location, form]);
 
   const categoryIcons: { [key: string]: React.ElementType } = {
     'real-estate': HomeIcon, 'jobs': Briefcase, 'vehicles': Car, 'electronics': Laptop, 'home-appliances': Lamp, 'services': Wrench, 'personal-items': Watch, 'entertainment': Dices, 'social': UsersIcon,
@@ -312,16 +344,23 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
 
   const neighborhoodsForSelectedCity = React.useMemo(() => {
       if (!watchedCity) return [];
-      return citiesForSelectedProvince.find(c => c.name === watchedCity)?.neighborhoods || [];
+      const cityData = citiesForSelectedProvince.find(c => c.name === watchedCity);
+      return cityData?.neighborhoods || [];
   }, [watchedCity, citiesForSelectedProvince]);
 
   React.useEffect(() => {
-    form.setValue('city', '');
-    form.setValue('neighborhood', '');
+    // Do not clear city if it was preset from global filters
+    if (form.getValues('province') !== watchedProvince) {
+        form.setValue('city', '');
+        form.setValue('neighborhood', '');
+    }
   }, [watchedProvince, form]);
 
   React.useEffect(() => {
-    form.setValue('neighborhood', '');
+    // Do not clear neighborhood if it was preset
+    if (form.getValues('city') !== watchedCity) {
+        form.setValue('neighborhood', '');
+    }
   }, [watchedCity, form]);
 
 
@@ -356,7 +395,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
                                     control={form.control}
                                     name="categoryValue"
                                     render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="sm:col-span-2">
                                         <FormLabel>دسته‌بندی</FormLabel>
                                         {isLoading ? (
                                             <div className="w-full h-10 rounded-md bg-muted animate-pulse" />
@@ -401,42 +440,70 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
                                     </FormItem>
                                     )}
                                 />
-                                 <FormField control={form.control} name="province" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>استان</FormLabel>
-                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''}>
-                                            <FormControl><SelectTrigger><SelectValue placeholder="انتخاب کنید..." /></SelectTrigger></FormControl>
-                                            <SelectContent>
-                                                {locations.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}/>
-                                 <FormField control={form.control} name="city" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>شهر</FormLabel>
-                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''} disabled={!watchedProvince}>
-                                            <FormControl><SelectTrigger><SelectValue placeholder={watchedProvince ? "انتخاب کنید..." : "ابتدا استان را انتخاب کنید"} /></SelectTrigger></FormControl>
-                                            <SelectContent>
-                                                {citiesForSelectedProvince.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}/>
-                                 <FormField control={form.control} name="neighborhood" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>محله</FormLabel>
-                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''} disabled={!watchedCity || neighborhoodsForSelectedCity.length === 0}>
-                                            <FormControl><SelectTrigger><SelectValue placeholder={neighborhoodsForSelectedCity.length > 0 ? "انتخاب کنید..." : "محله‌ای برای این شهر ثبت نشده"} /></SelectTrigger></FormControl>
-                                            <SelectContent>
-                                                {neighborhoodsForSelectedCity.map(n => <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}/>
+                                {isLocationPreset ? (
+                                    <div className="sm:col-span-2 space-y-2">
+                                        <FormLabel>موقعیت</FormLabel>
+                                        <div className="flex items-center gap-2">
+                                            <Badge variant="secondary" className="text-base py-1 px-3">
+                                                {form.getValues('province')} / {form.getValues('city')}
+                                            </Badge>
+                                            <Button
+                                                type="button"
+                                                variant="link"
+                                                className="text-xs p-1 h-auto"
+                                                onClick={() => {
+                                                    setIsLocationPreset(false);
+                                                    form.setValue('province', '');
+                                                    form.setValue('city', '');
+                                                    form.setValue('neighborhood', '');
+                                                }}
+                                            >
+                                                (تغییر)
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <FormField control={form.control} name="province" render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>استان</FormLabel>
+                                                <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder="انتخاب کنید..." /></SelectTrigger></FormControl>
+                                                    <SelectContent>
+                                                        {locations.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}/>
+                                        <FormField control={form.control} name="city" render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>شهر</FormLabel>
+                                                <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''} disabled={!watchedProvince}>
+                                                    <FormControl><SelectTrigger><SelectValue placeholder={watchedProvince ? "انتخاب کنید..." : "ابتدا استان را انتخاب کنید"} /></SelectTrigger></FormControl>
+                                                    <SelectContent>
+                                                        {citiesForSelectedProvince.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}/>
+                                    </>
+                                )}
+                                 <div className="sm:col-span-2">
+                                    <FormField control={form.control} name="neighborhood" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>محله</FormLabel>
+                                            <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''} disabled={!watchedCity || neighborhoodsForSelectedCity.length === 0}>
+                                                <FormControl><SelectTrigger><SelectValue placeholder={!watchedCity ? "ابتدا شهر را انتخاب کنید" : neighborhoodsForSelectedCity.length > 0 ? "انتخاب کنید (اختیاری)..." : "محله‌ای برای این شهر ثبت نشده"} /></SelectTrigger></FormControl>
+                                                <SelectContent>
+                                                    {neighborhoodsForSelectedCity.map(n => <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}/>
+                                </div>
                             </div>
                             <FormField
                                 control={form.control}
@@ -529,3 +596,5 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     </Dialog>
   );
 }
+
+    
