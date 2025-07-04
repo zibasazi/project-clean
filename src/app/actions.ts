@@ -35,7 +35,7 @@ const FILTER_RESULT_LIMIT = 50; // When filtering, get a larger, single batch of
 const FilterSchema = z.object({
   lastDocId: z.string().optional().nullable(),
   category: z.string().optional().nullable(),
-  location: z.string().optional().nullable(),
+  location: z.array(z.string()).optional().nullable(),
   sort: z.enum(['newest', 'oldest']).default('newest'),
   specificFilters: z.record(z.string()).optional(),
 });
@@ -57,7 +57,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
 
     const isFilteringByCategory = category && category !== 'all';
-    const isFilteringByLocation = location && location !== 'کل ایران';
+    const isFilteringByLocation = location && location.length > 0;
     const hasSpecificFilters = specificFilters && Object.keys(specificFilters).length > 0;
     const isFiltering = isFilteringByCategory || isFilteringByLocation || hasSpecificFilters;
     
@@ -72,7 +72,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         filterConstraints.push(where('category', '==', category));
       }
       if (isFilteringByLocation) {
-        filterConstraints.push(where('location', '==', location));
+        filterConstraints.push(where('location', 'in', location));
       }
       
       if (hasSpecificFilters) {

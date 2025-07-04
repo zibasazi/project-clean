@@ -259,7 +259,7 @@ export default function HomePage() {
     const params = {
       lastDocId: cursor,
       sort: filters.sort,
-      location: filters.location === 'کل ایران' ? null : filters.location,
+      location: filters.location.length > 0 ? filters.location : null,
       category: filters.category === 'all' ? null : filters.category,
       specificFilters: filters.specificFilters,
     };
@@ -386,7 +386,7 @@ export default function HomePage() {
     try {
         await createNotificationSubscription({
             userId: userProfile.uid,
-            filters: { ...filters, location: filters.location === 'کل ایران' ? '' : filters.location },
+            filters: { ...filters, location: filters.location },
         });
         
         if (filters.category && filters.category !== 'all') {

@@ -160,7 +160,7 @@ export default function CategoryPageClient({
     const params = {
       lastDocId: cursor,
       sort: filters.sort,
-      location: filters.location === 'کل ایران' ? null : filters.location,
+      location: filters.location.length > 0 ? filters.location : null,
       category: category.slug,
       specificFilters: filters.specificFilters,
     };
@@ -250,7 +250,7 @@ export default function CategoryPageClient({
     try {
         await createNotificationSubscription({
             userId: userProfile.uid,
-            filters: { ...filters, category: category.slug, location: filters.location === 'کل ایران' ? '' : filters.location },
+            filters: { ...filters, category: category.slug, location: filters.location },
         });
         
         setSubscribedCategories(prev => [...new Set([...prev, category.slug])]);

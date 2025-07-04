@@ -4,7 +4,7 @@
 import * as React from 'react';
 
 interface Filters {
-  location: string;
+  location: string[];
   category: string;
   sort: 'newest' | 'oldest';
   specificFilters: Record<string, string>;
@@ -19,7 +19,7 @@ const FilterContext = React.createContext<FilterContextType | undefined>(undefin
 
 export const FilterProvider = ({ children }: { children: React.ReactNode }) => {
   const [filters, setFilters] = React.useState<Filters>({
-    location: 'کل ایران',
+    location: [],
     category: 'all',
     sort: 'newest',
     specificFilters: {},

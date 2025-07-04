@@ -19,26 +19,27 @@ import {
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { MapPin, Search, X, Loader2 } from 'lucide-react';
+import { MapPin, Search, X, Loader2, Check } from 'lucide-react';
 import { useFilters } from '@/contexts/FilterContext';
 import type { Province } from '@/lib/constants';
 import { getLocations } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { Separator } from './ui/separator';
 
 export function LocationSelector() {
   const { filters, setFilters } = useFilters();
   const { toast } = useToast();
   
   const [isOpen, setIsOpen] = React.useState(false);
-  const [tempLocation, setTempLocation] = React.useState(filters.location);
+  const [tempLocations, setTempLocations] = React.useState<string[]>(filters.location);
   const [searchTerm, setSearchTerm] = React.useState('');
   const [provinces, setProvinces] = React.useState<Province[]>([]);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
-    // Sync tempLocation if context changes from elsewhere
-    setTempLocation(filters.location);
-  }, [filters.location]);
+    setTempLocations(filters.location);
+  }, [filters.location, isOpen]);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -62,12 +63,24 @@ export function LocationSelector() {
 
 
   const handleConfirm = () => {
-    setFilters(prev => ({ ...prev, location: tempLocation }));
+    setFilters(prev => ({ ...prev, location: tempLocations }));
     setIsOpen(false);
   };
 
+  const handleToggleCity = (cityName: string) => {
+    setTempLocations(prev => 
+      prev.includes(cityName) 
+        ? prev.filter(c => c !== cityName)
+        : [...prev, cityName]
+    );
+  };
+  
+  const handleRemoveCity = (cityName: string) => {
+    setTempLocations(prev => prev.filter(c => c !== cityName));
+  }
+
   const handleReset = () => {
-    setTempLocation('کل ایران');
+    setTempLocations([]);
   };
 
   const flatSearchResults = React.useMemo(() => {
@@ -79,18 +92,22 @@ export function LocationSelector() {
     provinces.forEach(province => {
       const provinceMatch = province.name.includes(query);
       province.cities.forEach(city => {
-        // Add city if it matches, OR if its parent province matches
         if (provinceMatch || city.name.includes(query)) {
           results.push({ city: city.name, province: province.name });
         }
       });
     });
-    // Remove duplicate cities (if a city matched and its province also matched)
     const uniqueResults = Array.from(new Map(results.map(item => [item.city, item])).values());
     return uniqueResults;
   }, [searchTerm, provinces]);
 
   const hasSearchTerm = searchTerm.trim().length > 0;
+
+  const getButtonText = () => {
+    if (filters.location.length === 0) return 'کل ایران';
+    if (filters.location.length === 1) return filters.location[0];
+    return `${filters.location[0]} و ${filters.location.length - 1} شهر دیگر`;
+  }
 
   return (
     <>
@@ -100,27 +117,16 @@ export function LocationSelector() {
         onClick={() => setIsOpen(true)}
       >
         <MapPin className="h-4 w-4" />
-        <span>{filters.location}</span>
+        <span>{getButtonText()}</span>
       </Button>
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="sm:max-w-lg p-0 h-[90vh] flex flex-col" dir="rtl">
           <DialogHeader className="p-4 border-b">
             <DialogTitle className="text-center text-lg">انتخاب شهر</DialogTitle>
-            <div className="flex items-center justify-between pt-4">
-                <Button variant="link" className="text-destructive text-xs" onClick={handleReset}>حذف همه</Button>
-                {tempLocation !== 'کل ایران' && (
-                    <Badge variant="outline" className="flex items-center gap-2">
-                        {tempLocation}
-                        <button onClick={() => setTempLocation('کل ایران')} className="rounded-full hover:bg-muted p-0.5">
-                            <X className="h-3 w-3" />
-                        </button>
-                    </Badge>
-                )}
-            </div>
           </DialogHeader>
           
-          <div className="px-4">
+          <div className="px-4 flex flex-col gap-2">
             <div className="relative">
                 <Input 
                     placeholder="جستجو در استان یا شهر..."
@@ -130,6 +136,19 @@ export function LocationSelector() {
                 />
                 <Search className="absolute top-1/2 right-3 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             </div>
+            {tempLocations.length > 0 && (
+                <div className="flex flex-wrap gap-1 items-center">
+                    {tempLocations.map(city => (
+                        <Badge key={city} variant="secondary" className="flex items-center gap-1">
+                            {city}
+                            <button onClick={() => handleRemoveCity(city)} className="rounded-full hover:bg-muted-foreground/20 p-0.5">
+                                <X className="h-3 w-3" />
+                            </button>
+                        </Badge>
+                    ))}
+                     <Button variant="link" size="sm" className="text-destructive text-xs" onClick={handleReset}>پاک کردن همه</Button>
+                </div>
+            )}
           </div>
 
           <ScrollArea className="flex-1 my-2">
@@ -138,18 +157,21 @@ export function LocationSelector() {
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
             ) : (
-                <div className="p-4 pt-2">
+                <div className="p-4 pt-0">
                   {hasSearchTerm ? (
                     <div className="flex flex-col gap-1">
                       {flatSearchResults.length > 0 ? (
                         flatSearchResults.map((result, index) => (
                           <div
                             key={`${result.province}-${result.city}-${index}`}
-                            className={`text-sm p-3 rounded-md cursor-pointer text-right ${tempLocation === result.city ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                            onClick={() => setTempLocation(result.city)}
+                            className={cn('flex items-center justify-between text-sm p-3 rounded-md cursor-pointer text-right', tempLocations.includes(result.city) ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted')}
+                            onClick={() => handleToggleCity(result.city)}
                           >
-                            <span className="font-semibold">{result.city}</span>
-                            <span className="text-xs text-muted-foreground ms-2">، {result.province}</span>
+                            <div>
+                                <span className="font-semibold">{result.city}</span>
+                                <span className="text-xs text-muted-foreground ms-2">، {result.province}</span>
+                            </div>
+                            {tempLocations.includes(result.city) && <Check className="w-4 h-4 text-primary" />}
                           </div>
                         ))
                       ) : (
@@ -159,46 +181,37 @@ export function LocationSelector() {
                       )}
                     </div>
                   ) : (
-                    <>
-                      <div 
-                          className={`flex items-center justify-between p-3 rounded-md cursor-pointer ${tempLocation === 'کل ایران' ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                          onClick={() => setTempLocation('کل ایران')}
-                      >
-                          <span>کل ایران</span>
-                          {tempLocation === 'کل ایران' && <div className="w-2 h-2 rounded-full bg-primary" />}
-                      </div>
-                      <Accordion type="multiple" className="w-full">
-                          {provinces.map((province) => (
-                              <AccordionItem value={province.name} key={province.id}>
-                                  <AccordionTrigger 
-                                      className={`py-3 px-3 hover:no-underline rounded-md ${tempLocation === province.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                                      onClick={() => setTempLocation(province.name)}
-                                  >
-                                      {province.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent>
-                                      <div className="p-2 flex flex-col gap-1">
-                                      {province.cities.map((city) => (
-                                          <div 
-                                              key={city.id} 
-                                              className={`text-sm p-2 rounded-md cursor-pointer text-right ${tempLocation === city.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                                              onClick={() => setTempLocation(city.name)}
-                                          >
-                                              {city.name}
-                                          </div>
-                                      ))}
-                                      </div>
-                                  </AccordionContent>
-                              </AccordionItem>
-                          ))}
-                      </Accordion>
-                    </>
+                    <Accordion type="multiple" className="w-full">
+                        {provinces.map((province) => (
+                            <AccordionItem value={province.name} key={province.id}>
+                                <AccordionTrigger 
+                                    className="py-3 px-3 hover:no-underline rounded-md hover:bg-muted"
+                                >
+                                    {province.name}
+                                </AccordionTrigger>
+                                <AccordionContent>
+                                    <div className="p-2 flex flex-col gap-1">
+                                    {province.cities.map((city) => (
+                                        <div 
+                                            key={city.id} 
+                                            className={cn('flex items-center justify-between text-sm p-2 rounded-md cursor-pointer text-right', tempLocations.includes(city.name) ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted')}
+                                            onClick={() => handleToggleCity(city.name)}
+                                        >
+                                            {city.name}
+                                            {tempLocations.includes(city.name) && <Check className="w-4 h-4 text-primary" />}
+                                        </div>
+                                    ))}
+                                    </div>
+                                </AccordionContent>
+                            </AccordionItem>
+                        ))}
+                    </Accordion>
                   )}
                 </div>
             )}
           </ScrollArea>
-
-          <DialogFooter className="p-4 border-t gap-2 sm:justify-between flex-row">
+           <Separator />
+          <DialogFooter className="p-4 gap-2 sm:justify-between flex-row">
             <Button variant="outline" className="w-full" onClick={() => setIsOpen(false)}>انصراف</Button>
             <Button className="w-full" onClick={handleConfirm}>تأیید</Button>
           </DialogFooter>
