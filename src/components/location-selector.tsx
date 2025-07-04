@@ -70,21 +70,27 @@ export function LocationSelector() {
     setTempLocation('کل ایران');
   };
 
-  const filteredProvinces = React.useMemo(() => {
-    if (!searchTerm) return provinces;
-    const lowercasedFilter = searchTerm.toLowerCase().trim();
-    if (!lowercasedFilter) return provinces;
+  const flatSearchResults = React.useMemo(() => {
+    const query = searchTerm.trim();
+    if (!query) return [];
     
-    return provinces.map(province => ({
-      ...province,
-      cities: province.cities.filter(city => 
-        city.name.toLowerCase().includes(lowercasedFilter)
-      ),
-    })).filter(province => 
-        province.name.toLowerCase().includes(lowercasedFilter) || province.cities.length > 0
-    );
-
+    const results: { city: string; province: string }[] = [];
+    
+    provinces.forEach(province => {
+      const provinceMatch = province.name.includes(query);
+      province.cities.forEach(city => {
+        // Add city if it matches, OR if its parent province matches
+        if (provinceMatch || city.name.includes(query)) {
+          results.push({ city: city.name, province: province.name });
+        }
+      });
+    });
+    // Remove duplicate cities (if a city matched and its province also matched)
+    const uniqueResults = Array.from(new Map(results.map(item => [item.city, item])).values());
+    return uniqueResults;
   }, [searchTerm, provinces]);
+
+  const hasSearchTerm = searchTerm.trim().length > 0;
 
   return (
     <>
@@ -117,7 +123,7 @@ export function LocationSelector() {
           <div className="px-4">
             <div className="relative">
                 <Input 
-                    placeholder="جستجو در شهرها..."
+                    placeholder="جستجو در استان یا شهر..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="ps-10"
@@ -133,38 +139,61 @@ export function LocationSelector() {
                 </div>
             ) : (
                 <div className="p-4 pt-2">
-                    <div 
-                        className={`flex items-center justify-between p-3 rounded-md cursor-pointer ${tempLocation === 'کل ایران' ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                        onClick={() => setTempLocation('کل ایران')}
-                    >
-                        <span>کل ایران</span>
-                        {tempLocation === 'کل ایران' && <div className="w-2 h-2 rounded-full bg-primary" />}
+                  {hasSearchTerm ? (
+                    <div className="flex flex-col gap-1">
+                      {flatSearchResults.length > 0 ? (
+                        flatSearchResults.map((result, index) => (
+                          <div
+                            key={`${result.province}-${result.city}-${index}`}
+                            className={`text-sm p-3 rounded-md cursor-pointer text-right ${tempLocation === result.city ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
+                            onClick={() => setTempLocation(result.city)}
+                          >
+                            <span className="font-semibold">{result.city}</span>
+                            <span className="text-xs text-muted-foreground ms-2">، {result.province}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="text-center text-muted-foreground p-4">
+                          هیچ موردی یافت نشد.
+                        </div>
+                      )}
                     </div>
-                    <Accordion type="multiple" className="w-full">
-                        {filteredProvinces.map((province) => (
-                            <AccordionItem value={province.name} key={province.id}>
-                                <AccordionTrigger 
-                                    className={`py-3 px-3 hover:no-underline rounded-md ${tempLocation === province.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                                    onClick={() => setTempLocation(province.name)}
-                                >
-                                    {province.name}
-                                </AccordionTrigger>
-                                <AccordionContent>
-                                    <div className="p-2 flex flex-col gap-1">
-                                    {province.cities.map((city) => (
-                                        <div 
-                                            key={city.id} 
-                                            className={`text-sm p-2 rounded-md cursor-pointer text-right ${tempLocation === city.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
-                                            onClick={() => setTempLocation(city.name)}
-                                        >
-                                            {city.name}
-                                        </div>
-                                    ))}
-                                    </div>
-                                </AccordionContent>
-                            </AccordionItem>
-                        ))}
-                    </Accordion>
+                  ) : (
+                    <>
+                      <div 
+                          className={`flex items-center justify-between p-3 rounded-md cursor-pointer ${tempLocation === 'کل ایران' ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
+                          onClick={() => setTempLocation('کل ایران')}
+                      >
+                          <span>کل ایران</span>
+                          {tempLocation === 'کل ایران' && <div className="w-2 h-2 rounded-full bg-primary" />}
+                      </div>
+                      <Accordion type="multiple" className="w-full">
+                          {provinces.map((province) => (
+                              <AccordionItem value={province.name} key={province.id}>
+                                  <AccordionTrigger 
+                                      className={`py-3 px-3 hover:no-underline rounded-md ${tempLocation === province.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
+                                      onClick={() => setTempLocation(province.name)}
+                                  >
+                                      {province.name}
+                                  </AccordionTrigger>
+                                  <AccordionContent>
+                                      <div className="p-2 flex flex-col gap-1">
+                                      {province.cities.map((city) => (
+                                          <div 
+                                              key={city.id} 
+                                              className={`text-sm p-2 rounded-md cursor-pointer text-right ${tempLocation === city.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
+                                              onClick={() => setTempLocation(city.name)}
+                                          >
+                                              {city.name}
+                                          </div>
+                                      ))}
+                                      </div>
+                                  </AccordionContent>
+                              </AccordionItem>
+                          ))}
+                      </Accordion>
+                    </>
+                  )}
                 </div>
             )}
           </ScrollArea>
