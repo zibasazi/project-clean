@@ -154,7 +154,7 @@ export function LocationSelector() {
                                     {province.cities.map((city) => (
                                         <div 
                                             key={city.id} 
-                                            className={`text-sm p-2 rounded-md cursor-pointer ${tempLocation === city.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
+                                            className={`text-sm p-2 rounded-md cursor-pointer text-right ${tempLocation === city.name ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}
                                             onClick={() => setTempLocation(city.name)}
                                         >
                                             {city.name}
