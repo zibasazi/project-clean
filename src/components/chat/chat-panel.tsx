@@ -109,7 +109,7 @@ export function ChatPanel({ chat, currentUser, onBack }: ChatPanelProps) {
 
   return (
     <div className="flex flex-col h-full bg-card">
-      <ChatHeader user={chat.companion} onBack={onBack} />
+      <ChatHeader chat={chat} onBack={onBack} />
       <ChatMessagesList
         messages={messages}
         currentUser={currentUser}

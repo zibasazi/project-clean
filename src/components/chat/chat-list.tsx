@@ -43,9 +43,12 @@ const ChatListItem = ({
   onSelect: () => void;
   currentUser: UserProfile;
 }) => {
-  const lastMessageText = chat.lastMessage?.text ?? 'هنوز پیامی ارسال نشده...';
   const lastMessageTime = chat.lastMessage?.timestamp ? dayjs(chat.lastMessage.timestamp).fromNow(true) : '';
   const sentByMe = chat.lastMessage?.senderId === currentUser.uid;
+
+  const displayMessage = chat.lastMessage?.text 
+    ? (sentByMe ? 'شما: ' : '') + chat.lastMessage.text
+    : `درباره: ${chat.requestTitle || 'آگهی'}`;
 
   return (
     <div
@@ -66,7 +69,7 @@ const ChatListItem = ({
         </div>
         <div className="flex justify-between items-center mt-1">
           <p className={cn("text-xs truncate", isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-            {sentByMe && 'شما: '}{lastMessageText}
+            {displayMessage}
           </p>
           <div className="flex items-center gap-1 shrink-0">
              <ChatStatusIcon sentByMe={sentByMe} status={'read'} />

@@ -1219,7 +1219,7 @@ export async function deleteLocation(id: string): Promise<void> {
 
 const getChatDocId = (uid1: string, uid2: string) => [uid1, uid2].sort().join('_');
 
-export async function getOrCreateChat(uid1: string, uid2: string): Promise<string> {
+export async function getOrCreateChat(uid1: string, uid2: string, adContext?: { requestId: string; requestTitle: string }): Promise<string> {
     const chatId = getChatDocId(uid1, uid2);
     const chatRef = doc(db, 'chats', chatId);
     
@@ -1229,16 +1229,33 @@ export async function getOrCreateChat(uid1: string, uid2: string): Promise<strin
             return chatId;
         } else {
             const batch = writeBatch(db);
-            batch.set(chatRef, {
+            const chatPayload: any = {
                 users: [uid1, uid2],
                 createdAt: serverTimestamp(),
                 lastMessage: null,
-            });
+            };
+            if (adContext) {
+                chatPayload.requestId = adContext.requestId;
+                chatPayload.requestTitle = adContext.requestTitle;
+            }
+            batch.set(chatRef, chatPayload);
 
             const user1ChatRef = doc(db, `users/${uid1}/chats`, chatId);
             const user2ChatRef = doc(db, `users/${uid2}/chats`, chatId);
-            batch.set(user1ChatRef, { companionId: uid2, lastMessage: null });
-            batch.set(user2ChatRef, { companionId: uid1, lastMessage: null });
+            
+            const user1ChatPayload: any = { companionId: uid2, lastMessage: null };
+            if (adContext) {
+                user1ChatPayload.requestId = adContext.requestId;
+                user1ChatPayload.requestTitle = adContext.requestTitle;
+            }
+            batch.set(user1ChatRef, user1ChatPayload);
+
+            const user2ChatPayload: any = { companionId: uid1, lastMessage: null };
+            if (adContext) {
+                user2ChatPayload.requestId = adContext.requestId;
+                user2ChatPayload.requestTitle = adContext.requestTitle;
+            }
+            batch.set(user2ChatRef, user2ChatPayload);
             
             await batch.commit();
 

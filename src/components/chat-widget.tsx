@@ -55,6 +55,8 @@ export function ChatWidget() {
         return {
           id: docSnap.id,
           companion: companionProfile,
+          requestId: chatSubDocData.requestId,
+          requestTitle: chatSubDocData.requestTitle,
           lastMessage: lastMessageData ? {
             text: lastMessageData.text,
             senderId: lastMessageData.senderId,

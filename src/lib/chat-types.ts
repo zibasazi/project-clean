@@ -27,4 +27,6 @@ export interface Chat {
   unreadCount?: number;
   isPinned?: boolean;
   isMuted?: boolean;
+  requestId?: string;
+  requestTitle?: string;
 }

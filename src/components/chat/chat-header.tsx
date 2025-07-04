@@ -5,17 +5,18 @@ import * as React from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { MoreVertical, Phone, Video, Search, ArrowLeft } from 'lucide-react';
-import type { UserProfile } from '@/lib/mock-requests';
+import type { Chat } from '@/lib/chat-types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
 interface ChatHeaderProps {
-  user: UserProfile;
+  chat: Chat;
   onBack?: () => void;
 }
 
-export function ChatHeader({ user, onBack }: ChatHeaderProps) {
+export function ChatHeader({ chat, onBack }: ChatHeaderProps) {
   const { toast } = useToast();
+  const { companion, requestId, requestTitle } = chat;
 
   const handleFeatureClick = () => {
     toast({
@@ -26,25 +27,35 @@ export function ChatHeader({ user, onBack }: ChatHeaderProps) {
 
   return (
     <div className="flex items-center justify-between p-3 border-b bg-card text-card-foreground">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 overflow-hidden">
          <Button variant="ghost" size="icon" className="md:hidden" onClick={onBack}>
             <ArrowLeft className="h-5 w-5" />
             <span className="sr-only">بازگشت به لیست چت‌ها</span>
         </Button>
-        <Link href={`/profile/${user.username}`}>
+        <Link href={`/profile/${companion.username}`}>
             <Avatar className="cursor-pointer">
               <AvatarImage
-                src={user.photoURL ?? undefined}
-                alt={user.displayName ?? 'User'}
+                src={companion.photoURL ?? undefined}
+                alt={companion.displayName ?? 'User'}
               />
-              <AvatarFallback>{user.displayName?.charAt(0) ?? 'U'}</AvatarFallback>
+              <AvatarFallback>{companion.displayName?.charAt(0) ?? 'U'}</AvatarFallback>
             </Avatar>
         </Link>
-        <div>
-          <Link href={`/profile/${user.username}`}>
-              <h2 className="font-semibold text-base hover:underline">{user.displayName}</h2>
+        <div className="flex-1 overflow-hidden">
+          <Link href={`/profile/${companion.username}`}>
+              <h2 className="font-semibold text-base hover:underline truncate">{companion.displayName}</h2>
           </Link>
-          <p className="text-xs text-muted-foreground font-mono" dir="ltr">@{user.username}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="text-xs text-muted-foreground font-mono" dir="ltr">@{companion.username}</p>
+            {requestId && requestTitle && (
+                <>
+                    <span className="text-xs text-muted-foreground/60">•</span>
+                    <Link href={`/requests/${requestId}`} className="text-xs text-primary hover:underline truncate" title={requestTitle}>
+                        درباره: {requestTitle}
+                    </Link>
+                </>
+            )}
+          </div>
         </div>
       </div>
       <div className="flex items-center gap-1">

@@ -80,7 +80,10 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         
         setIsStartingChat(true);
         try {
-            const chatId = await getOrCreateChat(userProfile.uid, request.userId);
+            const chatId = await getOrCreateChat(userProfile.uid, request.userId, { 
+                requestId: request.id, 
+                requestTitle: request.title 
+            });
             openWidget(chatId);
         } catch (error) {
             console.error("Failed to start chat:", error);
