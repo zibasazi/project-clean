@@ -1075,11 +1075,16 @@ export async function getLocations(): Promise<Province[]> {
       await seedInitialLocations();
     }
 
-    const provincesQuery = query(locationsCollection, where('type', '==', 'province'), orderBy('name', 'asc'));
-    const provincesSnapshot = await getDocs(provincesQuery);
+    // Fetch all location documents without complex queries to avoid index errors
+    const allLocationsSnapshot = await getDocs(locationsCollection);
+    
+    // Filter and sort in memory to avoid needing a composite index
+    const provinceDocs = allLocationsSnapshot.docs
+        .filter(doc => doc.data().type === 'province')
+        .sort((a, b) => a.data().name.localeCompare(b.data().name, 'fa'));
 
     const provinces: Province[] = await Promise.all(
-      provincesSnapshot.docs.map(async (provinceDoc) => {
+      provinceDocs.map(async (provinceDoc) => {
         const citiesQuery = query(collection(db, `locations/${provinceDoc.id}/cities`), orderBy('name', 'asc'));
         const citiesSnapshot = await getDocs(citiesQuery);
         const cities: City[] = citiesSnapshot.docs.map(cityDoc => ({
@@ -1627,4 +1632,3 @@ export async function resolveReport(reportId: string, action: 'dismiss' | 'delet
         throw new Error("مشکلی در پردازش گزارش پیش آمد.");
     }
 }
-
