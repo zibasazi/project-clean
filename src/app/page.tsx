@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -353,7 +352,7 @@ export default function HomePage() {
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, onClick: () => window.scrollTo(0, 0) },
     { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
-    { label: 'چت', icon: MessageSquare, onClick: () => openWidget() },
+    { label: 'چت', icon: MessageSquare, onClick: () => openWidget({}) },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
 
