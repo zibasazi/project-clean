@@ -11,15 +11,13 @@ import { cn } from '@/lib/utils';
 import { Separator } from './ui/separator';
 import { SheetTitle } from './ui/sheet';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useFilters } from '@/contexts/FilterContext';
 
 interface CategorySelectorProps {
   isDesktop: boolean;
   nestedCategories: Category[];
   onClose: () => void;
   categoryIcons: { [key: string]: React.ElementType };
-  onSelect?: (category: Category) => void;
+  onSelect: (category: Category | null) => void;
 }
 
 const DesktopView = ({
@@ -30,8 +28,6 @@ const DesktopView = ({
 }: Omit<CategorySelectorProps, 'isDesktop'>) => {
     const [activeCol1, setActiveCol1] = React.useState<Category | null>(null);
     const [activeCol2, setActiveCol2] = React.useState<Category | null>(null);
-    const { setFilters } = useFilters();
-    const router = useRouter();
 
     React.useEffect(() => {
         if(nestedCategories.length > 0 && !activeCol1) {
@@ -42,28 +38,10 @@ const DesktopView = ({
     const col2Categories = activeCol1?.subCategories || [];
     const col3Categories = activeCol2?.subCategories || [];
     
-    const handleItemClick = (category: Category) => {
-        if (onSelect) {
-            onSelect(category);
-        } else {
-            setFilters(prev => ({ ...prev, category: category.value, specificFilters: {} }));
-            onClose();
-        }
+    const handleItemClick = (category: Category | null) => {
+        onSelect(category);
+        onClose();
     }
-
-    const handleAllClick = (category?: Category | null) => {
-        if (onSelect) {
-            if(category) {
-                onSelect(category)
-            } else {
-                onSelect({id: 'all', name: 'همه دسته‌بندی‌ها', slug: 'all', value: 'all', label: 'همه دسته‌بندی‌ها'});
-            }
-        } else {
-            setFilters(prev => ({ ...prev, category: category ? category.value : 'all', specificFilters: {} }));
-            onClose();
-        }
-    };
-
 
     const MenuItem = ({ category, onHover, onClick, isActive, hasSub }: {
         category: Category,
@@ -75,23 +53,22 @@ const DesktopView = ({
         const Icon = categoryIcons[category.slug] || Dot;
         
         return (
-            <div
-                role="button"
-                tabIndex={0}
+            <Link 
+                href={`/category/${category.slug}`}
+                onClick={() => onClick(category)}
+                onMouseEnter={onHover}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick(category)}
                 className={cn(
                     "flex w-full items-center justify-between h-10 px-3 rounded-md cursor-pointer",
                     isActive ? "bg-muted font-semibold" : "hover:bg-muted/50"
                 )}
-                onMouseEnter={onHover}
-                onClick={() => onClick(category)}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick(category)}
             >
                 <div className="flex items-center gap-3 overflow-hidden">
                     <Icon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
                     <span className="truncate">{category.name}</span>
                 </div>
                 {hasSub && <ChevronLeft className="h-4 w-4 flex-shrink-0" />}
-            </div>
+            </Link>
         );
     };
 
@@ -100,15 +77,13 @@ const DesktopView = ({
             {/* Column 1 */}
             <div className="w-1/3 border-l">
                 <ScrollArea className="h-full p-2">
-                     <div
-                        role="button"
-                        tabIndex={0}
+                     <Link
+                        href="/"
+                        onClick={() => handleItemClick(null)}
                         className="flex w-full items-center justify-start text-right h-10 px-3 text-base font-bold rounded-md cursor-pointer hover:bg-muted/50"
-                        onClick={() => handleAllClick(null)}
-                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleAllClick(null)}
                     >
                         همه دسته‌بندی‌ها
-                    </div>
+                    </Link>
 
                     <Separator className="my-1" />
                     {nestedCategories.map(cat => (
@@ -119,7 +94,7 @@ const DesktopView = ({
                                 setActiveCol1(cat);
                                 setActiveCol2(null);
                             }}
-                            onClick={handleItemClick}
+                            onClick={() => handleItemClick(cat)}
                             isActive={activeCol1?.id === cat.id}
                             hasSub={!!cat.subCategories && cat.subCategories.length > 0}
                         />
@@ -137,22 +112,20 @@ const DesktopView = ({
                         className="h-full"
                     >
                          <ScrollArea className="h-full p-2">
-                             <div
-                                role="button"
-                                tabIndex={0}
+                             <Link
+                                href={`/category/${activeCol1.slug}`}
+                                onClick={() => handleItemClick(activeCol1)}
                                 className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
-                                onClick={() => handleAllClick(activeCol1)}
-                                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleAllClick(activeCol1)}
                             >
                                 همه موارد {activeCol1.name}
-                            </div>
+                            </Link>
                             <Separator className="my-1" />
                              {col2Categories.map(cat => (
                                 <MenuItem
                                     key={cat.id}
                                     category={cat}
                                     onHover={() => setActiveCol2(cat)}
-                                    onClick={handleItemClick}
+                                    onClick={() => handleItemClick(cat)}
                                     isActive={activeCol2?.id === cat.id}
                                     hasSub={!!cat.subCategories && cat.subCategories.length > 0}
                                 />
@@ -173,22 +146,20 @@ const DesktopView = ({
                             className="h-full"
                         >
                              <ScrollArea className="h-full p-2">
-                                <div
-                                    role="button"
-                                    tabIndex={0}
+                                <Link
+                                    href={`/category/${activeCol2.slug}`}
+                                    onClick={() => handleItemClick(activeCol2)}
                                     className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
-                                    onClick={() => handleAllClick(activeCol2)}
-                                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleAllClick(activeCol2)}
                                 >
                                     همه موارد {activeCol2.name}
-                                </div>
+                                </Link>
                                 <Separator className="my-1" />
                                 {col3Categories.map(cat => (
                                     <MenuItem
                                         key={cat.id}
                                         category={cat}
                                         onHover={() => {}}
-                                        onClick={handleItemClick}
+                                        onClick={() => handleItemClick(cat)}
                                         isActive={false}
                                         hasSub={!!cat.subCategories && cat.subCategories.length > 0}
                                     />
@@ -210,8 +181,7 @@ const MobileView = ({
 }: Omit<CategorySelectorProps, 'isDesktop'>) => {
     const [history, setHistory] = React.useState<Category[][]>([nestedCategories]);
     const [direction, setDirection] = React.useState(1); // 1 for forward, -1 for back
-    const { setFilters } = useFilters();
-
+    
     const currentLevel = history[history.length - 1];
     
     const findParentCategory = (levels: Category[][]): Category | null => {
@@ -234,12 +204,8 @@ const MobileView = ({
             setDirection(1);
             setHistory(prev => [...prev, category.subCategories!]);
         } else {
-             if (onSelect) {
-                onSelect(category);
-            } else {
-                setFilters(prev => ({ ...prev, category: category.value, specificFilters: {} }));
-                onClose();
-            }
+            onSelect(category);
+            onClose();
         }
     }
 
@@ -253,14 +219,8 @@ const MobileView = ({
     }
     
     const handleSelectAll = () => {
-        const categoryToSelect = parentCategory || {id: 'all', name: 'همه دسته‌بندی‌ها', slug: 'all', value: 'all', label: 'همه دسته‌بندی‌ها'};
-
-        if (onSelect) {
-            onSelect(categoryToSelect);
-        } else {
-            setFilters(prev => ({ ...prev, category: categoryToSelect.value, specificFilters: {} }));
-            onClose();
-        }
+        onSelect(parentCategory); // Can be null for top-level "All"
+        onClose();
     };
 
     const slideVariants = {

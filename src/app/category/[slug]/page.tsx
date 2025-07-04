@@ -1,3 +1,4 @@
+
 import { getCategoryDataBySlug, getRequests } from '@/app/actions';
 import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';

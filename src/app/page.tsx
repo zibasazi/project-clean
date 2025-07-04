@@ -96,6 +96,7 @@ import { useMediaQuery } from 'usehooks-ts';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { CategorySelector } from '@/components/category-selector';
 import { BookmarkButton } from '@/components/bookmark-button';
+import { useRouter } from 'next/navigation';
 
 
 dayjs.extend(jalaliday);
@@ -172,6 +173,7 @@ function RequestCardSkeleton() {
 
 export default function HomePage() {
   const { toast } = useToast();
+  const router = useRouter();
   const { userProfile } = useAuth();
   const { openAuthModal } = useAuthModal();
   
@@ -183,7 +185,6 @@ export default function HomePage() {
   const { ref, inView } = useInView({ threshold: 0.5 });
 
   const [nestedCategories, setNestedCategories] = React.useState<Category[]>([]);
-  const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
   const { filters, setFilters } = useFilters();
   
   const [isCategorySelectorOpen, setCategorySelectorOpen] = React.useState(false);
@@ -192,12 +193,23 @@ export default function HomePage() {
   const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
 
   const isDesktop = useMediaQuery('(min-width: 768px)');
+  
+  React.useEffect(() => {
+    // Reset category-specific filters when navigating back to the homepage
+    setFilters(prev => ({...prev, category: 'all', specificFilters: {}}));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleCategorySelect = (category: Category | null) => {
+    if (category) {
+      router.push(`/category/${category.slug}`);
+    } else {
+      // "All Categories" was clicked, which is the current page, so just close the selector.
+      setCategorySelectorOpen(false);
+    }
+  };
     
-   const selectedCategory = React.useMemo(() => (
-    filters.category === 'all' 
-        ? null 
-        : flatCategories.find(c => c.value === filters.category)
-   ), [filters.category, flatCategories]);
+  const selectedCategory = null; // Homepage always shows all categories
   
   React.useEffect(() => {
     async function fetchSubscriptions() {
@@ -289,18 +301,6 @@ export default function HomePage() {
         try {
             const fetchedCategories = await getCategories();
             setNestedCategories(fetchedCategories);
-
-            const flattened: Category[] = [];
-            const flatten = (cats: Category[]) => {
-                for (const cat of cats) {
-                    flattened.push(cat);
-                    if (cat.subCategories && cat.subCategories.length > 0) {
-                        flatten(cat.subCategories);
-                    }
-                }
-            };
-            flatten(fetchedCategories);
-            setFlatCategories(flattened);
             
             // Initial request fetch
             fetchRequests(null, true);
@@ -318,11 +318,13 @@ export default function HomePage() {
       fetchRequests(nextCursor);
     }
   }, [inView, loading, hasMore, nextCursor, fetchRequests]);
-
+  
+  // This useEffect will re-fetch when location or sort order changes.
+  // Category changes are handled by navigation, not by this effect.
   React.useEffect(() => {
     fetchRequests(null, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters]);
+  }, [filters.location, filters.sort]);
 
   React.useEffect(() => {
     const fetchStatusForExistingRequests = async () => {
@@ -342,28 +344,6 @@ export default function HomePage() {
   const handleFilterChange = (key: 'sort', value: string) => {
     setFilters(prev => ({ ...prev, [key]: value }));
   };
-  
-  const handleSpecificFilterChange = (key: string, value: string) => {
-    setFilters(prev => ({
-        ...prev,
-        specificFilters: {
-            ...prev.specificFilters,
-            [key]: value,
-        },
-    }));
-  };
-  
-  const clearAllFilters = () => {
-    setFilters({
-        location: filters.location, // Keep location filter
-        category: 'all',
-        sort: 'newest',
-        specificFilters: {},
-    });
-  }
-
-  const activeFilterCount = (filters.category !== 'all' ? 1 : 0) + 
-                             Object.values(filters.specificFilters || {}).filter(Boolean).length;
   
   const handleNotifClick = async () => {
     if (!userProfile) {
@@ -412,15 +392,10 @@ export default function HomePage() {
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
 
-  const isSubscribedToCurrentCategory = filters.category ? subscribedCategories.includes(filters.category) : false;
-
   const CategoryTriggerButton = (
     <Button className="bg-primary/90 text-primary-foreground hover:bg-primary shrink-0 rounded-full">
         <LayoutList className="ms-2 h-4 w-4" />
         دسته‌بندی‌ها
-        {activeFilterCount > 0 && (
-            <Badge className="bg-background text-primary -me-1 ms-2">{activeFilterCount}</Badge>
-        )}
     </Button>
   );
 
@@ -428,6 +403,7 @@ export default function HomePage() {
     <CategorySelector 
         isDesktop={isDesktop}
         nestedCategories={nestedCategories}
+        onSelect={handleCategorySelect}
         onClose={() => setCategorySelectorOpen(false)}
         categoryIcons={categoryIcons}
     />
@@ -457,46 +433,6 @@ export default function HomePage() {
                 
                 <Separator orientation="vertical" className="h-8 mx-1" />
 
-                {filters.category !== 'all' && (
-                    <Badge variant="outline" className="py-2 px-3 flex items-center gap-2 text-sm border-primary text-primary bg-primary/10 shrink-0 rounded-full">
-                        دسته: {flatCategories.find(c => c.value === filters.category)?.name.replace(/— /g, '')}
-                         <button onClick={() => setFilters(p => ({...p, category: 'all', specificFilters: {}}))} className="rounded-full hover:bg-foreground/10 p-0.5">
-                            <X className="w-3.5 h-3.5" />
-                        </button>
-                    </Badge>
-                )}
-                
-                 {selectedCategory?.specificFields?.map((field: FormFieldDefinition) => (
-                    <div key={field.name} className="shrink-0">
-                        {field.type === 'select' ? (
-                             <Select dir="rtl" onValueChange={(value) => handleSpecificFilterChange(field.name, value)} value={filters.specificFilters?.[field.name] || ''}>
-                                <SelectTrigger className="rounded-full h-9 text-xs">
-                                    <SelectValue placeholder={field.label} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {field.options?.map(option => (
-                                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        ) : (
-                            <Input
-                                type={field.type}
-                                placeholder={field.label}
-                                className="rounded-full h-9 text-xs"
-                                value={filters.specificFilters?.[field.name] || ''}
-                                onChange={(e) => handleSpecificFilterChange(field.name, e.target.value)}
-                            />
-                        )}
-                    </div>
-                ))}
-                
-                {activeFilterCount > 0 && (
-                  <Button variant="ghost" size="sm" className="text-xs rounded-full" onClick={clearAllFilters}>پاک کردن همه</Button>
-                )}
-
-                <Separator orientation="vertical" className="h-8 mx-1" />
-
                 <Button
                     variant="outline"
                     className="rounded-full shrink-0"
@@ -514,20 +450,18 @@ export default function HomePage() {
         <section aria-labelledby="requests-heading" className="flex justify-between items-center mb-6">
           <h1 id="requests-heading" className="text-2xl font-bold">تازه‌ترین نیازها</h1>
           <Button
-            variant={isSubscribedToCurrentCategory ? "default" : "outline"}
+            variant={"outline"}
             size="sm"
             onClick={handleNotifClick}
-            disabled={isNotifSubscribing || isSubscribedToCurrentCategory}
+            disabled={isNotifSubscribing}
             className="transition-all rounded-full"
           >
-            {isSubscribedToCurrentCategory ? (
-                <Check className="ms-2 h-4 w-4" />
-            ) : isNotifSubscribing ? (
+            {isNotifSubscribing ? (
                 <Loader2 className="ms-2 h-4 w-4 animate-spin" />
             ) : (
                 <Bell className="ms-2 h-4 w-4" />
             )}
-            {isSubscribedToCurrentCategory ? 'اعلان فعال است' : isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
+            {isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
           </Button>
         </section>
         
@@ -539,8 +473,8 @@ export default function HomePage() {
           {!loading && requests.length === 0 && (
             <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
-                <Button variant="link" className="mt-2" onClick={clearAllFilters}>
-                    تلاش مجدد با حذف فیلترها
+                <Button variant="link" className="mt-2" onClick={() => setFilters(prev => ({...prev, location: []}))}>
+                    تلاش مجدد با حذف فیلتر موقعیت
                 </Button>
             </div>
           )}
