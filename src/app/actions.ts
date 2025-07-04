@@ -36,6 +36,7 @@ const FilterSchema = z.object({
   lastDocId: z.string().optional().nullable(),
   category: z.string().optional().nullable(),
   location: z.array(z.string()).optional().nullable(),
+  neighborhood: z.string().optional().nullable(),
   sort: z.enum(['newest', 'oldest']).default('newest'),
   specificFilters: z.record(z.string()).optional(),
 });
@@ -54,12 +55,13 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     if (!validatedParams.success) {
       throw new Error('پارامترهای درخواست نامعتبر است.');
     }
-    const { lastDocId, category, location, sort, specificFilters } = validatedParams.data;
+    const { lastDocId, category, location, neighborhood, sort, specificFilters } = validatedParams.data;
 
     const isFilteringByCategory = category && category !== 'all';
     const isFilteringByLocation = location && location.length > 0;
+    const isFilteringByNeighborhood = !!neighborhood;
     const hasSpecificFilters = specificFilters && Object.keys(specificFilters).length > 0;
-    const isFiltering = isFilteringByCategory || isFilteringByLocation || hasSpecificFilters;
+    const isFiltering = isFilteringByCategory || isFilteringByLocation || hasSpecificFilters || isFilteringByNeighborhood;
     
     let dbQuery: Query;
 
@@ -72,7 +74,10 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         filterConstraints.push(where('category', '==', category));
       }
       if (isFilteringByLocation) {
-        filterConstraints.push(where('location', 'in', location));
+        filterConstraints.push(where('city', 'in', location));
+      }
+      if (isFilteringByNeighborhood) {
+        filterConstraints.push(where('neighborhood', '==', neighborhood));
       }
       
       if (hasSpecificFilters) {
@@ -454,8 +459,10 @@ const CreateRequestSchema = z.object({
     category: z.string(),
     categoryPath: z.string(),
     description: z.string().min(10, 'توضیحات آگهی باید حداقل ۱۰ کاراکتر باشد.'),
+    province: z.string().min(1, 'استان الزامی است.'),
+    city: z.string().min(1, 'شهر الزامی است.'),
+    neighborhood: z.string().optional(),
     specifics: z.record(z.any()),
-    location: z.string(),
     jumps: z.number(),
     user: z.object({
         userId: z.string(),
@@ -478,6 +485,7 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
 
         await addDoc(collection(db, 'requests'), {
             ...requestData,
+            location: requestData.city, // For compatibility
             userId: user.userId,
             userName: user.userName,
             username: user.username,
@@ -1059,7 +1067,11 @@ async function seedInitialLocations() {
         
         for (const cityData of provinceData.cities) {
             const cityRef = doc(collection(db, `locations/${provinceRef.id}/cities`));
-            batch.set(cityRef, { name: cityData.name });
+            const cityPayload = {
+              name: cityData.name,
+              neighborhoods: cityData.neighborhoods || []
+            };
+            batch.set(cityRef, cityPayload);
         }
     }
     
@@ -1091,6 +1103,7 @@ export async function getLocations(): Promise<Province[]> {
           id: cityDoc.id,
           name: cityDoc.data().name,
           provinceId: provinceDoc.id,
+          neighborhoods: cityDoc.data().neighborhoods || [],
         }));
         return {
           id: provinceDoc.id,

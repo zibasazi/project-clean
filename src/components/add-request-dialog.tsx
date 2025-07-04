@@ -14,8 +14,8 @@ import {
     BadgePercent, Landmark, TrendingUp, Palette, HeartPulse, Truck, KeyRound, Ship, Tablet, Headphones, Monitor, Cpu, CookingPot, Refrigerator, WashingMachine, Microwave, Sofa, Table, Lamp, Image, Layers, PartyPopper, Watch, SprayCan, Baby, Plane, Dumbbell, CalendarDays, Presentation, Trophy, HeartHandshake, HardHat, Search, Dices
 } from 'lucide-react';
 
-import type { Category, FormFieldDefinition } from '@/lib/constants';
-import { getCategories, createRequest } from '@/app/actions';
+import type { Category, FormFieldDefinition, Province } from '@/lib/constants';
+import { getCategories, createRequest, getLocations } from '@/app/actions';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
@@ -47,6 +47,9 @@ const step1Schema = z.object({
   categoryValue: z.string().min(1, 'انتخاب دسته‌بندی الزامی است.'),
   title: z.string().min(5, 'عنوان باید حداقل ۵ کاراکتر باشد.').max(100, 'عنوان نمی‌تواند بیشتر از ۱۰۰ کاراکتر باشد.'),
   description: z.string().min(20, 'توضیحات باید حداقل ۲۰ کاراکتر باشد.').max(1000, 'توضیحات نمی‌تواند بیشتر از ۱۰۰۰ کاراکتر باشد.'),
+  province: z.string().min(1, "استان را انتخاب کنید."),
+  city: z.string().min(1, "شهر را انتخاب کنید."),
+  neighborhood: z.string().optional(),
 });
 
 // Dynamic schema for step 2
@@ -73,6 +76,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   const [step, setStep] = React.useState(1);
   const [categories, setCategories] = React.useState<Category[]>([]);
   const [flatCategories, setFlatCategories] = React.useState<Category[]>([]);
+  const [locations, setLocations] = React.useState<Province[]>([]);
   const [selectedCategory, setSelectedCategory] = React.useState<Category | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -99,8 +103,12 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     async function fetchInitialData() {
       setIsLoading(true);
       try {
-        const fetchedCategories = await getCategories();
+        const [fetchedCategories, fetchedLocations] = await Promise.all([
+          getCategories(),
+          getLocations()
+        ]);
         setCategories(fetchedCategories);
+        setLocations(fetchedLocations);
 
         const flattened: Category[] = [];
         const flatten = (cats: Category[]) => {
@@ -115,8 +123,8 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
         setFlatCategories(flattened);
       } catch (error: any) {
         const description = error.code === 'unavailable'
-            ? "اتصال به سرور برای دریافت دسته‌بندی‌ها برقرار نشد."
-            : 'مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.';
+            ? "اتصال به سرور برای دریافت اطلاعات برقرار نشد."
+            : 'مشکلی در بارگذاری اطلاعات اولیه پیش آمد.';
         toast({ title: 'خطا', description, variant: 'destructive' });
       } finally {
         setIsLoading(false);
@@ -126,118 +134,17 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   }, [toast]);
 
   const categoryIcons: { [key: string]: React.ElementType } = {
-    // Main Categories
-    'real-estate': HomeIcon,
-    'jobs': Briefcase,
-    'vehicles': Car,
-    'electronics': Laptop,
-    'home-appliances': Lamp,
-    'services': Wrench,
-    'personal-items': Watch,
-    'entertainment': Dices,
-    'social': UsersIcon,
-
-    // --- Real Estate ---
-    'real-estate-residential-sale': Building2,
-    'real-estate-residential-rent': House,
-    'real-estate-commercial-sale': Store,
-    'real-estate-commercial-rent': Store,
-    'real-estate-real-estate-services': Handshake,
-    // Level 3
-    'real-estate-residential-sale-apartment-sale': Building2,
-    'real-estate-residential-sale-villa-sale': House,
-    'real-estate-residential-sale-land-sale': LandPlot,
-    'real-estate-residential-rent-apartment-rent': Building2,
-    'real-estate-residential-rent-villa-rent': House,
-    'real-estate-commercial-sale-office-sale': Briefcase,
-    'real-estate-commercial-sale-shop-sale': Store,
-    'real-estate-commercial-sale-industrial-sale': HardHat,
-    'real-estate-commercial-rent-office-rent': Briefcase,
-    'real-estate-commercial-rent-shop-rent': Store,
-    'real-estate-commercial-rent-industrial-rent': HardHat,
-    'real-estate-real-estate-services-agency': Handshake,
-    'real-estate-real-estate-services-construction-partnership': HardHat,
-    'real-estate-real-estate-services-pre-sale': BadgePercent,
-
-    // --- Jobs ---
-    'jobs-admin-management': Briefcase,
-    'jobs-it': Laptop,
-    'jobs-finance-legal': Landmark,
-    'jobs-marketing-sales': TrendingUp,
-    'jobs-engineering': HardHat,
-    'jobs-art-media': Palette,
-    'jobs-health-beauty': HeartPulse,
-
-    // --- Vehicles ---
-    'vehicles-car': Car,
-    'vehicles-motorcycle': Bike,
-    'vehicles-spare-parts': Wrench,
-    'vehicles-boat': Ship,
-    // Level 3
-    'vehicles-car-car-ride': Car,
-    'vehicles-car-car-heavy': Truck,
-    'vehicles-car-car-classic': Car,
-    'vehicles-car-car-rental': KeyRound,
-
-    // --- Electronics ---
-    'electronics-mobile-tablet': Smartphone,
-    'electronics-computer': Laptop,
-    'electronics-game-console': Gamepad2,
-    'electronics-audio-video': Clapperboard,
-    'electronics-camera': Camera,
-    // Level 3
-    'electronics-mobile-tablet-mobile-phone': Smartphone,
-    'electronics-mobile-tablet-tablet': Tablet,
-    'electronics-mobile-tablet-mobile-accessories': Headphones,
-    'electronics-computer-desktop-computer': Monitor,
-    'electronics-computer-laptop': Laptop,
-    'electronics-computer-computer-parts': Cpu,
-
-    // --- Home Appliances ---
-    'home-appliances-kitchen-appliances': CookingPot,
-    'home-appliances-furniture-decor': Armchair,
-    'home-appliances-rugs': Layers,
-    'home-appliances-building-industrial': HardHat,
-    // Level 3
-    'home-appliances-kitchen-appliances-refrigerator': Refrigerator,
-    'home-appliances-kitchen-appliances-washing-machine': WashingMachine,
-    'home-appliances-kitchen-appliances-stove-microwave': Microwave,
-    'home-appliances-kitchen-appliances-cooking-utensils': CookingPot,
-    'home-appliances-furniture-decor-sofa-chair': Sofa,
-    'home-appliances-furniture-decor-table-closet': Table,
-    'home-appliances-furniture-decor-lighting': Lamp,
-    'home-appliances-furniture-decor-decorative-art': Image,
-
-    // --- Services ---
-    'services-cleaning': Sparkles,
-    'services-repairs': Wrench,
-    'services-transportation': Truck,
-    'services-beauty-health': HeartPulse,
-    'services-events-catering': PartyPopper,
-    'services-education': GraduationCap,
-
-    // --- Personal Items ---
-    'personal-items-clothing': Shirt,
-    'personal-items-jewelry-watches': Watch,
-    'personal-items-cosmetics-health': SprayCan,
-    'personal-items-kids-baby': Baby,
-
-    // --- Entertainment ---
-    'entertainment-books': BookOpen,
-    'entertainment-tickets': Ticket,
-    'entertainment-tours': Plane,
-    'entertainment-sports-fitness': Dumbbell,
-    'entertainment-pets': Dog,
-    'entertainment-musical-instruments': Music,
-
-    // --- Social ---
-    'social-events': CalendarDays,
-    'social-volunteering': HeartHandshake,
-    'social-lost-found': Search,
-    // Level 3
-    'social-events-cultural-artistic': Palette,
-    'social-events-conference': Presentation,
-    'social-events-sporting': Trophy,
+    'real-estate': HomeIcon, 'jobs': Briefcase, 'vehicles': Car, 'electronics': Laptop, 'home-appliances': Lamp, 'services': Wrench, 'personal-items': Watch, 'entertainment': Dices, 'social': UsersIcon,
+    'real-estate-residential-sale': Building2, 'real-estate-residential-rent': House, 'real-estate-commercial-sale': Store, 'real-estate-commercial-rent': Store, 'real-estate-real-estate-services': Handshake,
+    'real-estate-residential-sale-apartment-sale': Building2, 'real-estate-residential-sale-villa-sale': House, 'real-estate-residential-sale-land-sale': LandPlot, 'real-estate-residential-rent-apartment-rent': Building2, 'real-estate-residential-rent-villa-rent': House,
+    'real-estate-commercial-sale-office-sale': Briefcase, 'real-estate-commercial-sale-shop-sale': Store, 'real-estate-commercial-sale-industrial-sale': HardHat, 'real-estate-commercial-rent-office-rent': Briefcase, 'real-estate-commercial-rent-shop-rent': Store, 'real-estate-commercial-rent-industrial-rent': HardHat,
+    'real-estate-real-estate-services-agency': Handshake, 'real-estate-real-estate-services-construction-partnership': HardHat, 'real-estate-real-estate-services-pre-sale': BadgePercent, 'jobs-admin-management': Briefcase, 'jobs-it': Laptop, 'jobs-finance-legal': Landmark, 'jobs-marketing-sales': TrendingUp, 'jobs-engineering': HardHat, 'jobs-art-media': Palette, 'jobs-health-beauty': HeartPulse, 'vehicles-car': Car, 'vehicles-motorcycle': Bike, 'vehicles-spare-parts': Wrench, 'vehicles-boat': Ship,
+    'vehicles-car-car-ride': Car, 'vehicles-car-car-heavy': Truck, 'vehicles-car-car-classic': Car, 'vehicles-car-car-rental': KeyRound, 'electronics-mobile-tablet': Smartphone, 'electronics-computer': Laptop, 'electronics-game-console': Gamepad2, 'electronics-audio-video': Clapperboard, 'electronics-camera': Camera,
+    'electronics-mobile-tablet-mobile-phone': Smartphone, 'electronics-mobile-tablet-tablet': Tablet, 'electronics-mobile-tablet-mobile-accessories': Headphones, 'electronics-computer-desktop-computer': Monitor, 'electronics-computer-laptop': Laptop, 'electronics-computer-computer-parts': Cpu,
+    'home-appliances-kitchen-appliances': CookingPot, 'home-appliances-furniture-decor': Armchair, 'home-appliances-rugs': Layers, 'home-appliances-building-industrial': HardHat, 'home-appliances-kitchen-appliances-refrigerator': Refrigerator, 'home-appliances-kitchen-appliances-washing-machine': WashingMachine, 'home-appliances-kitchen-appliances-stove-microwave': Microwave, 'home-appliances-kitchen-appliances-cooking-utensils': CookingPot,
+    'home-appliances-furniture-decor-sofa-chair': Sofa, 'home-appliances-furniture-decor-table-closet': Table, 'home-appliances-furniture-decor-lighting': Lamp, 'home-appliances-furniture-decor-decorative-art': Image, 'services-cleaning': Sparkles, 'services-repairs': Wrench, 'services-transportation': Truck, 'services-beauty-health': HeartPulse, 'services-events-catering': PartyPopper, 'services-education': GraduationCap, 'personal-items-clothing': Shirt, 'personal-items-jewelry-watches': Watch, 'personal-items-cosmetics-health': SprayCan, 'personal-items-kids-baby': Baby, 'entertainment-books': BookOpen,
+    'entertainment-tickets': Ticket, 'entertainment-tours': Plane, 'entertainment-sports-fitness': Dumbbell, 'entertainment-pets': Dog, 'entertainment-musical-instruments': Music, 'social-events': CalendarDays, 'social-volunteering': HeartHandshake, 'social-lost-found': Search,
+    'social-events-cultural-artistic': Palette, 'social-events-conference': Presentation, 'social-events-sporting': Trophy,
   };
 
   const handleCategorySelect = (category: Category) => {
@@ -276,8 +183,10 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
             description: data.description,
             category: category.value,
             categoryPath: getPath(category).join(' / '),
+            province: data.province,
+            city: data.city,
+            neighborhood: data.neighborhood,
             specifics: data.specifics || {},
-            location: 'تهران', // Placeholder, needs UI
             jumps: 0,
             user: {
               userId: userProfile.uid,
@@ -302,7 +211,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   };
 
   const processStep1 = async () => {
-    const isValid = await form.trigger(['categoryValue', 'title', 'description']);
+    const isValid = await form.trigger(['categoryValue', 'title', 'description', 'province', 'city']);
     if (isValid) {
         const currentValues = form.getValues();
         const category = flatCategories.find(c => c.value === currentValues.categoryValue);
@@ -393,6 +302,29 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     return path.join(' / ');
   }, [selectedCategory, flatCategories]);
 
+  const watchedProvince = form.watch('province');
+  const watchedCity = form.watch('city');
+
+  const citiesForSelectedProvince = React.useMemo(() => {
+    if (!watchedProvince) return [];
+    return locations.find(p => p.name === watchedProvince)?.cities || [];
+  }, [watchedProvince, locations]);
+
+  const neighborhoodsForSelectedCity = React.useMemo(() => {
+      if (!watchedCity) return [];
+      return citiesForSelectedProvince.find(c => c.name === watchedCity)?.neighborhoods || [];
+  }, [watchedCity, citiesForSelectedProvince]);
+
+  React.useEffect(() => {
+    form.setValue('city', '');
+    form.setValue('neighborhood', '');
+  }, [watchedProvince, form]);
+
+  React.useEffect(() => {
+    form.setValue('neighborhood', '');
+  }, [watchedCity, form]);
+
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl p-0" dir="rtl">
@@ -407,7 +339,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="p-6 min-h-[350px] overflow-hidden">
+                <div className="p-6 min-h-[450px] overflow-y-auto">
                     <AnimatePresence mode="wait">
                     {step === 1 && (
                         <motion.div
@@ -419,55 +351,93 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
                             transition={{ duration: 0.3 }}
                             className="space-y-6"
                         >
-                            <FormField
-                                control={form.control}
-                                name="categoryValue"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>دسته‌بندی</FormLabel>
-                                    {isLoading ? (
-                                        <div className="w-full h-10 rounded-md bg-muted animate-pulse" />
-                                    ) : isDesktop ? (
-                                        <Popover open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className="w-full justify-between"
-                                                    >
-                                                        <span className="truncate">{categoryDisplayName}</span>
-                                                        <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[840px] p-0" align="start">
-                                                {categorySelectorContent}
-                                            </PopoverContent>
-                                        </Popover>
-                                    ) : (
-                                        <Sheet open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
-                                            <SheetTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className="w-full justify-between"
-                                                    >
-                                                        <span className="truncate">{categoryDisplayName}</span>
-                                                        <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </SheetTrigger>
-                                            <SheetContent side="right" className="w-full max-w-sm p-0" withCloseButton={false}>
-                                                {categorySelectorContent}
-                                            </SheetContent>
-                                        </Sheet>
+                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="categoryValue"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>دسته‌بندی</FormLabel>
+                                        {isLoading ? (
+                                            <div className="w-full h-10 rounded-md bg-muted animate-pulse" />
+                                        ) : isDesktop ? (
+                                            <Popover open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
+                                                <PopoverTrigger asChild>
+                                                    <FormControl>
+                                                        <Button
+                                                            variant="outline"
+                                                            role="combobox"
+                                                            className="w-full justify-between"
+                                                        >
+                                                            <span className="truncate">{categoryDisplayName}</span>
+                                                            <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
+                                                        </Button>
+                                                    </FormControl>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[840px] p-0" align="start">
+                                                    {categorySelectorContent}
+                                                </PopoverContent>
+                                            </Popover>
+                                        ) : (
+                                            <Sheet open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
+                                                <SheetTrigger asChild>
+                                                    <FormControl>
+                                                        <Button
+                                                            variant="outline"
+                                                            role="combobox"
+                                                            className="w-full justify-between"
+                                                        >
+                                                            <span className="truncate">{categoryDisplayName}</span>
+                                                            <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
+                                                        </Button>
+                                                    </FormControl>
+                                                </SheetTrigger>
+                                                <SheetContent side="right" className="w-full max-w-sm p-0" withCloseButton={false}>
+                                                    {categorySelectorContent}
+                                                </SheetContent>
+                                            </Sheet>
+                                        )}
+                                        <FormMessage />
+                                    </FormItem>
                                     )}
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                                />
+                                 <FormField control={form.control} name="province" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>استان</FormLabel>
+                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''}>
+                                            <FormControl><SelectTrigger><SelectValue placeholder="انتخاب کنید..." /></SelectTrigger></FormControl>
+                                            <SelectContent>
+                                                {locations.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                 <FormField control={form.control} name="city" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>شهر</FormLabel>
+                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''} disabled={!watchedProvince}>
+                                            <FormControl><SelectTrigger><SelectValue placeholder={watchedProvince ? "انتخاب کنید..." : "ابتدا استان را انتخاب کنید"} /></SelectTrigger></FormControl>
+                                            <SelectContent>
+                                                {citiesForSelectedProvince.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                 <FormField control={form.control} name="neighborhood" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>محله</FormLabel>
+                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''} disabled={!watchedCity || neighborhoodsForSelectedCity.length === 0}>
+                                            <FormControl><SelectTrigger><SelectValue placeholder={neighborhoodsForSelectedCity.length > 0 ? "انتخاب کنید..." : "محله‌ای برای این شهر ثبت نشده"} /></SelectTrigger></FormControl>
+                                            <SelectContent>
+                                                {neighborhoodsForSelectedCity.map(n => <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                            </div>
                             <FormField
                                 control={form.control}
                                 name="title"

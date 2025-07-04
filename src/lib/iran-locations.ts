@@ -1,3 +1,4 @@
+
 // This file's data has been migrated to Firestore.
 // The data will be seeded into the 'locations' collection on the first run.
 // The types are now available globally from `src/lib/constants.ts`.
@@ -19,7 +20,14 @@ export const IRAN_PROVINCES_CITIES_INITIAL_DATA = [
       { name: 'بستان آباد' },
       { name: 'بناب' },
       { name: 'بناب مرند' },
-      { name: 'تبریز' },
+      {
+        name: 'تبریز',
+        neighborhoods: [
+          { name: 'ولیعصر' }, { name: 'ائل‌گلی' }, { name: 'آبرسان' },
+          { name: 'رشدیه' }, { name: 'زعفرانیه' }, { name: 'باغ میشه' },
+          { name: 'مرزداران' }, { name: 'منظریه' }
+        ]
+      },
       { name: 'ترک' },
       { name: 'ترکمانچای' },
       { name: 'تسوج' },
@@ -158,7 +166,14 @@ export const IRAN_PROVINCES_CITIES_INITIAL_DATA = [
       { name: 'اژیه' },
       { name: 'اسفراین' },
       { name: 'اصغرآباد' },
-      { name: 'اصفهان' },
+      {
+        name: 'اصفهان',
+        neighborhoods: [
+          { name: 'جلفا' }, { name: 'مرداویج' }, { name: 'شیخ صدوق' },
+          { name: 'چهارباغ' }, { name: 'بزرگمهر' }, { name: 'نظر' },
+          { name: 'حکیم نظامی' }, { name: 'خانه اصفهان' }, { name: 'ملک شهر' }
+        ]
+      },
       { name: 'افوس' },
       { name: 'انارک' },
       { name: 'ایمانشهر' },
@@ -270,7 +285,14 @@ export const IRAN_PROVINCES_CITIES_INITIAL_DATA = [
       { name: 'شهرجدیدهشتگرد' },
       { name: 'طالقان' },
       { name: 'فردیس' },
-      { name: 'کرج' },
+      {
+        name: 'کرج',
+        neighborhoods: [
+          { name: 'گوهردشت' }, { name: 'عظیمیه' }, { name: 'مهرشهر' },
+          { name: 'جهانشهر' }, { name: 'گلشهر' }, { name: 'حصارک' },
+          { name: 'باغستان' }, { name: 'شاهین ویلا' }
+        ]
+      },
       { name: 'کمال شهر' },
       { name: 'کوهسار' },
       { name: 'گرمدره' },
@@ -370,7 +392,24 @@ export const IRAN_PROVINCES_CITIES_INITIAL_DATA = [
       { name: 'پرند' },
       { name: 'پیشوا' },
       { name: 'تجریش' },
-      { name: 'تهران' },
+      {
+        name: 'تهران',
+        neighborhoods: [
+          { name: 'منطقه ۱ - ولنجک' }, { name: 'منطقه ۱ - نیاوران' }, { name: 'منطقه ۱ - فرمانیه' }, { name: 'منطقه ۱ - کامرانیه' }, { name: 'منطقه ۱ - زعفرانیه' },
+          { name: 'منطقه ۲ - سعادت آباد' }, { name: 'منطقه ۲ - شهرک غرب' }, { name: 'منطقه ۲ - گیشا' }, { name: 'منطقه ۲ - ستارخان' },
+          { name: 'منطقه ۳ - ونک' }, { name: 'منطقه ۳ - جردن' }, { name: 'منطقه ۳ - میرداماد' }, { name: 'منطقه ۳ - پاسداران' },
+          { name: 'منطقه ۴ - تهرانپارس' }, { name: 'منطقه ۴ - حکیمیه' }, { name: 'منطقه ۴ - پاسداران' },
+          { name: 'منطقه ۵ - پونک' }, { name: 'منطقه ۵ - جنت آباد' }, { name: 'منطقه ۵ - شهران' }, { name: 'منطقه ۵ - اکباتان' },
+          { name: 'منطقه ۶ - یوسف آباد' }, { name: 'منطقه ۶ - آرژانتین' }, { name: 'منطقه ۶ - امیرآباد' },
+          { name: 'منطقه ۷ - سهروردی' }, { name: 'منطقه ۷ - عباس آباد' },
+          { name: 'منطقه ۸ - نارمک' },
+          { name: 'منطقه ۱۰ - نواب' },
+          { name: 'منطقه ۱۱ - انقلاب' },
+          { name: 'منطقه ۱۲ - بازار' },
+          { name: 'منطقه ۲۱ - تهرانسر' },
+          { name: 'منطقه ۲۲ - چیتگر' },
+        ],
+      },
       { name: 'جوادآباد' },
       { name: 'چهاردانگه' },
       { name: 'حسن آباد' },
@@ -378,7 +417,6 @@ export const IRAN_PROVINCES_CITIES_INITIAL_DATA = [
       { name: 'رباطکریم' },
       { name: 'رودهن' },
       { name: 'ری' },
-      { name: 'سبزوار' },
       { name: 'شاهدشهر' },
       { name: 'شریف آباد' },
       { name: 'شمشک' },
@@ -543,7 +581,15 @@ export const IRAN_PROVINCES_CITIES_INITIAL_DATA = [
       { name: 'گلمکان' },
       { name: 'گناباد' },
       { name: 'لطف آباد' },
-      { name: 'مشهد' },
+      {
+        name: 'مشهد',
+        neighborhoods: [
+          { name: 'احمدآباد' }, { name: 'هاشمیه' }, { name: 'سجاد' },
+          { name: 'ملک آباد' }, { name: 'وکیل آباد' }, { name: 'پیروزی' },
+          { name: 'قاسم آباد' }, { name: 'الهیه' }, { name: 'رضاشهر' },
+          { name: 'طلاب' }, { name: 'کوهسنگی' }
+        ]
+      },
       { name: 'مشهدریزه' },
       { name: 'ملک آباد' },
       { name: 'مزدآوند' },
@@ -596,7 +642,12 @@ export const IRAN_PROVINCES_CITIES_INITIAL_DATA = [
       { name: 'الهایی' },
       { name: 'امیدیه' },
       { name: 'اندیمشک' },
-      { name: 'اهواز' },
+      { name: 'اهواز', neighborhoods: [
+          { name: 'کیانپارس' }, { name: 'کیان‌آباد' }, { name: 'زیتون کارمندی' },
+          { name: 'گلستان' }, { name: 'پادادشهر' }, { name: 'کوروش' },
+          { name: 'امانیه' }, { name: 'ملی‌راه' }
+        ] 
+      },
       { name: 'ایذه' },
       { name: 'باغ ملک' },
       { name: 'بستان' },
@@ -815,7 +866,14 @@ export const IRAN_PROVINCES_CITIES_INITIAL_DATA = [
       { name: 'ششده' },
       { name: 'شهرپیر' },
       { name: 'شهرصدرا' },
-      { name: 'شیراز' },
+      {
+        name: 'شیراز',
+        neighborhoods: [
+          { name: 'معالی آباد' }, { name: 'قصردشت' }, { name: 'ارم' },
+          { name: 'چمران' }, { name: 'عفیف آباد' }, { name: 'ستارخان' },
+          { name: 'فرهنگ شهر' }, { name: 'قدوسی' }
+        ]
+      },
       { name: 'صغاد' },
       { name: 'صفاشهر' },
       { name: 'علامرودشت' },

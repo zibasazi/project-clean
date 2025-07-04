@@ -27,6 +27,7 @@ export interface City {
   id: string;
   name: string;
   provinceId: string;
+  neighborhoods?: { name: string }[];
 }
 
 export interface Province {

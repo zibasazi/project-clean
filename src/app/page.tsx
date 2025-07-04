@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { getRequests, getCategories, createNotificationSubscription, getUserNotificationSubscriptions, getBookmarkStatus } from '@/app/actions';
+import { getRequests, getCategories, createNotificationSubscription, getUserNotificationSubscriptions, getBookmarkStatus, getLocations } from '@/app/actions';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -82,11 +82,10 @@ import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
-import type { Category, FormFieldDefinition } from '@/lib/constants';
+import type { Category, Province } from '@/lib/constants';
 import { useFilters } from '@/contexts/FilterContext';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AddRequestDialog } from '@/components/add-request-dialog';
 import { DockMenu, type DockMenuItem } from '@/components/ui/dock-menu';
@@ -185,6 +184,7 @@ export default function HomePage() {
   const { ref, inView } = useInView({ threshold: 0.5 });
 
   const [nestedCategories, setNestedCategories] = React.useState<Category[]>([]);
+  const [allLocations, setAllLocations] = React.useState<Province[]>([]);
   const { filters, setFilters } = useFilters();
   
   const [isCategorySelectorOpen, setCategorySelectorOpen] = React.useState(false);
@@ -196,7 +196,7 @@ export default function HomePage() {
   
   React.useEffect(() => {
     // Reset category-specific filters when navigating back to the homepage
-    setFilters(prev => ({...prev, category: 'all', specificFilters: {}}));
+    setFilters(prev => ({...prev, category: 'all', specificFilters: {}, neighborhood: null}));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -209,8 +209,6 @@ export default function HomePage() {
     }
   };
     
-  const selectedCategory = null; // Homepage always shows all categories
-  
   React.useEffect(() => {
     async function fetchSubscriptions() {
         if (userProfile) {
@@ -273,6 +271,7 @@ export default function HomePage() {
       sort: filters.sort,
       location: filters.location.length > 0 ? filters.location : null,
       category: filters.category === 'all' ? null : filters.category,
+      neighborhood: filters.neighborhood,
       specificFilters: filters.specificFilters,
     };
     
@@ -299,10 +298,13 @@ export default function HomePage() {
     const fetchInitialData = async () => {
         setLoading(true);
         try {
-            const fetchedCategories = await getCategories();
+            const [fetchedCategories, fetchedLocations] = await Promise.all([
+                getCategories(),
+                getLocations()
+            ]);
             setNestedCategories(fetchedCategories);
+            setAllLocations(fetchedLocations);
             
-            // Initial request fetch
             fetchRequests(null, true);
 
         } catch (err: any) {
@@ -319,12 +321,10 @@ export default function HomePage() {
     }
   }, [inView, loading, hasMore, nextCursor, fetchRequests]);
   
-  // This useEffect will re-fetch when location or sort order changes.
-  // Category changes are handled by navigation, not by this effect.
   React.useEffect(() => {
     fetchRequests(null, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.location, filters.sort]);
+  }, [filters.location, filters.sort, filters.neighborhood]);
 
   React.useEffect(() => {
     const fetchStatusForExistingRequests = async () => {
@@ -339,54 +339,17 @@ export default function HomePage() {
     fetchStatusForExistingRequests();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userProfile]);
-  
 
-  const handleFilterChange = (key: 'sort', value: string) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
-  };
-  
-  const handleNotifClick = async () => {
-    if (!userProfile) {
-      openAuthModal();
-      return;
-    }
-
-    const hasActiveFiltersForNotif = filters.category !== 'all' || 
-                             Object.values(filters.specificFilters || {}).filter(Boolean).length > 0;
-
-    if (!hasActiveFiltersForNotif) {
-        toast({
-            title: "راهنمایی",
-            description: "ابتدا حداقل یک فیلتر (دسته و...) را انتخاب کنید، سپس برای آن اعلان بسازید.",
-        });
-        return;
-    }
-
-    setIsNotifSubscribing(true);
-    try {
-        await createNotificationSubscription({
-            userId: userProfile.uid,
-            filters: { ...filters, location: filters.location },
-        });
-        
-        if (filters.category && filters.category !== 'all') {
-            setSubscribedCategories(prev => [...new Set([...prev, filters.category!])]);
-        }
-        toast({
-            title: "موفق",
-            description: "اشتراک شما برای دریافت اعلان ثبت شد. به محض یافتن آگهی جدید، به شما اطلاع داده خواهد شد.",
-        });
-
-    } catch (err: any) {
-        toast({ title: "خطا", description: err.message, variant: "destructive" });
-    } finally {
-        setIsNotifSubscribing(false);
+  const handleFilterChange = (key: 'sort' | 'neighborhood', value: string | null) => {
+    if (key === 'neighborhood') {
+      setFilters(prev => ({ ...prev, neighborhood: value }));
+    } else {
+      setFilters(prev => ({ ...prev, [key]: value }));
     }
   };
 
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, onClick: () => window.scrollTo(0, 0) },
-    { label: 'اعلانات', icon: Bell, onClick: () => handleNotifClick() },
     { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
     { label: 'چت', icon: MessageSquare, href: '/chat' },
     { label: 'پروفایل', icon: User, href: '/profile' },
@@ -408,6 +371,18 @@ export default function HomePage() {
         categoryIcons={categoryIcons}
     />
   );
+  
+  const availableNeighborhoods = React.useMemo(() => {
+    if (filters.location.length !== 1 || !allLocations) return [];
+    const selectedCityName = filters.location[0];
+    for (const province of allLocations) {
+        const city = province.cities.find(c => c.name === selectedCityName);
+        if (city && city.neighborhoods) {
+            return city.neighborhoods;
+        }
+    }
+    return [];
+  }, [filters.location, allLocations]);
 
   return (
     <div dir="rtl">
@@ -433,6 +408,23 @@ export default function HomePage() {
                 
                 <Separator orientation="vertical" className="h-8 mx-1" />
 
+                {availableNeighborhoods.length > 0 && (
+                  <>
+                  <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || ''}>
+                    <SelectTrigger className="rounded-full h-9 text-xs w-auto min-w-[150px]">
+                      <SelectValue placeholder="انتخاب محله..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all-neighborhoods">همه محله‌ها</SelectItem>
+                        {availableNeighborhoods.map(n => (
+                          <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <Separator orientation="vertical" className="h-8 mx-1" />
+                  </>
+                )}
+
                 <Button
                     variant="outline"
                     className="rounded-full shrink-0"
@@ -452,16 +444,17 @@ export default function HomePage() {
           <Button
             variant={"outline"}
             size="sm"
-            onClick={handleNotifClick}
+            onClick={() => {
+              toast({
+                title: 'راهنمایی',
+                description: 'برای ساخت اعلان، ابتدا از فیلترها، دسته یا موقعیت مورد نظر خود را انتخاب کنید.'
+              })
+            }}
             disabled={isNotifSubscribing}
             className="transition-all rounded-full"
           >
-            {isNotifSubscribing ? (
-                <Loader2 className="ms-2 h-4 w-4 animate-spin" />
-            ) : (
-                <Bell className="ms-2 h-4 w-4" />
-            )}
-            {isNotifSubscribing ? 'در حال فعال‌سازی...' : 'فعال‌سازی اعلان'}
+              <Bell className="ms-2 h-4 w-4" />
+              <span>فعال‌سازی اعلان</span>
           </Button>
         </section>
         
@@ -473,7 +466,7 @@ export default function HomePage() {
           {!loading && requests.length === 0 && (
             <div className="col-span-full text-center py-16 text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>با فیلترهای انتخاب شده، هیچ نیازی یافت نشد.</p>
-                <Button variant="link" className="mt-2" onClick={() => setFilters(prev => ({...prev, location: []}))}>
+                <Button variant="link" className="mt-2" onClick={() => setFilters(prev => ({...prev, location: [], neighborhood: null}))}>
                     تلاش مجدد با حذف فیلتر موقعیت
                 </Button>
             </div>

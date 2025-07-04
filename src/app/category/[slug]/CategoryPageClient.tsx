@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { getRequests, createNotificationSubscription, getUserNotificationSubscriptions, getBookmarkStatus } from '@/app/actions';
+import { getRequests, createNotificationSubscription, getUserNotificationSubscriptions, getBookmarkStatus, getLocations } from '@/app/actions';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -17,7 +17,7 @@ import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
-import type { Category, FormFieldDefinition } from '@/lib/constants';
+import type { Category, FormFieldDefinition, Province } from '@/lib/constants';
 import { useFilters } from '@/contexts/FilterContext';
 import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
@@ -128,14 +128,21 @@ export default function CategoryPageClient({
   const { ref, inView } = useInView({ threshold: 0.5 });
   
   const { filters, setFilters } = useFilters();
+  const [allLocations, setAllLocations] = React.useState<Province[]>([]);
   
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
   const [isNotifSubscribing, setIsNotifSubscribing] = React.useState(false);
   const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
   
   React.useEffect(() => {
-    setFilters(prev => ({ ...prev, category: category.slug, specificFilters: {} }));
+    setFilters(prev => ({ ...prev, category: category.slug, specificFilters: {}, neighborhood: null }));
   }, [category.slug, setFilters]);
+
+  React.useEffect(() => {
+    getLocations().then(setAllLocations).catch(err => {
+      toast({ title: "خطا", description: "امکان بارگذاری موقعیت‌ها وجود ندارد.", variant: "destructive"})
+    })
+  }, [toast]);
   
   React.useEffect(() => {
     async function fetchSubscriptions() {
@@ -162,6 +169,7 @@ export default function CategoryPageClient({
       sort: filters.sort,
       location: filters.location.length > 0 ? filters.location : null,
       category: category.slug,
+      neighborhood: filters.neighborhood,
       specificFilters: filters.specificFilters,
     };
     
@@ -182,7 +190,7 @@ export default function CategoryPageClient({
     } finally {
         setLoading(false);
     }
-  }, [loading, filters.sort, filters.location, filters.specificFilters, category.slug, userProfile, toast]);
+  }, [loading, filters, category.slug, userProfile, toast]);
   
   React.useEffect(() => {
     if (inView && !loading && hasMore) {
@@ -194,14 +202,17 @@ export default function CategoryPageClient({
       // Don't refetch on initial render, as we have initial data
       if (filters.category !== category.slug) return;
       
-      const isInitialState = JSON.stringify(filters.specificFilters) === '{}' && filters.sort === 'newest';
+      const isInitialState = JSON.stringify(filters.specificFilters) === '{}' 
+        && filters.sort === 'newest'
+        && !filters.neighborhood;
+      
       if (isInitialState) {
         setRequests(initialRequests);
         return;
       }
 
       fetchRequests(null, true);
-  }, [filters.sort, filters.specificFilters, filters.category, category.slug, fetchRequests, initialRequests]);
+  }, [filters.sort, filters.specificFilters, filters.category, category.slug, fetchRequests, initialRequests, filters.neighborhood]);
 
   React.useEffect(() => {
     const fetchStatusForExistingRequests = async () => {
@@ -221,8 +232,12 @@ export default function CategoryPageClient({
   }, [userProfile, requests]);
   
 
-  const handleFilterChange = (key: 'sort', value: string) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
+  const handleFilterChange = (key: 'sort' | 'neighborhood', value: string | null) => {
+    if (key === 'neighborhood') {
+      setFilters(prev => ({ ...prev, neighborhood: value === 'all-neighborhoods' ? null : value }));
+    } else if (value) { // Ensure value is not null for sort
+      setFilters(prev => ({ ...prev, [key]: value as 'newest' | 'oldest' }));
+    }
   };
   
   const handleSpecificFilterChange = (key: string, value: string) => {
@@ -250,7 +265,7 @@ export default function CategoryPageClient({
     try {
         await createNotificationSubscription({
             userId: userProfile.uid,
-            filters: { ...filters, category: category.slug, location: filters.location },
+            filters: { ...filters, category: category.slug, location: filters.location, neighborhood: filters.neighborhood },
         });
         
         setSubscribedCategories(prev => [...new Set([...prev, category.slug])]);
@@ -281,6 +296,19 @@ export default function CategoryPageClient({
   const isSubscribedToCurrentCategory = subscribedCategories.includes(category.slug);
   
   const breadcrumbItems = breadcrumbs.map(b => ({ name: b.name, href: `/category/${b.slug}` }));
+
+  const availableNeighborhoods = React.useMemo(() => {
+    if (filters.location.length !== 1 || !allLocations) return [];
+    const selectedCityName = filters.location[0];
+    for (const province of allLocations) {
+        const city = province.cities.find(c => c.name === selectedCityName);
+        if (city && city.neighborhoods) {
+            return city.neighborhoods;
+        }
+    }
+    return [];
+  }, [filters.location, allLocations]);
+
 
   return (
     <div dir="rtl">
@@ -317,6 +345,23 @@ export default function CategoryPageClient({
                 )}
 
                 <Separator orientation="vertical" className="h-8 mx-1" />
+
+                {availableNeighborhoods.length > 0 && (
+                  <>
+                  <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || ''}>
+                    <SelectTrigger className="rounded-full h-9 text-xs w-auto min-w-[150px]">
+                      <SelectValue placeholder="انتخاب محله..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all-neighborhoods">همه محله‌ها</SelectItem>
+                        {availableNeighborhoods.map(n => (
+                          <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <Separator orientation="vertical" className="h-8 mx-1" />
+                  </>
+                )}
 
                 <Button
                     variant="outline"

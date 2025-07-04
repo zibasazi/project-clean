@@ -5,7 +5,7 @@ import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, MessageSquare, Loader2, User, Clock, Phone, Bookmark, ShieldAlert, Rocket } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Loader2, User, Clock, Phone, Bookmark, ShieldAlert, Rocket, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import dayjs from 'dayjs';
@@ -39,6 +39,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
     const [isReportDialogOpen, setIsReportDialogOpen] = React.useState(false);
 
     const formattedDate = dayjs(request.timestamp).fromNow();
+    const fullLocation = [request.province, request.city, request.neighborhood].filter(Boolean).join(' / ');
 
     React.useEffect(() => {
         if (userProfile) {
@@ -146,7 +147,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                                         <CardDescription className="flex items-center gap-4 text-xs flex-wrap">
                                             <UserInfo />
                                             <span className="flex items-center gap-1"><Clock className="w-3 h-3"/>ثبت شده {formattedDate}</span>
-                                            <span className="flex items-center gap-1"><Badge variant="outline">{request.location}</Badge></span>
+                                            <span className="flex items-center gap-1"><MapPin className="w-3 h-3"/><Badge variant="outline">{fullLocation}</Badge></span>
                                             {request.jumps && request.jumps > 0 && (
                                                 <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
                                                     <Rocket className="w-3 h-3"/>پرش

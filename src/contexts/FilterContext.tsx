@@ -8,6 +8,7 @@ interface Filters {
   category: string;
   sort: 'newest' | 'oldest';
   specificFilters: Record<string, string>;
+  neighborhood: string | null;
 }
 
 interface FilterContextType {
@@ -23,6 +24,7 @@ export const FilterProvider = ({ children }: { children: React.ReactNode }) => {
     category: 'all',
     sort: 'newest',
     specificFilters: {},
+    neighborhood: null,
   });
 
   return (
