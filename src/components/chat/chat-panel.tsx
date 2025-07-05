@@ -91,7 +91,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
               senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
           } : null,
         });
-        setMessages(prev => prev.filter(m => m.id !== optimisticMessage.id));
+        setMessages(prev => prev.map(m => m.id === optimisticMessage.id ? { ...m, status: 'sent' } : m));
 
     } catch (err: any) {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticMessage.id));
@@ -138,7 +138,11 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
     const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
     
-    const uploadTask = uploadBytesResumable(storageRef, file, { contentType: file.type });
+    const metadata = {
+        contentType: file.type || 'application/octet-stream'
+    };
+    
+    const uploadTask = uploadBytesResumable(storageRef, file, metadata);
 
     uploadTask.on('state_changed',
         (snapshot) => {
@@ -165,6 +169,9 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                 case 'storage/quota-exceeded':
                     description = "فضای ذخیره‌سازی شما پر شده است.";
                     break;
+                case 'storage/retry-limit-exceeded':
+                     description = "زمان تلاش مجدد برای عملیات به پایان رسید، لطفاً دوباره امتحان کنید. (این خطا ممکن است به دلیل مشکلات شبکه یا قوانین فضای ذخیره‌سازی باشد).";
+                     break;
                 case 'storage/unknown':
                 default:
                     description = "یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.";
@@ -183,7 +190,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                     mediaUrl: downloadURL,
                     replyTo: null, // Replies not attached to media
                 });
-                setMessages(prev => prev.filter(msg => msg.id !== tempId));
+                // Find and update the message instead of removing it, so it transitions smoothly
+                setMessages(prev => prev.map(msg => 
+                    msg.id === tempId ? { ...msg, status: 'sent', mediaUrl: downloadURL, progress: 100 } : msg
+                ));
             } catch (err: any) {
                 console.error("Error sending media message:", err);
                 setMessages((prev) => prev.filter((m) => m.id !== tempId));
