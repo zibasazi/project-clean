@@ -1,10 +1,9 @@
-
 'use client';
 
 import * as React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageSquare, Loader2 } from 'lucide-react';
-import { collection, onSnapshot, query, where, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 
 import { useChat } from '@/contexts/ChatContext';
 import { useAuth } from '@/hooks/useAuth';
@@ -23,6 +22,7 @@ export function ChatWidget() {
     startConversationPayload, 
     setActiveConversationId,
     activeConversationId,
+    conversations,
     setConversations,
     setIsLoading,
     setError,
@@ -42,8 +42,8 @@ export function ChatWidget() {
     setIsLoading(true);
     const q = query(
       collection(db, 'conversations'), 
-      where('participants', 'array-contains', userProfile.uid),
-      orderBy('updatedAt', 'desc')
+      where('participants', 'array-contains', userProfile.uid)
+      // orderBy('updatedAt', 'desc') // This query requires a composite index. Removing to prevent errors.
     );
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -54,6 +54,7 @@ export function ChatWidget() {
         return {
           id: docSnap.id,
           participants: data.participants,
+          participantsInfo: data.participantsInfo || {},
           lastMessage: data.lastMessage ? {
             ...data.lastMessage,
             timestamp: data.lastMessage.timestamp?.toDate() || new Date(0),
@@ -70,14 +71,15 @@ export function ChatWidget() {
         } as Conversation;
       });
 
+      // Sorting on the client-side to avoid needing a composite index
+      convsData.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+
       setConversations(convsData);
       setIsLoading(false);
       setError(null);
     }, (err: any) => {
       console.error("Error fetching conversations for widget:", err);
-      const errorMessage = err.code === 'failed-precondition' 
-          ? 'برای فعال‌سازی چت، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً کنسول مرورگر را برای یافتن لینک ساخت ایندکس بررسی کنید.'
-          : 'خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.';
+      const errorMessage = err.message || 'خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.';
       setError(errorMessage);
       setIsLoading(false);
     });
@@ -107,14 +109,13 @@ export function ChatWidget() {
 
   // Effect to set the selected conversation based on active ID from context
   React.useEffect(() => {
-    const { conversations } = useChat.getState();
     if (activeConversationId && conversations.length > 0) {
       const chatToSelect = conversations.find(c => c.id === activeConversationId);
       setSelectedConversation(chatToSelect || null);
     } else {
       setSelectedConversation(null);
     }
-  }, [activeConversationId]);
+  }, [activeConversationId, conversations]);
 
   // Sync local selected conversation with context when it changes
   const handleConversationSelect = (conversation: Conversation | null) => {
@@ -169,8 +170,11 @@ export function ChatWidget() {
             ) : (
                 <ChatLayout
                   currentUser={userProfile}
+                  conversations={conversations}
                   selectedConversation={selectedConversation}
                   onConversationSelect={handleConversationSelect}
+                  isLoading={isLoading}
+                  error={error}
                   isWidget={true}
                   onClose={closeWidget}
                 />

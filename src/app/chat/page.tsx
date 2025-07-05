@@ -7,7 +7,7 @@ import { Loader2 } from 'lucide-react';
 import ChatLayout from '@/components/chat/chat-layout';
 import type { Conversation } from '@/lib/chat-types';
 import { useChat } from '@/contexts/ChatContext';
-import { collection, onSnapshot, query, where, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 export default function ChatPage() {
@@ -38,8 +38,8 @@ export default function ChatPage() {
     setIsLoading(true);
     const q = query(
       collection(db, 'conversations'), 
-      where('participants', 'array-contains', userProfile.uid),
-      orderBy('updatedAt', 'desc')
+      where('participants', 'array-contains', userProfile.uid)
+      // orderBy('updatedAt', 'desc') // This query requires a composite index. Removing to prevent errors.
     );
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -50,6 +50,7 @@ export default function ChatPage() {
         return {
           id: docSnap.id,
           participants: data.participants,
+          participantsInfo: data.participantsInfo || {},
           lastMessage: data.lastMessage ? {
             ...data.lastMessage,
             timestamp: data.lastMessage.timestamp?.toDate() || new Date(0),
@@ -65,15 +66,16 @@ export default function ChatPage() {
           }
         } as Conversation;
       });
+      
+      // Sorting on the client-side to avoid needing a composite index
+      convsData.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 
       setConversations(convsData);
       setIsLoading(false);
       setError(null);
     }, (err: any) => {
       console.error("Error fetching conversations:", err);
-      const errorMessage = err.code === 'failed-precondition' 
-          ? 'برای فعال‌سازی چت، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً کنسول مرورگر را برای یافتن لینک ساخت ایندکس بررسی کنید.'
-          : 'خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.';
+      const errorMessage = err.message || 'خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.';
       setError(errorMessage);
       setIsLoading(false);
     });
