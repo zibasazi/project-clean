@@ -844,10 +844,9 @@ export async function getCategories(): Promise<Category[]> {
       const catWithSubcategories = categoryMap.get(cat.id)!;
       if (cat.parentId && categoryMap.has(cat.parentId)) {
         const parent = categoryMap.get(cat.parentId)!;
-        if (!parent.subCategories) {
-            parent.subCategories = [];
-        }
         parent.subCategories.push(catWithSubcategories);
+        // Sort subcategories by name
+        parent.subCategories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
       } else {
         nestedCategories.push(catWithSubcategories);
       }
@@ -1465,6 +1464,9 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
         if (bookmarksSnapshot.empty) return [];
         
         const requestIds = bookmarksSnapshot.docs.map(doc => doc.id);
+        
+        if (requestIds.length === 0) return [];
+
         const requestPromises: Promise<RequestData[]>[] = [];
 
         for (let i = 0; i < requestIds.length; i += 30) {

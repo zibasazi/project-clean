@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -9,7 +10,6 @@ import { useChat } from '@/contexts/ChatContext';
 import { useAuth } from '@/hooks/useAuth';
 import { db } from '@/lib/firebase';
 import type { Conversation } from '@/lib/chat-types';
-import type { UserProfile } from '@/lib/mock-requests';
 import ChatLayout from '@/components/chat/chat-layout';
 import { Button } from '@/components/ui/button';
 import { getOrCreateConversation } from '@/app/actions';
@@ -23,22 +23,23 @@ export function ChatWidget() {
     startConversationPayload, 
     setActiveConversationId,
     activeConversationId,
+    setConversations,
+    setIsLoading,
+    setError,
+    isLoading
   } = useChat();
 
-  const [conversations, setConversations] = React.useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] = React.useState<Conversation | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
   
   // Effect to listen for user's conversations in real-time
   React.useEffect(() => {
     if (!userProfile) {
       setConversations([]);
-      setLoading(false);
+      setIsLoading(false);
       return;
     }
 
-    setLoading(true);
+    setIsLoading(true);
     const q = query(
       collection(db, 'conversations'), 
       where('participants', 'array-contains', userProfile.uid),
@@ -70,16 +71,19 @@ export function ChatWidget() {
       });
 
       setConversations(convsData);
-      setLoading(false);
+      setIsLoading(false);
       setError(null);
-    }, (err) => {
+    }, (err: any) => {
       console.error("Error fetching conversations for widget:", err);
-      setError("خطا در بارگذاری چت‌ها.");
-      setLoading(false);
+      const errorMessage = err.code === 'failed-precondition' 
+          ? 'برای فعال‌سازی چت، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً کنسول مرورگر را برای یافتن لینک ساخت ایندکس بررسی کنید.'
+          : 'خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.';
+      setError(errorMessage);
+      setIsLoading(false);
     });
 
     return () => unsubscribe();
-  }, [userProfile]);
+  }, [userProfile, setConversations, setIsLoading, setError]);
   
   // Effect to handle starting a new conversation
   React.useEffect(() => {
@@ -94,22 +98,30 @@ export function ChatWidget() {
                 setActiveConversationId(conversationId);
             } catch (error) {
                 console.error("Failed to start conversation:", error);
+                setError('مشکلی در شروع گفتگوی جدید پیش آمد.');
             }
         }
     }
     startNewConv();
-  }, [startConversationPayload, userProfile, setActiveConversationId]);
+  }, [startConversationPayload, userProfile, setActiveConversationId, setError]);
 
-
-  // Effect to set the selected conversation based on active ID
+  // Effect to set the selected conversation based on active ID from context
   React.useEffect(() => {
+    const { conversations } = useChat.getState();
     if (activeConversationId && conversations.length > 0) {
       const chatToSelect = conversations.find(c => c.id === activeConversationId);
       setSelectedConversation(chatToSelect || null);
     } else {
       setSelectedConversation(null);
     }
-  }, [activeConversationId, conversations]);
+  }, [activeConversationId]);
+
+  // Sync local selected conversation with context when it changes
+  const handleConversationSelect = (conversation: Conversation | null) => {
+      setSelectedConversation(conversation);
+      setActiveConversationId(conversation ? conversation.id : null);
+  }
+
   
   if (!userProfile) {
     return null;
@@ -150,18 +162,15 @@ export function ChatWidget() {
             aria-modal="true"
             aria-labelledby="chat-widget-title"
           >
-            {loading ? (
+            {isLoading ? (
                 <div className="flex h-full w-full items-center justify-center rounded-2xl bg-card border">
                     <Loader2 className="w-8 h-8 animate-spin text-primary" />
                 </div>
             ) : (
                 <ChatLayout
                   currentUser={userProfile}
-                  conversations={conversations}
                   selectedConversation={selectedConversation}
-                  onConversationSelect={setSelectedConversation}
-                  isLoading={loading}
-                  error={error}
+                  onConversationSelect={handleConversationSelect}
                   isWidget={true}
                   onClose={closeWidget}
                 />

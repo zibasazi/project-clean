@@ -85,11 +85,26 @@ const ChatListItem = ({
 };
 
 export function ChatList({ conversations, selectedConversationId, onConversationSelect, currentUser, isLoading, error }: ChatListProps) {
+  const [searchTerm, setSearchTerm] = React.useState('');
+
+  const filteredConversations = React.useMemo(() => {
+    if (!searchTerm) return conversations;
+    return conversations.filter(c => 
+      c.companion.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      c.requestTitle?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [conversations, searchTerm]);
+
   return (
     <div className="flex h-full w-full flex-col border-l bg-card text-card-foreground">
       <div className="p-3">
         <div className="relative">
-          <Input placeholder="جستجو..." className="rounded-full bg-background border-border placeholder:text-muted-foreground h-9" />
+          <Input 
+            placeholder="جستجو..." 
+            className="rounded-full bg-background border-border placeholder:text-muted-foreground h-9"
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+          />
            <Button variant="ghost" size="icon" className="absolute top-1/2 right-1 -translate-y-1/2 h-8 w-8 text-muted-foreground">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg>
             </Button>
@@ -109,8 +124,10 @@ export function ChatList({ conversations, selectedConversationId, onConversation
             <div className="p-4">
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>خطا در اتصال</AlertTitle>
-                    <AlertDescription>{error}</AlertDescription>
+                    <AlertTitle>خطا در بارگذاری گفتگوها</AlertTitle>
+                    <AlertDescription>
+                        {error}
+                    </AlertDescription>
                 </Alert>
             </div>
         )}
@@ -119,7 +136,7 @@ export function ChatList({ conversations, selectedConversationId, onConversation
             هیچ گفتگویی برای نمایش وجود ندارد.
           </div>
         )}
-        {conversations.map((conv) => (
+        {filteredConversations.map((conv) => (
           <ChatListItem
             key={conv.id}
             conversation={conv}

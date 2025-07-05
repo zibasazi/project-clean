@@ -9,28 +9,25 @@ import { ChatPanel } from './chat-panel';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { X, MessageSquare } from 'lucide-react';
+import { useChat } from '@/contexts/ChatContext';
 
 interface ChatLayoutProps {
   currentUser: UserProfile;
-  conversations: Conversation[];
   selectedConversation: Conversation | null;
   onConversationSelect: (conversation: Conversation | null) => void;
-  isLoading: boolean;
-  error: string | null;
   isWidget?: boolean;
   onClose?: () => void;
 }
 
 export default function ChatLayout({
   currentUser,
-  conversations,
   selectedConversation,
   onConversationSelect,
-  isLoading,
-  error,
   isWidget = false,
   onClose
 }: ChatLayoutProps) {
+
+  const { conversations, isLoading, error } = useChat();
   
   const WidgetHeader = () => (
     <div className="flex items-center justify-between p-3 bg-card border-b rounded-t-2xl">

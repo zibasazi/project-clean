@@ -1,6 +1,9 @@
+
 'use client';
 
-import React, { createContext, useState, useContext, ReactNode, useCallback } from 'react';
+import React, { createContext, useContext } from 'react';
+import { create } from 'zustand';
+import type { Conversation } from '@/lib/chat-types';
 
 interface AdContext {
   requestId: string;
@@ -12,56 +15,65 @@ interface StartConversationPayload {
   adContext?: AdContext;
 }
 
-interface ChatContextType {
+interface ChatState {
   isWidgetOpen: boolean;
-  openWidget: (payload: Partial<StartConversationPayload>) => void;
-  closeWidget: () => void;
   activeConversationId: string | null;
-  setActiveConversationId: (id: string | null) => void;
   startConversationPayload: StartConversationPayload | null;
+  conversations: Conversation[];
+  isLoading: boolean;
+  error: string | null;
 }
 
-const ChatContext = createContext<ChatContextType | undefined>(undefined);
+interface ChatActions {
+  openWidget: (payload: Partial<StartConversationPayload>) => void;
+  closeWidget: () => void;
+  setActiveConversationId: (id: string | null) => void;
+  setConversations: (conversations: Conversation[]) => void;
+  setIsLoading: (loading: boolean) => void;
+  setError: (error: string | null) => void;
+}
 
-export const ChatProvider = ({ children }: { children: ReactNode }) => {
-  const [isWidgetOpen, setIsWidgetOpen] = useState(false);
-  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-  const [startConversationPayload, setStartConversationPayload] = useState<StartConversationPayload | null>(null);
+type ChatStore = ChatState & ChatActions;
 
-  const openWidget = useCallback((payload: Partial<StartConversationPayload>) => {
+export const useChat = create<ChatStore>((set, get) => ({
+  // State
+  isWidgetOpen: false,
+  activeConversationId: null,
+  startConversationPayload: null,
+  conversations: [],
+  isLoading: true,
+  error: null,
+
+  // Actions
+  openWidget: (payload) => {
     if (payload.companionId) {
-      setStartConversationPayload(payload as StartConversationPayload);
+      set({ startConversationPayload: payload as StartConversationPayload });
     } else {
-      setStartConversationPayload(null);
-      setActiveConversationId(null);
+      set({ startConversationPayload: null, activeConversationId: null });
     }
-    setIsWidgetOpen(true);
-  }, []);
+    set({ isWidgetOpen: true });
+  },
+  closeWidget: () => set({ isWidgetOpen: false }),
+  setActiveConversationId: (id) => set({ activeConversationId: id }),
+  setConversations: (conversations) => set({ conversations }),
+  setIsLoading: (loading) => set({ isLoading: loading }),
+  setError: (error) => set({ error }),
+}));
 
-  const closeWidget = () => {
-    setIsWidgetOpen(false);
-  };
 
-  const contextValue = {
-    isWidgetOpen,
-    openWidget,
-    closeWidget,
-    activeConversationId,
-    setActiveConversationId,
-    startConversationPayload,
-  };
+// This context is no longer strictly necessary with Zustand, but can be kept for consumers who prefer the context pattern.
+const ChatContext = React.createContext<ChatStore | undefined>(undefined);
 
-  return (
-    <ChatContext.Provider value={contextValue}>
-      {children}
-    </ChatContext.Provider>
-  );
+export const ChatProvider = ({ children }: { children: React.ReactNode }) => {
+  // useChat already creates a singleton store, so we can just provide it.
+  return <ChatContext.Provider value={useChat()}>{children}</ChatContext.Provider>;
 };
 
-export const useChat = () => {
+export const useChatContext = () => {
+  // This hook can be used by components wrapped in ChatProvider
   const context = useContext(ChatContext);
   if (context === undefined) {
-    throw new Error('useChat must be used within a ChatProvider');
+    throw new Error('useChatContext must be used within a ChatProvider');
   }
   return context;
 };
