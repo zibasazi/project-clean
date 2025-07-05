@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -106,17 +107,17 @@ function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, i
   const formattedDate = dayjs(request.timestamp).fromNow();
 
   return (
-    <Link href={`/requests/${request.id}`} className="block group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl rounded-tl-sm transition-transform duration-200 ease-in-out hover:-translate-y-1">
-      <Card className="overflow-hidden shadow-lg h-full flex flex-col border-border/50 transition-shadow hover:shadow-xl rounded-xl rounded-tl-sm">
+    <div className="block focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl rounded-tl-sm">
+      <Card className="group overflow-hidden shadow-lg h-full flex flex-col border-border/50 transition-shadow hover:shadow-xl rounded-xl rounded-tl-sm hover:-translate-y-1 transition-transform duration-200 ease-in-out">
         <CardHeader className="flex flex-row items-center gap-4 p-4">
-          <Link href={`/profile/${request.username}`} onClick={(e) => e.stopPropagation()} className="relative z-10">
+          <Link href={`/profile/${request.username}`}>
             <Avatar>
               <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
               <AvatarFallback>{request.avatarFallback}</AvatarFallback>
             </Avatar>
           </Link>
           <div className="flex-1 overflow-hidden">
-            <Link href={`/profile/${request.username}`} onClick={(e) => e.stopPropagation()} className="font-semibold truncate hover:underline relative z-10">
+            <Link href={`/profile/${request.username}`} className="font-semibold truncate hover:underline">
               {request.userName}
             </Link>
             <p className="text-xs text-muted-foreground">{formattedDate}</p>
@@ -134,24 +135,26 @@ function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, i
             {request.categoryPath ? request.categoryPath.split(' / ').slice(-2).join(' / ') : 'دسته‌بندی نشده'}
           </Badge>
         </CardHeader>
-        <CardContent className="p-4 pt-0 flex-grow">
-          <p className="font-semibold text-base mb-2">{request.title}</p>
-          <p className="text-sm leading-relaxed whitespace-pre-line line-clamp-3">
-            {request.description}
-          </p>
-        </CardContent>
+        <Link href={`/requests/${request.id}`} className="block p-4 pt-0 flex-grow text-current no-underline">
+            <CardContent className="p-0 flex-grow">
+                <p className="font-semibold text-base mb-2">{request.title}</p>
+                <p className="text-sm leading-relaxed whitespace-pre-line line-clamp-3">
+                {request.description}
+                </p>
+            </CardContent>
+        </Link>
         <CardFooter className="p-4 pt-0 flex items-center justify-between">
-          <div className="text-primary text-sm font-semibold flex items-center gap-1">
-              <span>مشاهده جزئیات</span>
-              <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-          </div>
-           <BookmarkButton
-              requestId={request.id}
-              initialState={isBookmarkedInitial}
+            <Link href={`/requests/${request.id}`} className="text-primary text-sm font-semibold flex items-center gap-1">
+                <span>مشاهده جزئیات</span>
+                <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+            </Link>
+            <BookmarkButton
+                requestId={request.id}
+                initialState={isBookmarkedInitial}
             />
         </CardFooter>
       </Card>
-    </Link>
+    </div>
   );
 }
 
@@ -254,13 +257,11 @@ export default function HomePage() {
     'electronics-computer-desktop-computer': Monitor, 'electronics-computer-laptop': Laptop, 'electronics-computer-computer-parts': Cpu,
     'home-appliances-kitchen-appliances': CookingPot, 'home-appliances-furniture-decor': Armchair, 'home-appliances-rugs': Layers,
     'home-appliances-building-industrial': HardHat, 'home-appliances-kitchen-appliances-refrigerator': Refrigerator,
-    'home-appliances-kitchen-appliances-washing-machine': WashingMachine, 'home-appliances-kitchen-appliances-stove-microwave': Microwave,
-    'home-appliances-kitchen-appliances-cooking-utensils': CookingPot, 'home-appliances-furniture-decor-sofa-chair': Sofa,
-    'home-appliances-furniture-decor-table-closet': Table, 'home-appliances-furniture-decor-lighting': Lamp,
+    'home-appliances-kitchen-appliances-washing-machine': WashingMachine, 'home-appliances-kitchen-appliances-stove-microwave': Microwave, 'home-appliances-kitchen-appliances-cooking-utensils': CookingPot,
+    'home-appliances-furniture-decor-sofa-chair': Sofa, 'home-appliances-furniture-decor-table-closet': Table, 'home-appliances-furniture-decor-lighting': Lamp,
     'home-appliances-furniture-decor-decorative-art': Image, 'services-cleaning': Sparkles, 'services-repairs': Wrench,
     'services-transportation': Truck, 'services-beauty-health': HeartPulse, 'services-events-catering': PartyPopper,
-    'services-education': GraduationCap, 'personal-items-clothing': Shirt, 'personal-items-jewelry-watches': Watch,
-    'personal-items-cosmetics-health': SprayCan, 'personal-items-kids-baby': Baby, 'entertainment-books': BookOpen,
+    'services-education': GraduationCap, 'personal-items-clothing': Shirt, 'personal-items-jewelry-watches': Watch, 'personal-items-cosmetics-health': SprayCan, 'personal-items-kids-baby': Baby, 'entertainment-books': BookOpen,
     'entertainment-tickets': Ticket, 'entertainment-tours': Plane, 'entertainment-sports-fitness': Dumbbell,
     'entertainment-pets': Dog, 'entertainment-musical-instruments': Music, 'social-events': CalendarDays,
     'social-volunteering': HeartHandshake, 'social-lost-found': Search, 'social-events-cultural-artistic': Palette,
