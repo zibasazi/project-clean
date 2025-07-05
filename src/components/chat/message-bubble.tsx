@@ -5,11 +5,12 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/chat-types';
 import { format } from 'date-fns';
-import { Check, CheckCheck, Clock, Reply, Loader2 } from 'lucide-react';
+import { Check, CheckCheck, Clock, Reply, Loader2, Play, Pause } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import { Progress } from '../ui/progress';
 import VideoPlayer from '@/components/video-player';
+import { Button } from '../ui/button';
 
 interface MessageBubbleProps {
   message: Message;
@@ -25,6 +26,94 @@ const truncateText = (text: string | undefined, length: number) => {
   return text.substring(0, length) + '...';
 };
 
+const formatAudioTime = (time: number) => {
+    if (isNaN(time) || !isFinite(time)) {
+        return '0:00';
+    }
+    const minutes = Math.floor(time / 60);
+    const seconds = Math.floor(time % 60);
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+};
+
+
+const AudioPlayerBubble = ({ message, isOwnMessage }: { message: Message, isOwnMessage: boolean }) => {
+    const audioRef = React.useRef<HTMLAudioElement>(null);
+    const [isPlaying, setIsPlaying] = React.useState(false);
+    const [progress, setProgress] = React.useState(0);
+    const [duration, setDuration] = React.useState(0);
+
+    const handlePlayPause = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (audioRef.current) {
+            if (isPlaying) {
+                audioRef.current.pause();
+            } else {
+                audioRef.current.play();
+            }
+            setIsPlaying(!isPlaying);
+        }
+    };
+
+    const handleTimeUpdate = () => {
+        if (audioRef.current) {
+            setProgress((audioRef.current.currentTime / audioRef.current.duration) * 100);
+        }
+    };
+
+    const handleLoadedMetadata = () => {
+        if (audioRef.current) {
+            setDuration(audioRef.current.duration);
+        }
+    };
+    
+    const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (audioRef.current && duration) {
+            const progressBar = e.currentTarget;
+            const rect = progressBar.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const percentage = (x / rect.width);
+            const newTime = percentage * duration;
+            audioRef.current.currentTime = newTime;
+        }
+    }
+
+    React.useEffect(() => {
+        const audio = audioRef.current;
+        if (audio) {
+            audio.addEventListener('timeupdate', handleTimeUpdate);
+            audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+            audio.addEventListener('ended', () => setIsPlaying(false));
+            return () => {
+                audio.removeEventListener('timeupdate', handleTimeUpdate);
+                audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+                // eslint-disable-next-line react-hooks/exhaustive-deps
+                audio.removeEventListener('ended', () => setIsPlaying(false));
+            };
+        }
+    }, []);
+
+    return (
+        <div className={cn("flex items-center gap-2 p-2 w-[240px]", isOwnMessage ? 'text-primary-foreground' : 'text-foreground')}>
+            <audio ref={audioRef} src={message.mediaUrl} className="hidden" preload="metadata" />
+            <Button size="icon" variant="ghost" className={cn("w-9 h-9 flex-shrink-0", isOwnMessage ? "hover:bg-white/20" : "hover:bg-black/10")} onClick={handlePlayPause}>
+                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            </Button>
+            <div className="flex-1 flex flex-col gap-1.5">
+                <div 
+                    className={cn("w-full h-1 rounded-full cursor-pointer", isOwnMessage ? 'bg-white/30' : 'bg-black/20')}
+                    onClick={handleSeek}
+                >
+                    <div className={cn("h-full rounded-full", isOwnMessage ? 'bg-white' : 'bg-primary')} style={{ width: `${progress}%` }} />
+                </div>
+                <span className={cn("text-xs font-mono self-end", isOwnMessage ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
+                    {formatAudioTime(duration)}
+                </span>
+            </div>
+        </div>
+    );
+};
+
+
 export function MessageBubble({
   message,
   isOwnMessage,
@@ -36,14 +125,14 @@ export function MessageBubble({
   const bubbleClasses = cn(
     'relative w-fit max-w-xs sm:max-w-sm shadow-sm group',
     'rounded-2xl', 
-    message.type === 'text' ? 'px-3 py-2' : 'p-1.5 overflow-hidden',
+    message.type === 'text' || message.type === 'audio' ? 'px-3 py-2' : 'p-1.5 overflow-hidden',
     isOwnMessage
       ? 'bg-primary text-primary-foreground'
       : 'bg-muted text-foreground',
-    message.type !== 'text' && 'bg-background/30',
-    message.type === 'video' ? 'p-0 bg-transparent shadow-none' : (message.type !== 'text' ? 'p-1.5 overflow-hidden' : ''),
-    isOwnMessage && message.type === 'text' && 'rounded-bl-md',
-    !isOwnMessage && message.type === 'text' && 'rounded-br-md',
+    message.type !== 'text' && message.type !== 'audio' && 'bg-background/30',
+    message.type === 'video' ? 'p-0 bg-transparent shadow-none' : (message.type === 'image' ? 'p-1.5 overflow-hidden' : ''),
+    isOwnMessage && (message.type === 'text' || message.type === 'audio') && 'rounded-bl-md',
+    !isOwnMessage && (message.type === 'text' || message.type === 'audio') && 'rounded-br-md',
   );
 
   const getStatusIcon = () => {
@@ -94,11 +183,7 @@ export function MessageBubble({
         case 'video':
              return message.mediaUrl ? <VideoPlayer src={message.mediaUrl} /> : null;
         case 'audio':
-             return (
-                <div className="w-full max-w-[250px] p-2">
-                  <audio controls src={message.mediaUrl!} className="w-full" />
-                </div>
-             );
+            return <AudioPlayerBubble message={message} isOwnMessage={isOwnMessage} />;
         case 'text':
         default:
             return <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.text}</p>;
