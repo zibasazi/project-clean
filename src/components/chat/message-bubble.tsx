@@ -5,8 +5,9 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/chat-types';
 import { format } from 'date-fns';
-import { Check, CheckCheck, Clock, Reply } from 'lucide-react';
+import { Check, CheckCheck, Clock, Reply, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import Image from 'next/image';
 
 interface MessageBubbleProps {
   message: Message;
@@ -16,7 +17,8 @@ interface MessageBubbleProps {
   isLastInGroup: boolean;
 }
 
-const truncateText = (text: string, length: number) => {
+const truncateText = (text: string | undefined, length: number) => {
+  if (!text) return '';
   if (text.length <= length) return text;
   return text.substring(0, length) + '...';
 };
@@ -30,13 +32,14 @@ export function MessageBubble({
 }: MessageBubbleProps) {
   
   const bubbleClasses = cn(
-    'relative w-fit max-w-xs sm:max-w-sm px-3 py-2 shadow-sm group',
+    'relative w-fit max-w-xs sm:max-w-sm shadow-sm group',
     'rounded-2xl', 
+    message.type === 'text' ? 'px-3 py-2' : 'p-1 bg-transparent dark:bg-transparent shadow-none',
     isOwnMessage
       ? 'bg-primary text-primary-foreground'
       : 'bg-muted text-foreground',
-    isOwnMessage && 'rounded-bl-md',
-    !isOwnMessage && 'rounded-br-md'
+    isOwnMessage && message.type === 'text' && 'rounded-bl-md',
+    !isOwnMessage && message.type === 'text' && 'rounded-br-md',
   );
 
   const getStatusIcon = () => {
@@ -51,6 +54,51 @@ export function MessageBubble({
         return isOwnMessage ? <Check className="h-3 w-3" /> : null;
     }
   };
+  
+  const renderMessageContent = () => {
+    if (message.status === 'sending' && message.mediaUrl?.startsWith('blob:')) {
+        return (
+            <div className="relative">
+                <Image
+                    src={message.mediaUrl}
+                    alt="در حال آپلود..."
+                    width={200}
+                    height={200}
+                    className="rounded-lg object-cover opacity-50"
+                />
+                <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg">
+                    <Loader2 className="w-8 h-8 animate-spin text-white" />
+                </div>
+            </div>
+        )
+    }
+
+    switch (message.type) {
+        case 'image':
+            return (
+                <a href={message.mediaUrl!} target="_blank" rel="noopener noreferrer">
+                    <Image
+                        src={message.mediaUrl!}
+                        alt="تصویر ارسال شده"
+                        width={250}
+                        height={250}
+                        className="rounded-lg object-cover cursor-pointer hover:brightness-90 transition-all"
+                    />
+                </a>
+            );
+        case 'video':
+            return (
+                <video controls src={message.mediaUrl!} className="w-full max-w-[300px] rounded-lg" />
+            );
+        case 'audio':
+             return (
+                <audio controls src={message.mediaUrl!} className="w-full max-w-[250px]" />
+             );
+        case 'text':
+        default:
+            return <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.text}</p>;
+    }
+  };
 
   return (
     <motion.div
@@ -59,27 +107,27 @@ export function MessageBubble({
       transition={{ duration: 0.2 }}
       className={cn(
         'flex flex-col max-w-full group',
-        isOwnMessage ? 'items-start' : 'items-end'
+        isOwnMessage ? 'items-end' : 'items-start' // This should be inverted for RTL
       )}
     >
-      <div className={cn('flex items-center gap-2', isOwnMessage ? 'flex-row' : 'flex-row-reverse')}>
+      <div className={cn('flex items-center gap-2', isOwnMessage ? 'flex-row-reverse' : 'flex-row')}>
         <div className={bubbleClasses}>
-          {/* Reply button - shown on hover */}
-          <button 
+          {message.type === 'text' && (
+            <button 
               onClick={(e) => { e.stopPropagation(); onReply(); }} 
               className={cn(
-                "absolute top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/10 text-white/70 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity",
-                 isOwnMessage ? "right-0 translate-x-1/2" : "left-0 -translate-x-1/2"
+                "absolute top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/10 text-white/70 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity z-10",
+                isOwnMessage ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2"
               )}
               aria-label="پاسخ به این پیام"
-          >
+            >
               <Reply className="w-4 h-4" />
-          </button>
+            </button>
+          )}
 
-          {/* Reply context block */}
           {message.replyTo && (
             <div className={cn(
-                "border-l-2 pl-2 mb-1.5 text-xs opacity-90 cursor-pointer",
+                "border-r-2 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer",
                 isOwnMessage ? "border-primary-foreground/50" : "border-primary"
               )}>
               <p className={cn("font-semibold", isOwnMessage ? "text-primary-foreground" : "text-primary")}>{message.replyTo.senderName}</p>
@@ -87,10 +135,7 @@ export function MessageBubble({
             </div>
           )}
           
-          {/* Main message text */}
-          <div className="flex items-end gap-2">
-            <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.text}</p>
-          </div>
+          {renderMessageContent()}
         </div>
       </div>
        {/* Timestamp and status - shown below the bubble */}

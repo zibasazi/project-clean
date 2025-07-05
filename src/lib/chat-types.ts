@@ -3,7 +3,7 @@ import type { UserProfile } from './mock-requests';
 export interface Message {
   id: string;
   senderId: string;
-  text: string;
+  text?: string;
   timestamp: Date;
   type: 'text' | 'image' | 'audio' | 'video';
   replyTo?: {

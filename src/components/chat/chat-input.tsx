@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
-import { Paperclip, Mic, Send, PlusCircle, X } from 'lucide-react';
+import { Paperclip, Mic, Send, X, Square } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Message } from '@/lib/chat-types';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -11,17 +11,23 @@ import { Textarea } from '../ui/textarea';
 
 interface ChatInputProps {
   onSendMessage: (text: string) => void;
+  onSendMedia: (file: File) => void;
   replyTo: Message | null;
   onClearReply: () => void;
 }
 
 const truncateText = (text: string, length: number) => {
+    if (!text) return '';
     if (text.length <= length) return text;
     return text.substring(0, length) + '...';
 };
 
-export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputProps) {
+export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }: ChatInputProps) {
   const [value, setValue] = React.useState('');
+  const [isRecording, setIsRecording] = React.useState(false);
+  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const audioChunksRef = React.useRef<Blob[]>([]);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const handleSend = (e: React.FormEvent) => {
@@ -41,12 +47,44 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
     }
   };
 
-  const handleFeatureClick = (feature: string) => {
-    toast({
-      title: 'در حال توسعه',
-      description: `قابلیت ${feature} به زودی اضافه خواهد شد.`,
-    });
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+        onSendMedia(file);
+    }
+    if (e.target) e.target.value = '';
   };
+
+  const handleMicClick = async () => {
+    if (isRecording) {
+        mediaRecorderRef.current?.stop();
+        setIsRecording(false);
+    } else {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorderRef.current = new MediaRecorder(stream);
+            audioChunksRef.current = [];
+
+            mediaRecorderRef.current.ondataavailable = (event) => {
+                audioChunksRef.current.push(event.data);
+            };
+
+            mediaRecorderRef.current.onstop = () => {
+                const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                const audioFile = new File([audioBlob], "voice-message.webm", { type: 'audio/webm' });
+                onSendMedia(audioFile);
+                stream.getTracks().forEach(track => track.stop());
+            };
+            
+            mediaRecorderRef.current.start();
+            setIsRecording(true);
+        } catch (err) {
+            console.error("Microphone access denied:", err);
+            toast({ title: "خطا", description: "دسترسی به میکروفون امکان‌پذیر نیست.", variant: "destructive" });
+        }
+    }
+  };
+
 
   return (
     <div className="p-3 border-t bg-muted/30 text-card-foreground">
@@ -72,13 +110,16 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
             )}
         </AnimatePresence>
       <form 
-        className="flex items-center gap-3"
+        className="flex items-end gap-2"
         onSubmit={handleSend}
         aria-label="فرم ارسال پیام"
       >
-        <Button variant="ghost" size="icon" type="button" onClick={() => handleFeatureClick('ارسال فایل')} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل">
-            <PlusCircle className="size-6" />
-            <span className="sr-only">Attach file</span>
+        <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,video/*" />
+        <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل">
+            <Paperclip className="size-6" />
+        </Button>
+        <Button variant="ghost" size="icon" type="button" onClick={handleMicClick} className="text-muted-foreground hover:text-foreground" aria-label={isRecording ? "توقف ضبط" : "ضبط صدا"}>
+            {isRecording ? <Square className="size-6 text-destructive" /> : <Mic className="size-6" />}
         </Button>
         <Textarea
           value={value}
@@ -87,6 +128,7 @@ export function ChatInput({ onSendMessage, replyTo, onClearReply }: ChatInputPro
           placeholder="پیام..."
           className="min-h-0 h-10 resize-none border-0 bg-background p-2 shadow-none focus-visible:ring-1 focus-visible:ring-ring rounded-full"
           aria-label="کادر نوشتن پیام"
+          rows={1}
         />
         <Button
             type="submit"

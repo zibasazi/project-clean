@@ -1287,9 +1287,9 @@ export async function getOrCreateConversation(
 const SendMessageSchema = z.object({
   conversationId: z.string(),
   senderId: z.string(),
-  text: z.string().min(1),
+  text: z.string(),
   type: z.enum(['text', 'image', 'audio', 'video']).default('text'),
-  mediaUrl: z.string().optional(),
+  mediaUrl: z.string().url().optional().nullable(),
   replyTo: z.object({
     messageId: z.string(),
     text: z.string(),
@@ -1312,8 +1312,17 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
         const newMessageRef = doc(messagesColRef);
         batch.set(newMessageRef, { ...messageData, timestamp });
 
+        const lastMessageText =
+            messageData.type === 'text'
+                ? messageData.text
+                : messageData.type === 'image'
+                ? '🖼️ تصویر'
+                : messageData.type === 'video'
+                ? '📹 ویدیو'
+                : '🎤 پیام صوتی';
+
         const lastMessagePayload = {
-            text: messageData.text,
+            text: lastMessageText,
             senderId: messageData.senderId,
             timestamp,
         };
