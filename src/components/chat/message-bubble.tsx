@@ -8,6 +8,7 @@ import { format } from 'date-fns';
 import { Check, CheckCheck, Clock, Reply, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
+import { Progress } from '../ui/progress';
 
 interface MessageBubbleProps {
   message: Message;
@@ -34,16 +35,19 @@ export function MessageBubble({
   const bubbleClasses = cn(
     'relative w-fit max-w-xs sm:max-w-sm shadow-sm group',
     'rounded-2xl', 
-    message.type === 'text' ? 'px-3 py-2' : 'p-1 bg-transparent dark:bg-transparent shadow-none',
+    message.type === 'text' ? 'px-3 py-2' : 'p-1.5 overflow-hidden',
     isOwnMessage
       ? 'bg-primary text-primary-foreground'
       : 'bg-muted text-foreground',
+    message.type !== 'text' && 'bg-background/30',
     isOwnMessage && message.type === 'text' && 'rounded-bl-md',
     !isOwnMessage && message.type === 'text' && 'rounded-br-md',
   );
 
   const getStatusIcon = () => {
     switch (message.status) {
+      case 'uploading':
+        return <Loader2 className="h-3 w-3 animate-spin" />;
       case 'sending':
         return <Clock className="h-3 w-3" />;
       case 'sent':
@@ -56,39 +60,41 @@ export function MessageBubble({
   };
   
   const renderMessageContent = () => {
-    if (message.status === 'sending' && message.mediaUrl?.startsWith('blob:')) {
-        return (
-            <div className="relative">
-                <Image
-                    src={message.mediaUrl}
-                    alt="در حال آپلود..."
-                    width={200}
-                    height={200}
-                    className="rounded-lg object-cover opacity-50"
-                />
-                <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg">
-                    <Loader2 className="w-8 h-8 animate-spin text-white" />
+    const isUploading = message.status === 'uploading';
+
+    const renderMediaWithProgress = (mediaElement: React.ReactNode) => (
+        <div className="relative">
+            {mediaElement}
+            {isUploading && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white p-2">
+                     <Progress value={message.progress || 0} className="h-2 w-3/4 mb-2 bg-white/20" />
+                     <span className="text-xs font-semibold">{Math.round(message.progress || 0)}%</span>
                 </div>
-            </div>
-        )
-    }
+            )}
+        </div>
+    );
 
     switch (message.type) {
         case 'image':
-            return (
-                <a href={message.mediaUrl!} target="_blank" rel="noopener noreferrer">
-                    <Image
-                        src={message.mediaUrl!}
-                        alt="تصویر ارسال شده"
-                        width={250}
-                        height={250}
-                        className="rounded-lg object-cover cursor-pointer hover:brightness-90 transition-all"
-                    />
-                </a>
+            return renderMediaWithProgress(
+                <Image
+                    src={message.mediaUrl!}
+                    alt="تصویر ارسالی"
+                    width={250}
+                    height={250}
+                    className={cn(
+                      "rounded-lg object-cover cursor-pointer hover:brightness-90 transition-all",
+                      isUploading && "opacity-60"
+                    )}
+                />
             );
         case 'video':
-            return (
-                <video controls src={message.mediaUrl!} className="w-full max-w-[300px] rounded-lg" />
+            return renderMediaWithProgress(
+              <video 
+                src={message.mediaUrl!} 
+                controls={!isUploading} 
+                className={cn("w-full max-w-[300px] rounded-lg", isUploading && "pointer-events-none")} 
+              />
             );
         case 'audio':
              return (

@@ -12,7 +12,8 @@ export interface Message {
     senderName: string;
   };
   mediaUrl?: string;
-  status?: 'sending' | 'sent' | 'read';
+  status?: 'uploading' | 'sending' | 'sent' | 'read';
+  progress?: number;
 }
 
 export interface Conversation {

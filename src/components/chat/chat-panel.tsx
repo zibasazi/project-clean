@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { collection, onSnapshot, query, orderBy, Timestamp } from 'firebase/firestore';
 import { db, storage } from '@/lib/firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 
 interface ChatPanelProps {
   conversation: Conversation;
@@ -109,13 +109,15 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         return;
     }
 
+    const tempId = `temp-media-${Date.now()}`;
     const optimisticMessage: Message = {
-      id: `temp-media-${Date.now()}`,
+      id: tempId,
       senderId: currentUser.uid,
       text: `در حال آپلود ${fileType === 'image' ? 'تصویر' : fileType === 'video' ? 'ویدیو' : 'صدا'}...`,
       timestamp: new Date(),
       type: fileType,
-      status: 'sending',
+      status: 'uploading',
+      progress: 0,
       mediaUrl: URL.createObjectURL(file), // Show a local preview
       replyTo: replyTo || undefined,
     };
@@ -124,33 +126,51 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     const currentReplyTo = replyTo;
     setReplyTo(null);
 
-    try {
-        const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
-        const snapshot = await uploadBytes(storageRef, file);
-        const downloadURL = await getDownloadURL(snapshot.ref);
+    const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
+    const uploadTask = uploadBytesResumable(storageRef, file);
 
-        await sendMessage({
-            conversationId: conversation.id,
-            senderId: currentUser.uid,
-            text: '', // Text is empty for media messages
-            type: fileType,
-            mediaUrl: downloadURL,
-            replyTo: currentReplyTo ? {
-              messageId: currentReplyTo.id,
-              text: currentReplyTo.text || '',
-              senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
-            } : null,
-        });
-        
-    } catch (err: any) {
-        console.error("Error uploading file:", err);
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticMessage.id));
-        toast({
-            title: 'خطا در آپلود فایل',
-            description: "مشکلی در آپلود فایل به وجود آمد. لطفاً دوباره تلاش کنید.",
-            variant: 'destructive',
-        });
-    }
+    uploadTask.on('state_changed',
+        (snapshot) => {
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            setMessages(prev => prev.map(msg => 
+                msg.id === tempId ? { ...msg, progress: progress } : msg
+            ));
+        },
+        (error) => {
+            console.error("Upload failed:", error);
+            setMessages((prev) => prev.filter((m) => m.id !== tempId));
+            toast({
+                title: 'خطا در آپلود فایل',
+                description: "مشکلی در آپلود فایل به وجود آمد. لطفاً دوباره تلاش کنید.",
+                variant: 'destructive',
+            });
+        },
+        async () => {
+            try {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                await sendMessage({
+                    conversationId: conversation.id,
+                    senderId: currentUser.uid,
+                    text: '',
+                    type: fileType,
+                    mediaUrl: downloadURL,
+                    replyTo: currentReplyTo ? {
+                        messageId: currentReplyTo.id,
+                        text: currentReplyTo.text || '',
+                        senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
+                    } : null,
+                });
+            } catch (err: any) {
+                console.error("Error sending media message:", err);
+                setMessages((prev) => prev.filter((m) => m.id !== tempId));
+                toast({
+                    title: 'خطا در ارسال پیام',
+                    description: "مشکلی در ارسال پیام مدیا به وجود آمد.",
+                    variant: 'destructive',
+                });
+            }
+        }
+    );
   };
 
 
