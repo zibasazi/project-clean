@@ -128,10 +128,8 @@ function CategoryManagement() {
       let leafSlug = category.slug;
       if (category.parentId) {
         const parent = flatCategories.find(c => c.id === category.parentId);
-        const parentFromDb = categories.flatMap(c => [c, ...(c.subCategories || [])]).find(c => c.id === category.parentId);
-
-        if (parent && parentFromDb && category.slug.startsWith(parentFromDb.slug + '-')) {
-          leafSlug = category.slug.substring(parentFromDb.slug.length + 1);
+        if (parent && category.slug.startsWith(parent.slug + '-')) {
+          leafSlug = category.slug.substring(parent.slug.length + 1);
         }
       }
 

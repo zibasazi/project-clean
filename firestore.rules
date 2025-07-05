@@ -1,58 +1,69 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
   
-    // Users can only read and write their own profile data.
+    // Users can read anyone's profile (for public profiles), but can only write to their own.
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read;
+      allow write: if request.auth.uid == userId;
     }
 
-    // Requests (ads) are publicly readable.
-    // Only the owner can create, update, or delete their own request.
+    // Requests are public, but only the owner can create/update/delete them.
     match /requests/{requestId} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == resource.data.userId;
-    }
-
-    // A user can only read or write a conversation if they are a participant.
-    match /conversations/{conversationId} {
-      allow read, write: if request.auth != null && request.auth.uid in resource.data.participants;
-      
-      // Messages can only be read or written by conversation participants.
-      // This is secure because it checks the parent conversation document for participants.
-      match /messages/{messageId} {
-        allow read, write: if request.auth != null && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
-      }
-    }
-    
-    // Users can only manage their own bookmarks.
-    match /users/{userId}/bookmarks/{requestId} {
-      allow read, write, delete: if request.auth != null && request.auth.uid == userId;
+      allow read;
+      // Allow create if user is authenticated and the userId matches their own.
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      // Allow update/delete if the user is the owner of the request.
+      allow update, delete: if request.auth.uid == resource.data.userId;
     }
     
     // Reports can be created by any authenticated user.
-    // They are not readable by other users, only admins (via server-side code).
+    // Reading/deleting reports is restricted (can only be done via admin/cloud function).
     match /reports/{reportId} {
-      allow create: if request.auth != null;
-      allow read, write: if false; // Only accessible via admin SDK
+        allow create: if request.auth != null && request.resource.data.reporterId == request.auth.uid;
+        allow read, update, delete: if false; // Admin access via backend
     }
-    
-    // Categories are publicly readable, but only writeable by admins (via server-side code).
+
+    // Categories are publicly readable.
+    // Writing to categories is restricted (can only be done via admin/cloud function).
     match /categories/{categoryId} {
-        allow read: if true;
-        allow write: if false; // Only accessible via admin SDK
+        allow read;
+        allow write: if false; // Admin access via backend
     }
     
-    // Locations are publicly readable, but only writeable by admins (via server-side code).
+    // Locations are publicly readable.
+    // Writing to locations is restricted.
     match /locations/{locationId} {
-        allow read: if true;
-        allow write: if false; // Only accessible via admin SDK
+        allow read;
+        allow write: if false; // Admin access via backend
         
         match /cities/{cityId} {
-            allow read: if true;
-            allow write: if false; // Only accessible via admin SDK
+            allow read;
+            allow write: if false; // Admin access via backend
         }
+    }
+    
+    // Notification subscriptions are user-specific.
+    match /notification_subscriptions/{subscriptionId} {
+        allow read, create: if request.auth.uid == request.resource.data.userId;
+        allow delete: if request.auth.uid == resource.data.userId;
+    }
+    
+    // Bookmarks are user-specific.
+    match /users/{userId}/bookmarks/{requestId} {
+      allow read, write, delete: if request.auth.uid == userId;
+    }
+
+    // Conversations can be read/written only by participants.
+    match /conversations/{conversationId} {
+      allow read, create, update: if request.auth.uid in resource.data.participants;
+      
+      // Messages can be read/written only by participants of the parent conversation.
+      match /messages/{messageId} {
+        allow read, write: if request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+      }
     }
   }
 }

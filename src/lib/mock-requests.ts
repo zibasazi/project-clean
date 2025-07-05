@@ -14,7 +14,6 @@ export type Request = {
   categoryPath: string; // This is the display path, e.g., "املاک / فروش مسکونی / آپارتمان"
   description: string;
   timestamp: number; // Changed from Timestamp to number (milliseconds for serialization)
-  location: string; // Kept for simple display (City Name)
   province: string;
   city: string;
   neighborhood?: string;
