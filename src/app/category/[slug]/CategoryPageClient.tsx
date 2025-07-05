@@ -41,14 +41,14 @@ function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, i
     <div className="block focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl rounded-tl-sm">
       <Card className="group overflow-hidden shadow-lg h-full flex flex-col border-border/50 transition-shadow hover:shadow-xl rounded-xl rounded-tl-sm hover:-translate-y-1 transition-transform duration-200 ease-in-out">
         <CardHeader className="flex flex-row items-center gap-4 p-4">
-          <Link href={`/profile/${request.username}`}>
+          <Link href={`/profile/${request.username}`} onClick={(e) => e.stopPropagation()} className="relative z-10">
             <Avatar>
               <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
               <AvatarFallback>{request.avatarFallback}</AvatarFallback>
             </Avatar>
           </Link>
           <div className="flex-1 overflow-hidden">
-            <Link href={`/profile/${request.username}`} className="font-semibold truncate hover:underline">
+            <Link href={`/profile/${request.username}`} onClick={(e) => e.stopPropagation()} className="relative z-10 font-semibold truncate hover:underline">
               {request.userName}
             </Link>
             <p className="text-xs text-muted-foreground">{formattedDate}</p>
@@ -297,7 +297,7 @@ export default function CategoryPageClient({
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, href: '/' },
     { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
-    { label: 'چت', icon: MessageSquare, href: '/chat' },
+    { label: 'چت', icon: MessageSquare, onClick: () => openWidget({}) },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
 
