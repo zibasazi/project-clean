@@ -9,25 +9,28 @@ import { ChatPanel } from './chat-panel';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { X, MessageSquare } from 'lucide-react';
-import { useChat } from '@/contexts/ChatContext';
 
 interface ChatLayoutProps {
   currentUser: UserProfile;
+  conversations: Conversation[];
   selectedConversation: Conversation | null;
   onConversationSelect: (conversation: Conversation | null) => void;
+  isLoading: boolean;
+  error: string | null;
   isWidget?: boolean;
   onClose?: () => void;
 }
 
 export default function ChatLayout({
   currentUser,
+  conversations,
   selectedConversation,
   onConversationSelect,
+  isLoading,
+  error,
   isWidget = false,
   onClose
 }: ChatLayoutProps) {
-
-  const { conversations, isLoading, error } = useChat();
   
   const WidgetHeader = () => (
     <div className="flex items-center justify-between p-3 bg-card border-b rounded-t-2xl">
@@ -42,12 +45,17 @@ export default function ChatLayout({
   );
 
   return (
-    <div className={cn("z-10 flex h-full w-full text-sm overflow-hidden", isWidget ? "rounded-2xl shadow-2xl border flex-col" : "max-w-[1600px] lg:h-[calc(100vh-2rem)] lg:rounded-2xl lg:shadow-2xl border")}>
+    <div dir="rtl" className={cn(
+        "z-10 flex h-full w-full text-sm overflow-hidden", 
+        isWidget 
+            ? "rounded-2xl shadow-2xl border flex-col" 
+            : "bg-background"
+    )}>
       {isWidget && !selectedConversation && <WidgetHeader />}
       <div className={cn("flex flex-1 overflow-hidden", isWidget ? "" : "h-full")}>
         <aside
           className={cn(
-            'h-full w-full flex-shrink-0 flex flex-col md:w-full md:max-w-xs',
+            'h-full w-full flex-shrink-0 flex-col bg-muted/30 md:w-[340px] md:border-l',
             selectedConversation ? 'hidden md:flex' : 'flex'
           )}
         >
@@ -76,9 +84,10 @@ export default function ChatLayout({
             />
           ) : (
             isWidget ? null : (
-              <div className="h-full flex-col items-center justify-center bg-card text-muted-foreground flex">
+              <div className="h-full flex-col items-center justify-center bg-card text-muted-foreground hidden md:flex">
+                <MessageSquare className="w-16 h-16 text-muted-foreground/30 mb-4" />
                 <p className="text-lg font-semibold">یک گفتگو را انتخاب کنید</p>
-                <p className="text-sm mt-1">برای شروع، روی یکی از چت‌های موجود در لیست کلیک کنید.</p>
+                <p className="text-sm mt-1">برای شروع، روی یکی از چت‌های موجود کلیک کنید.</p>
               </div>
             )
           )}

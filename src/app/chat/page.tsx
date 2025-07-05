@@ -7,12 +7,20 @@ import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import ChatLayout from '@/components/chat/chat-layout';
 import type { Conversation } from '@/lib/chat-types';
+import { useChat } from '@/contexts/ChatContext';
 
 export default function ChatPage() {
   const { userProfile, loading: authLoading } = useAuth();
+  const { conversations, activeConversationId, setActiveConversationId, error, isLoading } = useChat();
   const router = useRouter();
-  // We need to manage the selected conversation on this page.
-  const [selectedConversation, setSelectedConversation] = React.useState<Conversation | null>(null);
+
+  const selectedConversation = React.useMemo(() => {
+    return conversations.find(c => c.id === activeConversationId) ?? null;
+  }, [conversations, activeConversationId]);
+  
+  const handleConversationSelect = (conversation: Conversation | null) => {
+    setActiveConversationId(conversation ? conversation.id : null);
+  };
 
   React.useEffect(() => {
     if (!authLoading && !userProfile) {
@@ -28,15 +36,15 @@ export default function ChatPage() {
     );
   }
 
-  // This new page is now responsible for rendering the full chat experience.
-  // The ChatLayout component is designed to be reusable for both the widget and this full-page view.
-  // The list of conversations will be fetched by the ChatList component internally via the ChatContext.
   return (
-    <div className="container mx-auto max-w-7xl py-4 h-[calc(100vh-80px)]">
+    <div className="h-[calc(100vh-65px)] overflow-hidden bg-background">
       <ChatLayout
         currentUser={userProfile}
+        conversations={conversations}
         selectedConversation={selectedConversation}
-        onConversationSelect={setSelectedConversation}
+        onConversationSelect={handleConversationSelect}
+        isLoading={isLoading}
+        error={error}
         isWidget={false}
       />
     </div>
