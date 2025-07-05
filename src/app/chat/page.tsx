@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import ChatLayout from '@/components/chat/chat-layout';
 import type { Conversation } from '@/lib/chat-types';
@@ -13,6 +13,7 @@ import { db } from '@/lib/firebase';
 export default function ChatPage() {
   const { userProfile, loading: authLoading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   
   const { 
     conversations, 
@@ -39,7 +40,6 @@ export default function ChatPage() {
     const q = query(
       collection(db, 'conversations'), 
       where('participants', 'array-contains', userProfile.uid)
-      // orderBy('updatedAt', 'desc') // This query requires a composite index. Removing to prevent errors.
     );
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -84,12 +84,26 @@ export default function ChatPage() {
     return () => unsubscribe();
   }, [userProfile, authLoading, router, setConversations, setIsLoading, setError]);
 
+  // New effect to handle pre-selecting a conversation from URL
+  React.useEffect(() => {
+    const convIdFromUrl = searchParams.get('convId');
+    if (convIdFromUrl && conversations.length > 0) {
+      // Check if the conversation exists in the list before setting
+      const convExists = conversations.some(c => c.id === convIdFromUrl);
+      if (convExists) {
+        setActiveConversationId(convIdFromUrl);
+      }
+    }
+  }, [searchParams, conversations, setActiveConversationId]);
+
   const selectedConversation = React.useMemo(() => {
     return conversations.find(c => c.id === activeConversationId) ?? null;
   }, [conversations, activeConversationId]);
   
   const handleConversationSelect = (conversation: Conversation | null) => {
     setActiveConversationId(conversation ? conversation.id : null);
+    // Clear URL parameter when user selects a different chat
+    router.replace('/chat', { scroll: false });
   };
 
   // Show a loader while authentication is in progress.

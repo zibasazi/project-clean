@@ -5,14 +5,12 @@ import { Toaster } from "@/components/ui/toaster";
 import { Vazirmatn, Space_Grotesk as SpaceGroteskFont } from 'next/font/google';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { FilterProvider } from '@/contexts/FilterContext';
-import { ChatProvider } from '@/contexts/ChatContext';
 import { Header } from '@/components/header';
 import { AuthModalProvider } from '@/contexts/AuthModalContext';
 import { AuthModal } from '@/components/auth-modal';
 import { ThemeProvider } from '@/contexts/theme-provider';
 import { BGPattern } from '@/components/ui/bg-pattern';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { ChatWidget } from '@/components/chat-widget';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -73,7 +71,6 @@ export default function RootLayout({
           <TooltipProvider delayDuration={100}>
             <AuthProvider>
               <AuthModalProvider>
-                <ChatProvider>
                   <FilterProvider>
                     <div className="relative flex min-h-screen flex-col">
                       <BGPattern variant="dots" size={40} fill="hsl(var(--border))" mask="fade-y" className="opacity-50 fixed" />
@@ -82,9 +79,7 @@ export default function RootLayout({
                     </div>
                     <Toaster />
                     <AuthModal />
-                    <ChatWidget />
                   </FilterProvider>
-                </ChatProvider>
               </AuthModalProvider>
             </AuthProvider>
           </TooltipProvider>

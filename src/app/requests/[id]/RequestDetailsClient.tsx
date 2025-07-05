@@ -8,20 +8,20 @@ import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, MessageSquare, Loader2, User, Clock, Phone, Bookmark, ShieldAlert, Rocket, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
-import { useChat } from '@/contexts/ChatContext';
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
-import { getBookmarkStatus } from '@/app/actions';
+import { getBookmarkStatus, getOrCreateConversation } from '@/app/actions';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { BookmarkButton } from '@/components/bookmark-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ReportDialog } from '@/components/report-dialog';
+import { useRouter } from 'next/navigation';
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -31,7 +31,7 @@ dayjs.locale('fa');
 export default function RequestDetailsClient({ request }: { request: RequestData }) {
     const { userProfile } = useAuth();
     const { openAuthModal } = useAuthModal();
-    const { openWidget } = useChat();
+    const router = useRouter();
     const { toast } = useToast();
     const [isStartingChat, setIsStartingChat] = React.useState(false);
     const [isBookmarked, setIsBookmarked] = React.useState(false);
@@ -78,10 +78,12 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         
         setIsStartingChat(true);
         try {
-            openWidget({ 
-                companionId: request.userId,
-                adContext: { requestId: request.id, requestTitle: request.title }
-            });
+            const conversationId = await getOrCreateConversation(
+                userProfile.uid,
+                request.userId,
+                { requestId: request.id, requestTitle: request.title }
+            );
+            router.push(`/chat?convId=${conversationId}`);
         } catch (error) {
             console.error("Failed to start chat:", error);
             toast({

@@ -5,28 +5,14 @@ import React, { createContext, useContext } from 'react';
 import { create } from 'zustand';
 import type { Conversation } from '@/lib/chat-types';
 
-interface AdContext {
-  requestId: string;
-  requestTitle: string;
-}
-
-interface StartConversationPayload {
-  companionId: string;
-  adContext?: AdContext;
-}
-
 interface ChatState {
-  isWidgetOpen: boolean;
   activeConversationId: string | null;
-  startConversationPayload: StartConversationPayload | null;
   conversations: Conversation[];
   isLoading: boolean;
   error: string | null;
 }
 
 interface ChatActions {
-  openWidget: (payload: Partial<StartConversationPayload>) => void;
-  closeWidget: () => void;
   setActiveConversationId: (id: string | null) => void;
   setConversations: (conversations: Conversation[]) => void;
   setIsLoading: (loading: boolean) => void;
@@ -35,25 +21,14 @@ interface ChatActions {
 
 type ChatStore = ChatState & ChatActions;
 
-export const useChat = create<ChatStore>((set, get) => ({
+export const useChat = create<ChatStore>((set) => ({
   // State
-  isWidgetOpen: false,
   activeConversationId: null,
-  startConversationPayload: null,
   conversations: [],
   isLoading: true,
   error: null,
 
   // Actions
-  openWidget: (payload) => {
-    if (payload.companionId) {
-      set({ startConversationPayload: payload as StartConversationPayload });
-    } else {
-      set({ startConversationPayload: null, activeConversationId: null });
-    }
-    set({ isWidgetOpen: true });
-  },
-  closeWidget: () => set({ isWidgetOpen: false }),
   setActiveConversationId: (id) => set({ activeConversationId: id }),
   setConversations: (conversations) => set({ conversations }),
   setIsLoading: (loading) => set({ isLoading: loading }),

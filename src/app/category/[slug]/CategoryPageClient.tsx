@@ -20,7 +20,6 @@ import 'dayjs/locale/fa';
 import type { Category, FormFieldDefinition, Province } from '@/lib/constants';
 import { useFilters } from '@/contexts/FilterContext';
 import { Separator } from '@/components/ui/separator';
-import { useChat } from '@/contexts/ChatContext';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AddRequestDialog } from '@/components/add-request-dialog';
@@ -126,7 +125,6 @@ export default function CategoryPageClient({
   const { toast } = useToast();
   const { userProfile } = useAuth();
   const { openAuthModal } = useAuthModal();
-  const { openWidget } = useChat();
   
   const [requests, setRequests] = React.useState<RequestData[]>(initialRequests);
   const [loading, setLoading] = React.useState(false);

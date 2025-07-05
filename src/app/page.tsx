@@ -86,7 +86,6 @@ import type { Category, Province } from '@/lib/constants';
 import { useFilters } from '@/contexts/FilterContext';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
-import { useChat } from '@/contexts/ChatContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AddRequestDialog } from '@/components/add-request-dialog';
 import { DockMenu, type DockMenuItem } from '@/components/ui/dock-menu';
@@ -182,7 +181,6 @@ export default function HomePage() {
   const router = useRouter();
   const { userProfile } = useAuth();
   const { openAuthModal } = useAuthModal();
-  const { openWidget } = useChat();
   
   const [requests, setRequests] = React.useState<RequestData[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -193,6 +191,7 @@ export default function HomePage() {
 
   const [nestedCategories, setNestedCategories] = React.useState<Category[]>([]);
   const [allLocations, setAllLocations] = React.useState<Province[]>([]);
+  const [initialDataError, setInitialDataError] = React.useState<string | null>(null);
   const { filters, setFilters } = useFilters();
   
   const [isCategorySelectorOpen, setCategorySelectorOpen] = React.useState(false);
@@ -252,36 +251,42 @@ export default function HomePage() {
         setLoading(true);
 
         const fetchAllInitialData = async () => {
-            try {
-                const [categoriesResult, locationsResult] = await Promise.allSettled([
-                    getCategories(),
-                    getLocations(),
-                ]);
+            const [categoriesResult, locationsResult, initialRequestsResult] = await Promise.allSettled([
+                getCategories(),
+                getLocations(),
+                getRequests({ lastDocId: null, sort: filters.sort, location: null, category: null, specificFilters: {} })
+            ]);
 
-                if (categoriesResult.status === 'fulfilled') {
-                    setNestedCategories(categoriesResult.value);
-                } else {
-                    console.error("Failed to fetch categories:", categoriesResult.reason);
-                    toast({ title: "خطا", description: "امکان بارگذاری دسته‌بندی‌ها وجود ندارد.", variant: "destructive" });
-                }
-
-                if (locationsResult.status === 'fulfilled') {
-                    setAllLocations(locationsResult.value);
-                } else {
-                    console.error("Failed to fetch locations:", locationsResult.reason);
-                    toast({ title: "خطا", description: "امکان بارگذاری شهرها وجود ندارد.", variant: "destructive" });
-                }
-            } catch (error) {
-                toast({ title: "خطای ناشناخته", description: "مشکلی در بارگذاری اطلاعات اولیه پیش آمد.", variant: "destructive" });
-            } finally {
-                // Now fetch requests after static data is settled
-                fetchRequests(null, true);
+            if (categoriesResult.status === 'fulfilled') {
+                setNestedCategories(categoriesResult.value);
+            } else {
+                console.error("Failed to fetch categories:", categoriesResult.reason);
+                setInitialDataError("امکان بارگذاری دسته‌بندی‌ها وجود ندارد. لطفاً صفحه را رفرش کنید.");
             }
+
+            if (locationsResult.status === 'fulfilled') {
+                setAllLocations(locationsResult.value);
+            } else {
+                console.error("Failed to fetch locations:", locationsResult.reason);
+                toast({ title: "خطا", description: "امکان بارگذاری شهرها وجود ندارد.", variant: "destructive" });
+            }
+            
+            if (initialRequestsResult.status === 'fulfilled') {
+                const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = initialRequestsResult.value;
+                setRequests(newRequests);
+                setNextCursor(newNextCursor);
+                setHasMore(newHasMore);
+            } else {
+                 console.error("Failed to fetch initial requests:", initialRequestsResult.reason);
+                 toast({ title: "خطا", description: "امکان بارگذاری آگهی‌ها وجود ندارد.", variant: "destructive" });
+            }
+
+            setLoading(false);
         };
 
         fetchAllInitialData();
     }
-  }, [fetchRequests, toast]);
+  }, []); // Only run on initial mount
 
   React.useEffect(() => {
     if (!isInitialMount.current) {
@@ -320,7 +325,7 @@ export default function HomePage() {
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, href: '/' },
     { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
-    { label: 'چت', icon: MessageSquare, onClick: () => openWidget({}) },
+    { label: 'چت', icon: MessageSquare, href: '/chat' },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
   
@@ -351,8 +356,7 @@ export default function HomePage() {
     'home-appliances-kitchen-appliances-washing-machine': WashingMachine, 'home-appliances-kitchen-appliances-stove-microwave': Microwave, 'home-appliances-kitchen-appliances-cooking-utensils': CookingPot,
     'home-appliances-furniture-decor-sofa-chair': Sofa, 'home-appliances-furniture-decor-table-closet': Table, 'home-appliances-furniture-decor-lighting': Lamp,
     'home-appliances-furniture-decor-decorative-art': Image, 'services-cleaning': Sparkles, 'services-repairs': Wrench,
-    'services-transportation': Truck, 'services-beauty-health': HeartPulse, 'services-events-catering': PartyPopper,
-    'services-education': GraduationCap, 'personal-items-clothing': Shirt, 'personal-items-jewelry-watches': Watch, 'personal-items-cosmetics-health': SprayCan, 'personal-items-kids-baby': Baby, 'entertainment-books': BookOpen,
+    'services-transportation': Truck, 'services-beauty-health': HeartPulse, 'services-events-catering': PartyPopper, 'services-education': GraduationCap, 'personal-items-clothing': Shirt, 'personal-items-jewelry-watches': Watch, 'personal-items-cosmetics-health': SprayCan, 'personal-items-kids-baby': Baby, 'entertainment-books': BookOpen,
     'entertainment-tickets': Ticket, 'entertainment-tours': Plane, 'entertainment-sports-fitness': Dumbbell,
     'entertainment-pets': Dog, 'entertainment-musical-instruments': Music, 'social-events': CalendarDays,
     'social-volunteering': HeartHandshake, 'social-lost-found': Search, 'social-events-cultural-artistic': Palette,
@@ -387,6 +391,15 @@ export default function HomePage() {
     }
     return [];
   }, [filters.location, allLocations]);
+
+  if (initialDataError) {
+      return (
+          <div className="flex flex-col items-center justify-center h-screen text-center text-destructive">
+              <h2 className="text-2xl font-bold">خطا در بارگذاری</h2>
+              <p className="mt-2">{initialDataError}</p>
+          </div>
+      );
+  }
 
   return (
     <div dir="rtl">
