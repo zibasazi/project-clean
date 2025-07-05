@@ -76,7 +76,7 @@ export function ChatMessagesList({ messages, currentUser, loading, onReply }: Ch
             )}
 
             {groupedMessages.map((group, groupIndex) => (
-                <div key={groupIndex} className={cn("flex flex-col", group.isOwnMessage ? 'items-start' : 'items-end')}>
+                <div key={groupIndex} className={cn("flex flex-col", group.isOwnMessage ? 'items-end' : 'items-start')}>
                      {group.messages.map((message, messageIndex) => (
                         <MessageBubble
                             key={message.id}

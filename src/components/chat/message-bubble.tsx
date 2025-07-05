@@ -30,16 +30,13 @@ export function MessageBubble({
 }: MessageBubbleProps) {
   
   const bubbleClasses = cn(
-    'relative w-fit max-w-sm sm:max-w-md px-3 py-2 shadow-sm group',
-    'rounded-xl', // Base shape
+    'relative w-fit max-w-xs sm:max-w-sm px-3 py-2 shadow-sm group',
+    'rounded-2xl', 
     isOwnMessage
       ? 'bg-primary text-primary-foreground'
-      : 'bg-muted text-muted-foreground',
-    // iMessage-like corners based on message grouping
-    isOwnMessage && !isFirstInGroup && 'rounded-tr-md',
-    isOwnMessage && !isLastInGroup && 'rounded-br-md',
-    !isOwnMessage && !isFirstInGroup && 'rounded-tl-md',
-    !isOwnMessage && !isLastInGroup && 'rounded-bl-md'
+      : 'bg-muted text-foreground',
+    isOwnMessage && 'rounded-bl-md',
+    !isOwnMessage && 'rounded-br-md'
   );
 
   const getStatusIcon = () => {
@@ -62,17 +59,17 @@ export function MessageBubble({
       transition={{ duration: 0.2 }}
       className={cn(
         'flex flex-col max-w-full group',
-        isOwnMessage ? 'items-start' : 'items-end' // Correct for RTL
+        isOwnMessage ? 'items-start' : 'items-end'
       )}
     >
-      <div className={cn('flex items-center gap-2', isOwnMessage ? 'flex-row-reverse' : 'flex-row')}>
+      <div className={cn('flex items-center gap-2', isOwnMessage ? 'flex-row' : 'flex-row-reverse')}>
         <div className={bubbleClasses}>
           {/* Reply button - shown on hover */}
           <button 
               onClick={(e) => { e.stopPropagation(); onReply(); }} 
               className={cn(
                 "absolute top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/10 text-white/70 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity",
-                isOwnMessage ? "left-0 -translate-x-full ml-1" : "right-0 translate-x-full mr-1" // Correct for RTL
+                 isOwnMessage ? "right-0 translate-x-1/2" : "left-0 -translate-x-1/2"
               )}
               aria-label="پاسخ به این پیام"
           >
@@ -82,7 +79,7 @@ export function MessageBubble({
           {/* Reply context block */}
           {message.replyTo && (
             <div className={cn(
-                "border-r-2 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer",
+                "border-l-2 pl-2 mb-1.5 text-xs opacity-90 cursor-pointer",
                 isOwnMessage ? "border-primary-foreground/50" : "border-primary"
               )}>
               <p className={cn("font-semibold", isOwnMessage ? "text-primary-foreground" : "text-primary")}>{message.replyTo.senderName}</p>
