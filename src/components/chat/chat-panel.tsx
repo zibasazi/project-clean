@@ -127,7 +127,11 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     setReplyTo(null);
 
     const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
-    const uploadTask = uploadBytesResumable(storageRef, file);
+    
+    const metadata = {
+      contentType: file.type,
+    };
+    const uploadTask = uploadBytesResumable(storageRef, file, metadata);
 
     uploadTask.on('state_changed',
         (snapshot) => {
