@@ -824,8 +824,13 @@ export async function getCategories(): Promise<Category[]> {
   try {
     const countSnapshot = await getCountFromServer(categoryCollection);
     if (countSnapshot.data().count === 0) {
-      console.log("Categories collection is empty, re-seeding all initial data...");
-      await seedInitialCategories();
+      console.log("Categories collection is empty, attempting to seed...");
+      try {
+        await seedInitialCategories();
+      } catch (seedError: any) {
+        console.warn("Seeding categories failed (this is expected for non-authenticated users). Returning empty. Error:", seedError.message);
+        return []; // Gracefully return empty array
+      }
     }
     
     const querySnapshot = await getDocs(query(categoryCollection, orderBy('name', 'asc')));
@@ -866,7 +871,7 @@ export async function getCategories(): Promise<Category[]> {
     if (error.code === 'unavailable') {
       throw new Error("اتصال به سرور برای دریافت دسته‌بندی‌ها برقرار نشد.");
     }
-    throw new Error("مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.");
+    throw new Error("مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد. لطفاً صفحه را رفرش کنید.");
   }
 }
 
@@ -1081,8 +1086,13 @@ export async function getLocations(): Promise<Province[]> {
   try {
     const countSnapshot = await getCountFromServer(locationsCollection);
     if (countSnapshot.data().count === 0) {
-      console.log("Locations collection is empty, seeding initial data...");
-      await seedInitialLocations();
+      console.log("Locations collection is empty, attempting to seed...");
+      try {
+        await seedInitialLocations();
+      } catch (seedError: any) {
+        console.warn("Seeding locations failed (this is expected for non-authenticated users). Returning empty. Error:", seedError.message);
+        return []; // Gracefully return empty array
+      }
     }
 
     // Fetch all location documents without complex queries to avoid index errors
@@ -1117,7 +1127,7 @@ export async function getLocations(): Promise<Province[]> {
     if (error.code === 'unavailable') {
         throw new Error("اتصال به سرور برای دریافت موقعیت‌ها برقرار نشد.");
     }
-    throw new Error("مشکلی در بارگذاری موقعیت‌ها پیش آمد.");
+    throw new Error("مشکلی در بارگذاری موقعیت‌ها پیش آمد. لطفاً صفحه را رفرش کنید.");
   }
 }
 
