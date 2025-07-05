@@ -131,8 +131,8 @@ export function MessageBubble({
       : 'bg-muted text-foreground',
     message.type !== 'text' && message.type !== 'audio' && 'bg-background/30',
     message.type === 'video' ? 'p-0 bg-transparent shadow-none' : (message.type === 'image' ? 'p-1.5 overflow-hidden' : ''),
-    isOwnMessage && (message.type === 'text' || message.type === 'audio') && 'rounded-bl-md',
-    !isOwnMessage && (message.type === 'text' || message.type === 'audio') && 'rounded-br-md',
+    isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-bl-md' : '',
+    !isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-br-md' : '',
   );
 
   const getStatusIcon = () => {

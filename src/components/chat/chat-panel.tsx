@@ -64,6 +64,9 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const handleSendMessage = async (text: string) => {
     if (!text.trim() || !conversation.id) return;
 
+    const currentReplyTo = replyTo; // Capture reply state at the time of sending
+    setReplyTo(null); // Clear reply state immediately for next message
+
     const optimisticMessage: Message = {
       id: `temp-text-${Date.now()}`,
       senderId: currentUser.uid,
@@ -71,12 +74,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
       timestamp: new Date(),
       type: 'text',
       status: 'sending',
-      replyTo: replyTo || undefined,
+      replyTo: currentReplyTo || undefined,
     };
 
     setMessages((prev) => [...prev, optimisticMessage]);
-    const currentReplyTo = replyTo;
-    setReplyTo(null);
 
     try {
         await sendMessage({
@@ -90,8 +91,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
               senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
           } : null,
         });
-        // The optimistic message will be replaced by the real one from the onSnapshot listener.
-        // To avoid duplicates, we remove it. A better approach might involve updating it, but this is safer.
         setMessages(prev => prev.filter(m => m.id !== optimisticMessage.id));
 
     } catch (err: any) {
@@ -132,12 +131,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
       status: 'uploading',
       progress: 0,
       mediaUrl: URL.createObjectURL(file),
-      replyTo: replyTo || undefined,
+      replyTo: undefined, // Media messages do not support replies in this implementation
     };
 
     setMessages((prev) => [...prev, optimisticMessage]);
-    const currentReplyTo = replyTo;
-    setReplyTo(null);
 
     const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
     
@@ -184,11 +181,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                     text: '',
                     type: fileType as 'image' | 'video' | 'audio',
                     mediaUrl: downloadURL,
-                    replyTo: currentReplyTo ? {
-                        messageId: currentReplyTo.id,
-                        text: currentReplyTo.text || '',
-                        senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
-                    } : null,
+                    replyTo: null, // Replies not attached to media
                 });
                 setMessages(prev => prev.filter(msg => msg.id !== tempId));
             } catch (err: any) {
