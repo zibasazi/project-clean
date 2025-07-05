@@ -109,12 +109,16 @@ function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, i
     <Link href={`/requests/${request.id}`} className="block group focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl rounded-tl-sm transition-transform duration-200 ease-in-out hover:-translate-y-1">
       <Card className="overflow-hidden shadow-lg h-full flex flex-col border-border/50 transition-shadow hover:shadow-xl rounded-xl rounded-tl-sm">
         <CardHeader className="flex flex-row items-center gap-4 p-4">
-          <Avatar>
-            <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
-            <AvatarFallback>{request.avatarFallback}</AvatarFallback>
-          </Avatar>
+          <Link href={`/profile/${request.username}`} onClick={(e) => e.stopPropagation()} className="relative z-10">
+            <Avatar>
+              <AvatarImage src={request.avatarImage} alt={request.userName} data-ai-hint="person avatar" />
+              <AvatarFallback>{request.avatarFallback}</AvatarFallback>
+            </Avatar>
+          </Link>
           <div className="flex-1 overflow-hidden">
-            <p className="font-semibold truncate">{request.userName}</p>
+            <Link href={`/profile/${request.username}`} onClick={(e) => e.stopPropagation()} className="font-semibold truncate hover:underline relative z-10">
+              {request.userName}
+            </Link>
             <p className="text-xs text-muted-foreground">{formattedDate}</p>
           </div>
           {request.jumps > 0 && (
@@ -350,7 +354,7 @@ export default function HomePage() {
   };
 
   const menuItems: DockMenuItem[] = [
-    { label: 'خانه', icon: Home, onClick: () => window.scrollTo(0, 0) },
+    { label: 'خانه', icon: Home, href: '/' },
     { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
     { label: 'چت', icon: MessageSquare, href: '/chat' },
     { label: 'پروفایل', icon: User, href: '/profile' },
