@@ -304,18 +304,22 @@ export default function HomePage() {
     const fetchInitialData = async () => {
         setLoading(true);
         try {
-            const [fetchedCategories, fetchedLocations] = await Promise.all([
-                getCategories(),
-                getLocations()
-            ]);
+            const fetchedCategories = await getCategories();
             setNestedCategories(fetchedCategories);
-            setAllLocations(fetchedLocations);
-            
-            fetchRequests(null, true);
-
         } catch (err: any) {
-            toast({ title: "خطا", description: err.message, variant: "destructive" });
+            toast({ title: "خطا در بارگذاری دسته‌بندی‌ها", description: err.message, variant: "destructive" });
         }
+        try {
+            const fetchedLocations = await getLocations();
+            setAllLocations(fetchedLocations);
+        } catch (err: any) {
+            toast({ title: "خطا در بارگذاری موقعیت‌ها", description: err.message, variant: "destructive" });
+        }
+        
+        // Fetch requests regardless of category/location loading status
+        await fetchRequests(null, true);
+
+        setLoading(false);
     };
     fetchInitialData();
   // eslint-disable-next-line react-hooks/exhaustive-deps

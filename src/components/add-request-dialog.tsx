@@ -108,13 +108,8 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     async function fetchInitialData() {
       setIsLoading(true);
       try {
-        const [fetchedCategories, fetchedLocations] = await Promise.all([
-          getCategories(),
-          getLocations()
-        ]);
+        const fetchedCategories = await getCategories();
         setCategories(fetchedCategories);
-        setLocations(fetchedLocations);
-
         const flattened: Category[] = [];
         const flatten = (cats: Category[]) => {
             for (const cat of cats) {
@@ -127,16 +122,22 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
         flatten(fetchedCategories);
         setFlatCategories(flattened);
       } catch (error: any) {
-        const description = error.code === 'unavailable'
-            ? "اتصال به سرور برای دریافت اطلاعات برقرار نشد."
-            : 'مشکلی در بارگذاری اطلاعات اولیه پیش آمد.';
-        toast({ title: 'خطا', description, variant: 'destructive' });
-      } finally {
-        setIsLoading(false);
+        toast({ title: 'خطا در بارگذاری دسته‌بندی‌ها', description: error.message, variant: 'destructive' });
       }
+      
+      try {
+        const fetchedLocations = await getLocations()
+        setLocations(fetchedLocations);
+      } catch (error: any) {
+         toast({ title: 'خطا در بارگذاری موقعیت‌ها', description: error.message, variant: 'destructive' });
+      }
+      
+      setIsLoading(false);
     }
-    fetchInitialData();
-  }, [toast]);
+    if (open) {
+      fetchInitialData();
+    }
+  }, [open, toast]);
 
   // Sync with global filters when dialog opens
   React.useEffect(() => {
