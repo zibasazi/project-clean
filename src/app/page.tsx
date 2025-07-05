@@ -197,13 +197,12 @@ export default function HomePage() {
   
   const [isCategorySelectorOpen, setCategorySelectorOpen] = React.useState(false);
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
-  const [isNotifSubscribing, setIsNotifSubscribing] = React.useState(false);
-  const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
-
+  
   const isDesktop = useMediaQuery('(min-width: 768px)');
   
+  const isInitialMount = React.useRef(true);
+  
   React.useEffect(() => {
-    // Reset category-specific filters when navigating back to the homepage
     setFilters(prev => ({...prev, category: 'all', specificFilters: {}, neighborhood: null}));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -212,27 +211,119 @@ export default function HomePage() {
     if (category) {
       router.push(`/category/${category.slug}`);
     } else {
-      // "All Categories" was clicked, which is the current page, so just close the selector.
       setCategorySelectorOpen(false);
     }
   };
-    
-  React.useEffect(() => {
-    async function fetchSubscriptions() {
-        if (userProfile) {
-            try {
-                const subs = await getUserNotificationSubscriptions(userProfile.uid);
-                setSubscribedCategories(subs);
-            } catch (error: any) {
-                toast({ title: 'خطا', description: error.message, variant: 'destructive' });
-            }
-        } else {
-            setSubscribedCategories([]);
-        }
-    }
-    fetchSubscriptions();
-  }, [userProfile, toast]);
 
+  const fetchRequests = React.useCallback(async (cursor: string | null, refresh: boolean) => {
+    setLoading(true);
+
+    const params = {
+      lastDocId: cursor,
+      sort: filters.sort,
+      location: filters.location.length > 0 ? filters.location : null,
+      category: filters.category === 'all' ? null : filters.category,
+      neighborhood: filters.neighborhood,
+      specificFilters: filters.specificFilters,
+    };
+    
+    try {
+        const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
+        
+        if (userProfile && newRequests.length > 0) {
+            const requestIds = newRequests.map(r => r.id);
+            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+            setBookmarkStatus(prev => ({ ...prev, ...statuses }));
+        }
+
+        setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
+        setNextCursor(newNextCursor);
+        setHasMore(newHasMore);
+    } catch (err: any) {
+        toast({ title: "خطا", description: err.message, variant: "destructive" });
+    } finally {
+        setLoading(false);
+    }
+  }, [filters, toast, userProfile]);
+
+  React.useEffect(() => {
+    if (isInitialMount.current) {
+        isInitialMount.current = false;
+        setLoading(true);
+
+        const fetchAllInitialData = async () => {
+            try {
+                const [categoriesResult, locationsResult] = await Promise.allSettled([
+                    getCategories(),
+                    getLocations(),
+                ]);
+
+                if (categoriesResult.status === 'fulfilled') {
+                    setNestedCategories(categoriesResult.value);
+                } else {
+                    console.error("Failed to fetch categories:", categoriesResult.reason);
+                    toast({ title: "خطا", description: "امکان بارگذاری دسته‌بندی‌ها وجود ندارد.", variant: "destructive" });
+                }
+
+                if (locationsResult.status === 'fulfilled') {
+                    setAllLocations(locationsResult.value);
+                } else {
+                    console.error("Failed to fetch locations:", locationsResult.reason);
+                    toast({ title: "خطا", description: "امکان بارگذاری شهرها وجود ندارد.", variant: "destructive" });
+                }
+            } catch (error) {
+                toast({ title: "خطای ناشناخته", description: "مشکلی در بارگذاری اطلاعات اولیه پیش آمد.", variant: "destructive" });
+            } finally {
+                // Now fetch requests after static data is settled
+                fetchRequests(null, true);
+            }
+        };
+
+        fetchAllInitialData();
+    }
+  }, [fetchRequests, toast]);
+
+  React.useEffect(() => {
+    if (!isInitialMount.current) {
+        fetchRequests(null, true);
+    }
+  }, [filters.location, filters.sort, filters.neighborhood, fetchRequests]);
+
+  React.useEffect(() => {
+    if (inView && !loading && hasMore) {
+      fetchRequests(nextCursor, false);
+    }
+  }, [inView, loading, hasMore, nextCursor, fetchRequests]);
+
+  React.useEffect(() => {
+    const fetchStatusForExistingRequests = async () => {
+        if (userProfile && requests.length > 0) {
+            const requestIds = requests.map(r => r.id);
+            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+            setBookmarkStatus(statuses);
+        } else if (!userProfile) {
+            setBookmarkStatus({});
+        }
+    };
+    fetchStatusForExistingRequests();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userProfile]);
+
+  const handleFilterChange = (key: 'sort' | 'neighborhood', value: string | null) => {
+    if (key === 'neighborhood') {
+      setFilters(prev => ({ ...prev, neighborhood: value }));
+    } else {
+      setFilters(prev => ({ ...prev, [key]: value as 'newest' | 'oldest' }));
+    }
+  };
+
+  const menuItems: DockMenuItem[] = [
+    { label: 'خانه', icon: Home, href: '/' },
+    { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
+    { label: 'چت', icon: MessageSquare, onClick: () => openWidget({}) },
+    { label: 'پروفایل', icon: User, href: '/profile' },
+  ];
+  
   const categoryIcons: { [key: string]: React.ElementType } = {
     'real-estate': HomeIcon, 'jobs': Briefcase, 'vehicles': Car, 'electronics': Laptop,
     'home-appliances': Lamp, 'services': Wrench, 'personal-items': Watch,
@@ -267,103 +358,6 @@ export default function HomePage() {
     'social-volunteering': HeartHandshake, 'social-lost-found': Search, 'social-events-cultural-artistic': Palette,
     'social-events-conference': Presentation, 'social-events-sporting': Trophy,
   };
-  
-  const fetchRequests = React.useCallback(async (cursor: string | null = null, refresh = false) => {
-    if (loading && !refresh) return;
-    setLoading(true);
-
-    const params = {
-      lastDocId: cursor,
-      sort: filters.sort,
-      location: filters.location.length > 0 ? filters.location : null,
-      category: filters.category === 'all' ? null : filters.category,
-      neighborhood: filters.neighborhood,
-      specificFilters: filters.specificFilters,
-    };
-    
-    try {
-        const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
-        
-        if (userProfile && newRequests.length > 0) {
-            const requestIds = newRequests.map(r => r.id);
-            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
-            setBookmarkStatus(prev => ({ ...prev, ...statuses }));
-        }
-
-        setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
-        setNextCursor(newNextCursor);
-        setHasMore(newHasMore);
-    } catch (err: any) {
-        toast({ title: "خطا", description: err.message, variant: "destructive" });
-    } finally {
-        setLoading(false);
-    }
-  }, [loading, filters, toast, userProfile]);
-  
-  React.useEffect(() => {
-    const fetchInitialData = async () => {
-        setLoading(true);
-        try {
-            const fetchedCategories = await getCategories();
-            setNestedCategories(fetchedCategories);
-        } catch (err: any) {
-            toast({ title: "خطا در بارگذاری دسته‌بندی‌ها", description: err.message, variant: "destructive" });
-        }
-        try {
-            const fetchedLocations = await getLocations();
-            setAllLocations(fetchedLocations);
-        } catch (err: any) {
-            toast({ title: "خطا در بارگذاری موقعیت‌ها", description: err.message, variant: "destructive" });
-        }
-        
-        // Fetch requests regardless of category/location loading status
-        await fetchRequests(null, true);
-
-        setLoading(false);
-    };
-    fetchInitialData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  React.useEffect(() => {
-    if (inView && !loading && hasMore) {
-      fetchRequests(nextCursor);
-    }
-  }, [inView, loading, hasMore, nextCursor, fetchRequests]);
-  
-  React.useEffect(() => {
-    fetchRequests(null, true);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.location, filters.sort, filters.neighborhood]);
-
-  React.useEffect(() => {
-    const fetchStatusForExistingRequests = async () => {
-        if (userProfile && requests.length > 0) {
-            const requestIds = requests.map(r => r.id);
-            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
-            setBookmarkStatus(statuses);
-        } else if (!userProfile) {
-            setBookmarkStatus({});
-        }
-    };
-    fetchStatusForExistingRequests();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userProfile]);
-
-  const handleFilterChange = (key: 'sort' | 'neighborhood', value: string | null) => {
-    if (key === 'neighborhood') {
-      setFilters(prev => ({ ...prev, neighborhood: value }));
-    } else {
-      setFilters(prev => ({ ...prev, [key]: value }));
-    }
-  };
-
-  const menuItems: DockMenuItem[] = [
-    { label: 'خانه', icon: Home, href: '/' },
-    { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
-    { label: 'چت', icon: MessageSquare, href: '/chat' },
-    { label: 'پروفایل', icon: User, href: '/profile' },
-  ];
 
   const CategoryTriggerButton = (
     <Button className="bg-primary/90 text-primary-foreground hover:bg-primary shrink-0 rounded-full">
@@ -460,7 +454,6 @@ export default function HomePage() {
                 description: 'برای ساخت اعلان، ابتدا از فیلترها، دسته یا موقعیت مورد نظر خود را انتخاب کنید.'
               })
             }}
-            disabled={isNotifSubscribing}
             className="transition-all rounded-full"
           >
               <Bell className="ms-2 h-4 w-4" />
