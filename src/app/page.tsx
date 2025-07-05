@@ -352,7 +352,7 @@ export default function HomePage() {
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, onClick: () => window.scrollTo(0, 0) },
     { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
-    { label: 'چت', icon: MessageSquare, onClick: () => openWidget({}) },
+    { label: 'چت', icon: MessageSquare, href: '/chat' },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
 
