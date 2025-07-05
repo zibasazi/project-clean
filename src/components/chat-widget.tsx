@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -26,7 +27,8 @@ export function ChatWidget() {
     setConversations,
     setIsLoading,
     setError,
-    isLoading
+    isLoading,
+    error,
   } = useChat();
 
   const [selectedConversation, setSelectedConversation] = React.useState<Conversation | null>(null);
@@ -43,7 +45,6 @@ export function ChatWidget() {
     const q = query(
       collection(db, 'conversations'), 
       where('participants', 'array-contains', userProfile.uid)
-      // orderBy('updatedAt', 'desc') // This query requires a composite index. Removing to prevent errors.
     );
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
