@@ -37,4 +37,5 @@ export interface Conversation {
   requestId?: string | null;
   requestTitle?: string | null;
   unreadCount: { [userId: string]: number }; // e.g., { uid1: 0, uid2: 5 }
+  typing?: { [key: string]: boolean };
 }

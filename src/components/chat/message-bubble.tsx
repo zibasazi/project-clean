@@ -11,12 +11,10 @@ import Image from 'next/image';
 import { Progress } from '../ui/progress';
 import VideoPlayer from '@/components/video-player';
 import { Button } from '../ui/button';
-import type { UserProfile } from '@/lib/mock-requests';
 
 interface MessageBubbleProps {
   message: Message;
   isOwnMessage: boolean;
-  onReply: () => void;
   isFirstInGroup: boolean;
   isLastInGroup: boolean;
   isRead: boolean;
@@ -119,7 +117,6 @@ const AudioPlayerBubble = ({ message, isOwnMessage }: { message: Message, isOwnM
 export function MessageBubble({
   message,
   isOwnMessage,
-  onReply,
   isLastInGroup,
   isRead
 }: MessageBubbleProps) {
@@ -132,8 +129,8 @@ export function MessageBubble({
       ? 'bg-primary text-primary-foreground'
       : 'bg-muted text-foreground',
     message.type === 'video' ? 'bg-transparent shadow-none' : (message.type === 'image' ? 'p-1.5 overflow-hidden bg-background/30' : ''),
-    isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-bl-md' : '',
-    !isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-br-md' : '',
+    isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-br-md' : '',
+    !isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-bl-md',
   );
 
   const getStatusIcon = () => {
@@ -143,7 +140,7 @@ export function MessageBubble({
       case 'sending':
         return <Clock className="h-4 w-4" />;
       case 'sent':
-         return isRead ? <CheckCheck className="h-4 w-4 text-blue-400" /> : <CheckCheck className="h-4 w-4" />;
+         return isRead ? <CheckCheck className="h-4 w-4 text-blue-400" /> : <Check className="h-4 w-4" />;
       default:
         // Default to sent status if status is not available
         return isRead ? <CheckCheck className="h-4 w-4 text-blue-400" /> : <Check className="h-4 w-4" />;
@@ -202,19 +199,6 @@ export function MessageBubble({
     >
       <div className={cn('flex items-center gap-2', isOwnMessage ? 'flex-row-reverse' : 'flex-row')}>
         <div className={bubbleClasses}>
-          {message.type === 'text' && (
-            <button 
-              onClick={(e) => { e.stopPropagation(); onReply(); }} 
-              className={cn(
-                "absolute top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/10 text-white/70 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity z-10",
-                isOwnMessage ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2"
-              )}
-              aria-label="پاسخ به این پیام"
-            >
-              <Reply className="w-4 h-4" />
-            </button>
-          )}
-
           {message.replyTo && (
             <div className={cn(
                 "border-r-2 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer",

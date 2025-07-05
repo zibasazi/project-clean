@@ -1258,7 +1258,8 @@ export async function getOrCreateConversation(
         lastMessage: null,
         requestId: adContext?.requestId || null,
         requestTitle: adContext?.requestTitle || null,
-        unreadCount: { [currentUserId]: 0, [companionId]: 0 }
+        unreadCount: { [currentUserId]: 0, [companionId]: 0 },
+        typing: { [currentUserId]: false, [companionId]: false },
       };
       
       // Fetch participant info to store denormalized data for easier access
@@ -1349,7 +1350,8 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
         batch.update(conversationDocRef, { 
             lastMessage: lastMessagePayload,
             updatedAt: timestamp,
-            [`unreadCount.${recipientId}`]: increment(1)
+            [`unreadCount.${recipientId}`]: increment(1),
+            [`typing.${senderId}`]: false, // Stop typing indicator on send
         });
         
         await batch.commit();
@@ -1377,6 +1379,18 @@ export async function markConversationAsRead(conversationId: string, userId: str
     }
 }
 
+export async function setTypingStatus(conversationId: string, userId: string, isTyping: boolean): Promise<void> {
+    try {
+        const conversationRef = doc(db, 'conversations', conversationId);
+        await updateDoc(conversationRef, {
+            [`typing.${userId}`]: isTyping
+        });
+    } catch (error) {
+        // This is a non-critical, fire-and-forget operation.
+        // We don't want to show errors to the user for this.
+        console.warn("Could not set typing status:", error);
+    }
+}
 
 // --- NOTIFICATION ACTIONS ---
 

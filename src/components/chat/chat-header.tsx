@@ -8,13 +8,15 @@ import { MoreVertical, Phone, Video, ArrowLeft } from 'lucide-react';
 import type { Conversation } from '@/lib/chat-types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
 
 interface ChatHeaderProps {
   conversation: Conversation;
+  isCompanionTyping: boolean;
   onBack?: () => void;
 }
 
-export function ChatHeader({ conversation, onBack }: ChatHeaderProps) {
+export function ChatHeader({ conversation, isCompanionTyping, onBack }: ChatHeaderProps) {
   const { toast } = useToast();
   const { companion } = conversation;
 
@@ -40,11 +42,34 @@ export function ChatHeader({ conversation, onBack }: ChatHeaderProps) {
             <Link href={`/profile/${companion.username}`}>
                 <h2 className="font-semibold text-base hover:underline truncate">{companion.displayName}</h2>
             </Link>
-            {conversation.requestTitle && (
-                 <Link href={`/requests/${conversation.requestId}`} className="text-xs text-primary hover:underline truncate" title={conversation.requestTitle}>
-                    درباره: {conversation.requestTitle}
-                 </Link>
-            )}
+             <div className="h-5 overflow-hidden"> {/* Container to prevent layout shift */}
+                <AnimatePresence>
+                    {isCompanionTyping ? (
+                         <motion.div
+                            key="typing"
+                            initial={{ y: -15, opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            exit={{ y: 15, opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="text-xs text-primary font-semibold"
+                        >
+                            در حال نوشتن...
+                        </motion.div>
+                    ) : conversation.requestTitle && (
+                         <motion.div
+                            key="ad-title"
+                            initial={{ y: -15, opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            exit={{ y: 15, opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                         >
+                            <Link href={`/requests/${conversation.requestId}`} className="text-xs text-muted-foreground hover:underline truncate" title={conversation.requestTitle}>
+                                درباره: {conversation.requestTitle}
+                            </Link>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            </div>
         </div>
       </div>
       <div className="flex items-center gap-1">
