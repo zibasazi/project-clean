@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
-import { Paperclip, Mic, Send, X, Trash2, File as FileIcon, Image as ImageIcon, Video as VideoIcon } from 'lucide-react';
+import { Paperclip, Mic, Send, X, Trash2, File as FileIcon, Image as ImageIcon, Video as VideoIcon, Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Message } from '@/lib/chat-types';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -11,6 +11,7 @@ import { Textarea } from '../ui/textarea';
 import Image from 'next/image';
 import { ScrollArea } from '../ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { Progress } from '../ui/progress';
 
 
 const truncateText = (text: string, length: number) => {
@@ -25,9 +26,18 @@ const formatRecordingTime = (time: number) => {
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 };
 
-const FilePreview = ({ file, onRemove }: { file: File, onRemove: () => void }) => {
-    const fileType = file.type.split('/')[0];
-    const objectUrl = React.useMemo(() => URL.createObjectURL(file), [file]);
+interface Upload {
+    id: string;
+    file: File;
+    progress: number;
+    status: 'uploading' | 'completed' | 'error';
+    downloadURL: string | null;
+    error?: string;
+}
+
+const UploadPreview = ({ upload, onRemove }: { upload: Upload, onRemove: () => void }) => {
+    const fileType = upload.file.type.split('/')[0];
+    const objectUrl = React.useMemo(() => URL.createObjectURL(upload.file), [upload.file]);
 
     React.useEffect(() => {
         return () => URL.revokeObjectURL(objectUrl);
@@ -37,20 +47,45 @@ const FilePreview = ({ file, onRemove }: { file: File, onRemove: () => void }) =
         switch(fileType) {
             case 'image': return <ImageIcon className="w-8 h-8 text-muted-foreground" />;
             case 'video': return <VideoIcon className="w-8 h-8 text-muted-foreground" />;
+            case 'audio': return <Mic className="w-8 h-8 text-muted-foreground" />;
             default: return <FileIcon className="w-8 h-8 text-muted-foreground" />;
         }
     }
 
     return (
         <div className="relative w-24 h-24 rounded-lg overflow-hidden border bg-background flex-shrink-0 group">
-            {fileType === 'image' ? (
-                <Image src={objectUrl} alt={file.name} fill className="object-cover" />
+            {fileType === 'image' && upload.status !== 'error' ? (
+                <Image src={objectUrl} alt={upload.file.name} fill className="object-cover" />
             ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-1 p-2 text-center">
                     {renderIcon()}
-                    <p className="text-xs text-muted-foreground line-clamp-2">{file.name}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-2">{upload.file.name}</p>
                 </div>
             )}
+             
+             <AnimatePresence>
+             {upload.status === 'uploading' && (
+                <motion.div
+                    key="uploading"
+                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                    className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center text-white"
+                >
+                    <Progress value={upload.progress} className="h-1.5 w-20 bg-white/20" />
+                    <span className="text-xs mt-2 font-mono">{upload.progress}%</span>
+                </motion.div>
+             )}
+             {upload.status === 'error' && (
+                <motion.div
+                    key="error"
+                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                    className="absolute inset-0 bg-destructive/80 backdrop-blur-sm flex flex-col items-center justify-center text-destructive-foreground p-2"
+                >
+                    <AlertCircle className="w-6 h-6" />
+                    <p className="text-xs mt-1 text-center line-clamp-2">{upload.error}</p>
+                </motion.div>
+             )}
+             </AnimatePresence>
+
              <Button size="icon" variant="destructive" className="absolute top-1 right-1 w-6 h-6 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-10" onClick={onRemove}>
                 <X className="w-4 h-4" />
              </Button>
@@ -60,16 +95,17 @@ const FilePreview = ({ file, onRemove }: { file: File, onRemove: () => void }) =
 
 interface ChatInputProps {
   onSendMessage: (text: string) => void;
-  onSendMedia: (file: File) => void;
+  onSendMedia: (downloadURL: string, fileType: 'image' | 'video' | 'audio') => Promise<void>;
+  uploadFile: (file: File, onProgress: (progress: number) => void) => Promise<string>;
   replyTo: Message | null;
   onClearReply: () => void;
 }
 
-export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }: ChatInputProps) {
+export function ChatInput({ onSendMessage, onSendMedia, uploadFile, replyTo, onClearReply }: ChatInputProps) {
   const [value, setValue] = React.useState('');
   const [isRecording, setIsRecording] = React.useState(false);
   const [recordingTime, setRecordingTime] = React.useState(0);
-  const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
+  const [uploads, setUploads] = React.useState<Upload[]>([]);
   
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const audioChunksRef = React.useRef<Blob[]>([]);
@@ -95,18 +131,21 @@ export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }:
   };
 
   const handleSendBatch = async () => {
-    if (selectedFiles.length === 0) return;
+    if (uploads.some(u => u.status !== 'completed')) return;
     
-    const filesToSend = [...selectedFiles];
+    const uploadsToSend = [...uploads];
     const captionToSend = value;
 
     // Optimistically clear the UI
-    setSelectedFiles([]);
+    setUploads([]);
     setValue('');
 
     // Sequentially send files, then caption
-    for (const file of filesToSend) {
-        await onSendMedia(file);
+    for (const upload of uploadsToSend) {
+        if(upload.downloadURL) {
+            const fileType = upload.file.type.split('/')[0] as 'image' | 'video' | 'audio';
+            await onSendMedia(upload.downloadURL, fileType);
+        }
     }
     if (captionToSend.trim()) {
         await onSendMessage(captionToSend);
@@ -124,27 +163,48 @@ export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }:
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
-        // When selecting new files, clear any active reply to avoid confusion.
-        if (replyTo) onClearReply();
-        setSelectedFiles(prev => [...prev, ...files]);
+        if (replyTo) onClearReply(); // Clear reply when attaching files
+        
+        files.forEach(file => {
+            const tempId = `upload-${file.name}-${Date.now()}`;
+            const newUpload: Upload = {
+                id: tempId,
+                file,
+                progress: 0,
+                status: 'uploading',
+                downloadURL: null,
+            };
+            setUploads(prev => [...prev, newUpload]);
+
+            uploadFile(file, (progress) => {
+                setUploads(prev => prev.map(u => u.id === tempId ? {...u, progress} : u));
+            })
+            .then(downloadURL => {
+                setUploads(prev => prev.map(u => u.id === tempId ? {...u, status: 'completed', progress: 100, downloadURL} : u));
+            })
+            .catch(error => {
+                console.error("Upload failed in chat-input:", error);
+                setUploads(prev => prev.map(u => u.id === tempId ? {...u, status: 'error', error: error.message || "آپلود ناموفق بود"} : u));
+            });
+        });
     }
-    if (e.target) e.target.value = ''; // Reset input to allow selecting the same file again
+    if (e.target) e.target.value = '';
   };
 
-  const removeFile = (fileToRemove: File) => {
-    setSelectedFiles(prev => prev.filter(f => f !== fileToRemove));
+
+  const removeUpload = (uploadId: string) => {
+    setUploads(prev => prev.filter(u => u.id !== uploadId));
   };
   
   const handleStartRecording = async () => {
-    if (selectedFiles.length > 0) {
+    if (uploads.length > 0) {
         toast({ title: "توجه", description: "ابتدا فایل‌های پیوست شده را ارسال یا حذف کنید." });
         return;
     }
-    // Clear any active reply when starting to record
     if (replyTo) onClearReply();
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaRecorderRef.current = new MediaRecorder(stream);
+        mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'audio/webm' });
         audioChunksRef.current = [];
 
         mediaRecorderRef.current.ondataavailable = (event) => audioChunksRef.current.push(event.data);
@@ -166,7 +226,21 @@ export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }:
         mediaRecorderRef.current.onstop = () => {
             const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
             const audioFile = new File([audioBlob], "voice-message.webm", { type: 'audio/webm' });
-            onSendMedia(audioFile);
+            
+            const tempId = `upload-voice-${Date.now()}`;
+            const newUpload: Upload = {
+                id: tempId,
+                file: audioFile,
+                progress: 0,
+                status: 'uploading',
+                downloadURL: null,
+            };
+            setUploads(prev => [...prev, newUpload]);
+
+            uploadFile(audioFile, (p) => setUploads(pr => pr.map(u => u.id === tempId ? {...u, progress: p} : u)))
+                .then(url => setUploads(pr => pr.map(u => u.id === tempId ? {...u, status: 'completed', progress: 100, downloadURL: url} : u)))
+                .catch(err => setUploads(pr => pr.map(u => u.id === tempId ? {...u, status: 'error', error: err.message} : u)));
+
             cleanupRecording();
         };
         mediaRecorderRef.current.stop();
@@ -182,8 +256,9 @@ export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }:
   }
 
   // --- RENDER LOGIC ---
+  const isSendDisabled = uploads.some(u => u.status === 'uploading') || uploads.length === 0 || uploads.some(u => u.status === 'error');
 
-  if (selectedFiles.length > 0) {
+  if (uploads.length > 0) {
     return (
         <motion.div 
             key="attachment-view"
@@ -196,8 +271,8 @@ export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }:
             <div className="p-3 border-b border-border/50">
                 <ScrollArea className="w-full whitespace-nowrap">
                     <div className="flex gap-3 pb-2">
-                        {selectedFiles.map((file, i) => (
-                            <FilePreview key={`${file.name}-${i}`} file={file} onRemove={() => removeFile(file)} />
+                        {uploads.map((upload) => (
+                            <UploadPreview key={upload.id} upload={upload} onRemove={() => removeUpload(upload.id)} />
                         ))}
                     </div>
                 </ScrollArea>
@@ -208,7 +283,9 @@ export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }:
                     className="flex items-end gap-2"
                 >
                     <Textarea placeholder="افزودن کپشن (اختیاری)..." value={value} onChange={e => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendBatch(); } }} rows={1} className="min-h-0 h-10 resize-none border-0 bg-background p-2 shadow-none focus-visible:ring-1 focus-visible:ring-ring rounded-full" />
-                    <Button type="submit" size="icon" className="rounded-full w-10 h-10 shrink-0"><Send className="size-5" /></Button>
+                    <Button type="submit" size="icon" className="rounded-full w-10 h-10 shrink-0" disabled={isSendDisabled}>
+                       {uploads.some(u => u.status === 'uploading') ? <Loader2 className="size-5 animate-spin"/> : <Send className="size-5" />}
+                    </Button>
                 </form>
              </div>
         </motion.div>

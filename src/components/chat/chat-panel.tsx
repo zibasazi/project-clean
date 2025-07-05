@@ -91,19 +91,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     const currentReplyTo = replyTo; // Capture reply state at the time of sending
     setReplyTo(null); // Clear reply state immediately for next message
 
-    const optimisticMessage: Message = {
-      id: `temp-text-${Date.now()}`,
-      senderId: currentUser.uid,
-      text,
-      timestamp: new Date(),
-      type: 'text',
-      status: 'sending',
-      replyTo: currentReplyTo || undefined,
-      readBy: [currentUser.uid],
-    };
-
-    setMessages((prev) => [...prev, optimisticMessage]);
-
     try {
         await sendMessage({
           conversationId: conversation.id,
@@ -116,9 +103,8 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
               senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
           } : null,
         });
-        // The optimistic message will be replaced by the real one from the snapshot listener.
+        // The optimistic message is no longer needed here, the listener will update the UI.
     } catch (err: any) {
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticMessage.id));
         toast({
             title: 'خطا در ارسال پیام',
             description: err.message,
@@ -127,109 +113,81 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     }
   };
 
-  const handleSendMedia = async (file: File) => {
-    if (!conversation.id || !currentUser) return;
-    
-    const MAX_FILE_SIZE_MB = 10;
-    const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-    const ALLOWED_TYPES = ['image', 'video', 'audio'];
-    const fileType = file.type.split('/')[0];
-
-    if (!ALLOWED_TYPES.includes(fileType)) {
-        toast({ title: "فرمت نامعتبر", description: "فقط فایل‌های تصویری، ویدیویی یا صوتی مجاز هستند.", variant: "destructive"});
-        return;
-    }
-    
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-        toast({ title: "حجم فایل زیاد است", description: `حداکثر حجم مجاز برای فایل ${MAX_FILE_SIZE_MB} مگابایت است.`, variant: "destructive"});
-        return;
-    }
-
-    const tempId = `temp-media-${Date.now()}`;
-    const optimisticMessage: Message = {
-      id: tempId,
-      senderId: currentUser.uid,
-      text: `در حال آپلود ${fileType === 'image' ? 'تصویر' : fileType === 'video' ? 'ویدیو' : 'صدا'}...`,
-      timestamp: new Date(),
-      type: fileType as 'image' | 'video' | 'audio',
-      status: 'uploading',
-      progress: 0,
-      mediaUrl: URL.createObjectURL(file),
-      readBy: [currentUser.uid],
-    };
-
-    setMessages((prev) => [...prev, optimisticMessage]);
-
-    const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
-    
-    const metadata = {
-        contentType: file.type || 'application/octet-stream'
-    };
-    
-    const uploadTask = uploadBytesResumable(storageRef, file, metadata);
-
-    uploadTask.on('state_changed',
-        (snapshot) => {
-            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-            setMessages(prev => prev.map(msg => 
-                msg.id === tempId ? { ...msg, progress: Math.round(progress) } : msg
-            ));
-        },
-        (error) => {
-            console.error("Firebase Storage Upload failed:", error.code, error.message);
-            setMessages((prev) => prev.filter((m) => m.id !== tempId));
-            
-            let description = "مشکلی در آپلود فایل به وجود آمد. لطفاً دوباره تلاش کنید.";
-            switch (error.code) {
-                case 'storage/unauthorized':
-                    description = "شما اجازه آپلود فایل را ندارید. لطفاً از حساب کاربری خود خارج و دوباره وارد شوید.";
-                    break;
-                case 'storage/canceled':
-                    description = "آپلود فایل لغو شد.";
-                    break;
-                case 'storage/object-not-found':
-                    description = "فایل مورد نظر یافت نشد.";
-                    break;
-                case 'storage/quota-exceeded':
-                    description = "فضای ذخیره‌سازی شما پر شده است.";
-                    break;
-                case 'storage/retry-limit-exceeded':
-                     description = "زمان تلاش مجدد برای عملیات به پایان رسید، لطفاً دوباره امتحان کنید. (این خطا ممکن است به دلیل مشکلات شبکه یا قوانین فضای ذخیره‌سازی باشد).";
-                     break;
-                case 'storage/unknown':
-                default:
-                    description = "یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.";
-                    break;
-            }
-            toast({ title: 'خطا در آپلود فایل', description, variant: 'destructive' });
-        },
-        async () => {
-            try {
-                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-                await sendMessage({
-                    conversationId: conversation.id,
-                    senderId: currentUser.uid,
-                    text: '',
-                    type: fileType as 'image' | 'video' | 'audio',
-                    mediaUrl: downloadURL,
-                    replyTo: null, // Replies not attached to media
-                });
-                // Optimistic message will be replaced by the real one from the snapshot listener,
-                // so we can remove it now to avoid duplicates.
-                setMessages((prev) => prev.filter((m) => m.id !== tempId));
-
-            } catch (err: any) {
-                console.error("Error sending media message:", err);
-                setMessages((prev) => prev.filter((m) => m.id !== tempId));
-                toast({
-                    title: 'خطا در ارسال پیام',
-                    description: "مشکلی در ارسال پیام مدیا به وجود آمد.",
-                    variant: 'destructive',
-                });
-            }
+  const uploadFile = (file: File, onProgress: (progress: number) => void): Promise<string> => {
+    return new Promise((resolve, reject) => {
+        if (!conversation.id || !currentUser) {
+            return reject(new Error("اطلاعات کاربر یا گفتگو نامعتبر است."));
         }
-    );
+        
+        const MAX_FILE_SIZE_MB = 10;
+        const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+        const ALLOWED_TYPES = ['image', 'video', 'audio'];
+        const fileType = file.type.split('/')[0];
+
+        if (!ALLOWED_TYPES.includes(fileType)) {
+            return reject(new Error("فقط فایل‌های تصویری، ویدیویی یا صوتی مجاز هستند."));
+        }
+        
+        if (file.size > MAX_FILE_SIZE_BYTES) {
+            return reject(new Error(`حجم فایل بیش از ${MAX_FILE_SIZE_MB} مگابایت است.`));
+        }
+
+        const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
+        
+        const metadata = {
+            contentType: file.type || 'application/octet-stream'
+        };
+        
+        const uploadTask = uploadBytesResumable(storageRef, file, metadata);
+
+        uploadTask.on('state_changed',
+            (snapshot) => {
+                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                onProgress(Math.round(progress));
+            },
+            (error) => {
+                console.error("Firebase Storage Upload failed:", error.code, error.message);
+                let description = "مشکلی در آپلود فایل به وجود آمد.";
+                switch (error.code) {
+                    case 'storage/unauthorized':
+                        description = "شما اجازه آپلود فایل را ندارید."; break;
+                    case 'storage/retry-limit-exceeded':
+                         description = "زمان تلاش مجدد برای عملیات به پایان رسید. (خطای شبکه)"; break;
+                    default:
+                        description = "یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید."; break;
+                }
+                reject(new Error(description));
+            },
+            async () => {
+                try {
+                    const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                    resolve(downloadURL);
+                } catch (err) {
+                    reject(new Error("خطا در دریافت لینک دانلود."));
+                }
+            }
+        );
+    });
   };
+  
+   const handleSendMediaMessage = async (downloadURL: string, fileType: 'image' | 'video' | 'audio') => {
+      try {
+          await sendMessage({
+              conversationId: conversation.id,
+              senderId: currentUser.uid,
+              text: '',
+              type: fileType,
+              mediaUrl: downloadURL,
+              replyTo: null,
+          });
+      } catch (err: any) {
+          toast({
+              title: 'خطا در ارسال پیام',
+              description: "مشکلی در ارسال پیام مدیا به وجود آمد.",
+              variant: 'destructive',
+          });
+      }
+   };
 
 
   if(loading && messages.length === 0) {
@@ -253,7 +211,8 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
       />
       <ChatInput
         onSendMessage={handleSendMessage}
-        onSendMedia={handleSendMedia}
+        onSendMedia={handleSendMediaMessage}
+        uploadFile={uploadFile}
         replyTo={replyTo}
         onClearReply={() => setReplyTo(null)}
       />
