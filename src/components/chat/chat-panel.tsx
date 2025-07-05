@@ -10,9 +10,10 @@ import { ChatMessagesList } from './chat-messages-list';
 import { ChatInput } from './chat-input';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { collection, onSnapshot, query, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, Timestamp, writeBatch, doc } from 'firebase/firestore';
 import { db, storage } from '@/lib/firebase';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { useInView } from 'react-intersection-observer';
 
 interface ChatPanelProps {
   conversation: Conversation;
@@ -25,6 +26,28 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const [loading, setLoading] = React.useState(true);
   const [replyTo, setReplyTo] = React.useState<Message | null>(null);
   const { toast } = useToast();
+  
+  const { ref: topMessageRef, inView } = useInView();
+
+  // Mark messages as read when they come into view
+  React.useEffect(() => {
+    if (inView && messages.length > 0) {
+      const unreadMessages = messages.filter(
+        (m) => m.senderId !== currentUser.uid && !m.readBy.includes(currentUser.uid)
+      );
+      if (unreadMessages.length > 0) {
+        const batch = writeBatch(db);
+        unreadMessages.forEach((message) => {
+          const messageRef = doc(db, `conversations/${conversation.id}/messages`, message.id);
+          batch.update(messageRef, {
+            readBy: [...message.readBy, currentUser.uid],
+          });
+        });
+        batch.commit().catch(console.error);
+      }
+    }
+  }, [inView, messages, currentUser.uid, conversation.id]);
+
 
   React.useEffect(() => {
     if (!conversation.id) {
@@ -46,7 +69,8 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                 type: data.type,
                 replyTo: data.replyTo,
                 mediaUrl: data.mediaUrl,
-                status: 'sent'
+                status: 'sent', // Default to sent, read status is handled separately
+                readBy: data.readBy || [],
             } as Message;
         });
         setMessages(fetchedMessages);
@@ -75,6 +99,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
       type: 'text',
       status: 'sending',
       replyTo: currentReplyTo || undefined,
+      readBy: [currentUser.uid],
     };
 
     setMessages((prev) => [...prev, optimisticMessage]);
@@ -91,8 +116,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
               senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
           } : null,
         });
-        setMessages(prev => prev.map(m => m.id === optimisticMessage.id ? { ...m, status: 'sent' } : m));
-
+        // The optimistic message will be replaced by the real one from the snapshot listener.
     } catch (err: any) {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticMessage.id));
         toast({
@@ -131,7 +155,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
       status: 'uploading',
       progress: 0,
       mediaUrl: URL.createObjectURL(file),
-      replyTo: undefined, // Media messages do not support replies in this implementation
+      readBy: [currentUser.uid],
     };
 
     setMessages((prev) => [...prev, optimisticMessage]);
@@ -190,10 +214,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                     mediaUrl: downloadURL,
                     replyTo: null, // Replies not attached to media
                 });
-                // Find and update the message instead of removing it, so it transitions smoothly
-                setMessages(prev => prev.map(msg => 
-                    msg.id === tempId ? { ...msg, status: 'sent', mediaUrl: downloadURL, progress: 100 } : msg
-                ));
+                // Optimistic message will be replaced by the real one from the snapshot listener,
+                // so we can remove it now to avoid duplicates.
+                setMessages((prev) => prev.filter((m) => m.id !== tempId));
+
             } catch (err: any) {
                 console.error("Error sending media message:", err);
                 setMessages((prev) => prev.filter((m) => m.id !== tempId));
@@ -218,10 +242,11 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   }
 
   return (
-    <div className="flex flex-col h-full bg-card">
+    <div className="flex flex-col h-full bg-card" ref={topMessageRef}>
       <ChatHeader conversation={conversation} onBack={onBack} />
       <ChatMessagesList
         messages={messages}
+        conversation={conversation}
         currentUser={currentUser}
         loading={loading && messages.length === 0}
         onReply={setReplyTo}

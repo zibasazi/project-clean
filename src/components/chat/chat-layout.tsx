@@ -9,6 +9,7 @@ import { ChatPanel } from './chat-panel';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { X, MessageSquare } from 'lucide-react';
+import { markConversationAsRead } from '@/app/actions';
 
 interface ChatLayoutProps {
   currentUser: UserProfile;
@@ -31,6 +32,13 @@ export default function ChatLayout({
   isWidget = false,
   onClose
 }: ChatLayoutProps) {
+
+  const handleSelectAndMarkRead = (conversation: Conversation | null) => {
+    if (conversation && conversation.unreadCount && conversation.unreadCount[currentUser.uid] > 0) {
+      markConversationAsRead(conversation.id, currentUser.uid);
+    }
+    onConversationSelect(conversation);
+  };
   
   const WidgetHeader = () => (
     <div className="flex items-center justify-between p-3 bg-card border-b rounded-t-2xl">
@@ -62,7 +70,7 @@ export default function ChatLayout({
           <ChatList
             conversations={conversations}
             selectedConversationId={selectedConversation?.id}
-            onConversationSelect={onConversationSelect}
+            onConversationSelect={handleSelectAndMarkRead}
             currentUser={currentUser}
             isLoading={isLoading}
             error={error}

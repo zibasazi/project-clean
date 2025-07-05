@@ -8,15 +8,17 @@ import type { Message } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { Conversation } from '@/lib/chat-types';
 
 interface ChatMessagesListProps {
   messages: Message[];
+  conversation: Conversation;
   currentUser: UserProfile;
   loading: boolean;
   onReply: (message: Message) => void;
 }
 
-export function ChatMessagesList({ messages, currentUser, loading, onReply }: ChatMessagesListProps) {
+export function ChatMessagesList({ messages, conversation, currentUser, loading, onReply }: ChatMessagesListProps) {
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
   const viewportRef = React.useRef<HTMLDivElement>(null);
 
@@ -28,6 +30,8 @@ export function ChatMessagesList({ messages, currentUser, loading, onReply }: Ch
       }, 10);
     }
   }, [messages, loading]);
+  
+  const companion = conversation.participants.find(p => p !== currentUser.uid);
 
   const getGroupedMessages = () => {
     if (!messages) return [];
@@ -77,16 +81,20 @@ export function ChatMessagesList({ messages, currentUser, loading, onReply }: Ch
 
             {groupedMessages.map((group, groupIndex) => (
                 <div key={groupIndex} className={cn("flex flex-col", group.isOwnMessage ? 'items-end' : 'items-start')}>
-                     {group.messages.map((message, messageIndex) => (
-                        <MessageBubble
-                            key={message.id}
-                            message={message}
-                            isOwnMessage={group.isOwnMessage}
-                            onReply={() => onReply(message)}
-                            isFirstInGroup={messageIndex === 0}
-                            isLastInGroup={messageIndex === group.messages.length - 1}
-                        />
-                     ))}
+                     {group.messages.map((message, messageIndex) => {
+                        const isRead = companion ? message.readBy.includes(companion) : false;
+                        return (
+                            <MessageBubble
+                                key={message.id}
+                                message={message}
+                                isOwnMessage={group.isOwnMessage}
+                                onReply={() => onReply(message)}
+                                isFirstInGroup={messageIndex === 0}
+                                isLastInGroup={messageIndex === group.messages.length - 1}
+                                isRead={isRead}
+                            />
+                        )
+                     })}
                 </div>
             ))}
 

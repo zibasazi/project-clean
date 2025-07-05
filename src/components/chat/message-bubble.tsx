@@ -11,6 +11,7 @@ import Image from 'next/image';
 import { Progress } from '../ui/progress';
 import VideoPlayer from '@/components/video-player';
 import { Button } from '../ui/button';
+import type { UserProfile } from '@/lib/mock-requests';
 
 interface MessageBubbleProps {
   message: Message;
@@ -18,6 +19,7 @@ interface MessageBubbleProps {
   onReply: () => void;
   isFirstInGroup: boolean;
   isLastInGroup: boolean;
+  isRead: boolean;
 }
 
 const truncateText = (text: string | undefined, length: number) => {
@@ -117,20 +119,19 @@ const AudioPlayerBubble = ({ message, isOwnMessage }: { message: Message, isOwnM
 export function MessageBubble({
   message,
   isOwnMessage,
-  isFirstInGroup,
-  isLastInGroup,
   onReply,
+  isLastInGroup,
+  isRead
 }: MessageBubbleProps) {
   
   const bubbleClasses = cn(
     'relative w-fit max-w-xs sm:max-w-sm shadow-sm group',
     'rounded-2xl', 
-    message.type === 'text' || message.type === 'audio' ? 'px-3 py-2' : 'p-1.5 overflow-hidden',
+    message.type === 'text' || message.type === 'audio' ? 'px-3 py-2' : 'p-0 overflow-hidden',
     isOwnMessage
       ? 'bg-primary text-primary-foreground'
       : 'bg-muted text-foreground',
-    message.type !== 'text' && message.type !== 'audio' && 'bg-background/30',
-    message.type === 'video' ? 'p-0 bg-transparent shadow-none' : (message.type === 'image' ? 'p-1.5 overflow-hidden' : ''),
+    message.type === 'video' ? 'bg-transparent shadow-none' : (message.type === 'image' ? 'p-1.5 overflow-hidden bg-background/30' : ''),
     isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-bl-md' : '',
     !isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-br-md' : '',
   );
@@ -138,15 +139,14 @@ export function MessageBubble({
   const getStatusIcon = () => {
     switch (message.status) {
       case 'uploading':
-        return <Loader2 className="h-3 w-3 animate-spin" />;
+        return <Loader2 className="h-4 w-4 animate-spin" />;
       case 'sending':
-        return <Clock className="h-3 w-3" />;
+        return <Clock className="h-4 w-4" />;
       case 'sent':
-        return <Check className="h-3 w-3" />;
-      case 'read':
-        return <CheckCheck className="h-3 w-3" />;
+         return isRead ? <CheckCheck className="h-4 w-4 text-blue-400" /> : <CheckCheck className="h-4 w-4" />;
       default:
-        return isOwnMessage ? <Check className="h-3 w-3" /> : null;
+        // Default to sent status if status is not available
+        return isRead ? <CheckCheck className="h-4 w-4 text-blue-400" /> : <Check className="h-4 w-4" />;
     }
   };
   
@@ -228,9 +228,9 @@ export function MessageBubble({
           {renderMessageContent()}
         </div>
       </div>
-      <div className={cn("px-2 text-xs select-none text-muted-foreground/70 flex items-center gap-1", isLastInGroup ? 'mt-1' : 'h-0 opacity-0')}>
-        <span>{format(new Date(message.timestamp), 'HH:mm')}</span>
+       <div className={cn("px-2 text-xs select-none text-muted-foreground/70 flex items-center gap-1", isLastInGroup ? 'mt-1' : 'h-0 opacity-0')}>
         {isOwnMessage && getStatusIcon()}
+        <span>{format(new Date(message.timestamp), 'HH:mm')}</span>
       </div>
     </motion.div>
   );

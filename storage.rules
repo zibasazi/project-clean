@@ -2,18 +2,31 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Rule for user-specific folders (e.g., avatars) - kept for future use.
-    match /users/{userId}/{allPaths=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    
+    // Default security: Deny all reads and writes on the bucket.
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
 
-    // Simplified and more reliable rule for chat media.
-    // The previous rule was too strict and could fail silently if the browser didn't report the
-    // contentType correctly. This rule just ensures the user is authenticated,
-    // as the client-side code already validates file size and type for a better UX.
-    match /chat_media/{conversationId}/{allPaths=**} {
-       allow read: if request.auth != null;
-       allow write: if request.auth != null;
+    // Secure rule for chat media.
+    // Path format example: chat_media/{conversationId}/{timestamp}_{filename}
+    match /chat_media/{conversationId}/{fileName} {
+      
+      // Allow READ only if the user is authenticated and a participant in the conversation.
+      // This prevents unauthorized users from accessing media links even if they guess them.
+      allow read: if request.auth != null && 
+                   exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                   request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+
+      // Allow WRITE (upload) only if:
+      // 1. The user is authenticated.
+      // 2. The corresponding conversation document exists in Firestore.
+      // 3. The user is a participant in that conversation.
+      // 4. The uploaded file is less than 10MB to prevent abuse.
+      allow write: if request.auth != null &&
+                    exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                    request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants &&
+                    request.resource.size < 10 * 1024 * 1024; // 10MB limit
     }
   }
 }

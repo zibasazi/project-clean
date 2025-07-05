@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { Loader2, AlertCircle, Search } from 'lucide-react';
+import { Loader2, AlertCircle, Search, Circle } from 'lucide-react';
 import type { Conversation } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
+import { Badge } from '../ui/badge';
 
 dayjs.extend(relativeTime);
 dayjs.locale('fa');
@@ -30,16 +31,19 @@ const ChatListItem = ({
   conversation,
   isSelected,
   onSelect,
+  currentUserId
 }: {
   conversation: Conversation;
   isSelected: boolean;
   onSelect: () => void;
+  currentUserId: string;
 }) => {
-  const { companion, lastMessage, requestTitle } = conversation;
+  const { companion, lastMessage, requestTitle, unreadCount } = conversation;
   
   if (!companion) return null;
 
   const lastMessageTime = lastMessage?.timestamp ? dayjs(lastMessage.timestamp).format('YYYY/MM/DD') : '';
+  const currentUnreadCount = unreadCount?.[currentUserId] || 0;
 
   const displayMessage = lastMessage?.text 
     ? lastMessage.text
@@ -68,9 +72,14 @@ const ChatListItem = ({
           <p className={cn("text-xs shrink-0", isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{lastMessageTime}</p>
         </div>
         <div className="flex justify-between items-center mt-1">
-          <p className={cn("text-sm truncate", isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+          <p className={cn("text-sm truncate", isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground', currentUnreadCount > 0 && !isSelected && 'font-bold text-foreground')}>
             {finalDisplayMessage}
           </p>
+          {currentUnreadCount > 0 && (
+            <Badge className="w-5 h-5 p-0 flex items-center justify-center rounded-full bg-destructive text-destructive-foreground">
+                {currentUnreadCount > 9 ? '+9' : currentUnreadCount}
+            </Badge>
+          )}
         </div>
       </div>
     </div>
@@ -128,6 +137,7 @@ export function ChatList({ conversations, selectedConversationId, onConversation
                 conversation={conv}
                 isSelected={selectedConversationId === conv.id}
                 onSelect={() => onConversationSelect(conv)}
+                currentUserId={currentUser.uid}
               />
             ))}
         </div>

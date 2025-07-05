@@ -22,6 +22,7 @@ import {
   setDoc,
   writeBatch,
   type QueryConstraint,
+  increment,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
@@ -1257,6 +1258,7 @@ export async function getOrCreateConversation(
         lastMessage: null,
         requestId: adContext?.requestId || null,
         requestTitle: adContext?.requestTitle || null,
+        unreadCount: { [currentUserId]: 0, [companionId]: 0 }
       };
       
       // Fetch participant info to store denormalized data for easier access
@@ -1301,16 +1303,32 @@ type SendMessageData = z.infer<typeof SendMessageSchema>;
 export async function sendMessage(data: SendMessageData): Promise<{ messageId: string }> {
     try {
         const validation = SendMessageSchema.parse(data);
-        const { conversationId, ...messageData } = validation;
+        const { conversationId, senderId, ...messageData } = validation;
 
         const messagesColRef = collection(db, `conversations/${conversationId}/messages`);
         const conversationDocRef = doc(db, 'conversations', conversationId);
+        
+        const conversationSnap = await getDoc(conversationDocRef);
+        if(!conversationSnap.exists()) {
+            throw new Error("مکالمه مورد نظر یافت نشد.");
+        }
+        const conversationData = conversationSnap.data();
+        const recipientId = conversationData.participants.find((p: string) => p !== senderId);
+
+        if (!recipientId) {
+             throw new Error("دریافت کننده پیام یافت نشد.");
+        }
 
         const batch = writeBatch(db);
         const timestamp = serverTimestamp();
         
         const newMessageRef = doc(messagesColRef);
-        batch.set(newMessageRef, { ...messageData, timestamp });
+        batch.set(newMessageRef, { 
+            ...messageData, 
+            senderId, 
+            timestamp,
+            readBy: [senderId] // Sender has implicitly "read" it
+        });
 
         const lastMessageText =
             messageData.type === 'text'
@@ -1326,10 +1344,12 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
             senderId: messageData.senderId,
             timestamp,
         };
-
+        
+        // Atomically update last message and increment unread count for the recipient
         batch.update(conversationDocRef, { 
             lastMessage: lastMessagePayload,
-            updatedAt: timestamp
+            updatedAt: timestamp,
+            [`unreadCount.${recipientId}`]: increment(1)
         });
         
         await batch.commit();
@@ -1341,6 +1361,19 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
             throw new Error("اتصال به سرور برقرار نشد. پیام شما ارسال نشد.");
         }
         throw new Error("مشکلی در ارسال پیام پیش آمد.");
+    }
+}
+
+
+export async function markConversationAsRead(conversationId: string, userId: string): Promise<void> {
+    try {
+        const conversationRef = doc(db, 'conversations', conversationId);
+        await updateDoc(conversationRef, {
+            [`unreadCount.${userId}`]: 0
+        });
+    } catch (error: any) {
+        console.error("Error marking conversation as read:", error);
+        // This is a background task, so we don't throw an error to the user
     }
 }
 
