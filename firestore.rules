@@ -3,65 +3,112 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Default deny all
-    match /{document=**} {
-      allow read, write: if false;
+    // Helper function to check if a user is authenticated
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // Allow public reads for general data
-    match /requests/{docId} {
-      allow read: if true;
-    }
-    match /categories/{docId} {
-      allow read: if true;
-    }
-     match /locations/{docId=**} {
-      allow read: if true;
-    }
-    match /reports/{docId} {
-       allow create: if request.auth != null;
+    // Helper function to check if the requesting user is a participant in a specific conversation
+    function isParticipant(conversationId) {
+      return request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
     }
 
-    // Users can read public profiles, but only write to their own data
     match /users/{userId} {
-        allow read: if true;
-        allow write: if request.auth.uid == userId;
+      allow read: if true;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && request.auth.uid == userId;
+      // Disallow deletion of user profiles for data integrity
+      allow delete: if false;
+
+      // Bookmarks subcollection
+      match /bookmarks/{requestId} {
+        allow read, write, delete: if isSignedIn() && request.auth.uid == userId;
+      }
     }
     
-    match /users/{userId}/bookmarks/{requestId} {
-       allow write: if request.auth.uid == userId;
+    match /requests/{requestId} {
+        // Anyone can read approved requests
+        allow read: if resource.data.status == 'approved';
+        // Only the owner can read their own non-approved requests
+        allow get: if isSignedIn() && (resource.data.status == 'approved' || request.auth.uid == resource.data.userId);
+
+        // Signed-in users can create requests for themselves
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        
+        // Only the owner can update their own request (e.g., for jumps)
+        allow update: if isSignedIn() && request.auth.uid == resource.data.userId;
+
+        // Deletion should be handled by admins via a Cloud Function or server action, not direct client access
+        allow delete: if false; 
     }
-
-    // Admins can write anywhere (simple rule for now)
-    match /{path=**} {
-        allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super-admin'];
+    
+    match /categories/{categoryId} {
+      allow read: if true;
+      // All other operations (create, update, delete) should be admin-only,
+      // handled via a secure server action, not direct client rules.
+      allow write: if false;
     }
-
-    // --- CHAT RULES ---
-    match /conversations/{conversationId} {
-      // Allow read/update only if the user is a participant.
-      allow read, update: if request.auth.uid in resource.data.participants;
-      // Allow creation only if the creator is a participant.
-      allow create: if request.auth.uid in request.resource.data.participants;
-      // Disallow delete for conversation history integrity.
-      allow delete: if false;
-    }
-
-    match /conversations/{conversationId}/messages/{messageId} {
-      // Allow read if the user is a participant of the parent conversation.
-      allow read: if request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
-
-      // Allow message creation if user is a participant and the senderId matches their own UID.
-      allow create: if request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants
-                    && request.resource.data.senderId == request.auth.uid;
+    
+    match /locations/{locationId} {
+      allow read: if true;
+      allow write: if false;
       
-      // Allow users to update the 'readBy' field of a message if they are a participant and not the sender.
-      allow update: if request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants
-                    && request.resource.data.senderId != request.auth.uid
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']);
+      match /cities/{cityId} {
+          allow read: if true;
+          allow write: if false;
+      }
+    }
+    
+    match /reports/{reportId} {
+        allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
+        // Only admins should read/update reports
+        allow read, update, delete: if false;
+    }
+    
+    match /notification_subscriptions/{subId} {
+        allow read, create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow update: if false;
+    }
+    
+    // --- CHAT SECURITY RULES ---
+    match /conversations/{conversationId} {
+      // Only participants can read the conversation document
+      allow get, list: if isSignedIn() && isParticipant(conversationId);
+      
+      // A user can only create a conversation if their UID is in the participants array
+      allow create: if isSignedIn() && request.auth.uid in request.resource.data.participants;
+      
+      // Only participants can update fields like lastMessage, updatedAt, and unreadCount.
+      // Participants array cannot be changed after creation.
+      allow update: if isSignedIn() && isParticipant(conversationId)
+                    && request.resource.data.participants == resource.data.participants;
 
-      // Disallow deleting messages to maintain chat history.
+      // Disallow deleting conversations to maintain chat history
       allow delete: if false;
+
+      // --- MESSAGES SUBCOLLECTION RULES ---
+      match /messages/{messageId} {
+        // Only participants can list or get messages in a conversation
+        allow get, list: if isSignedIn() && isParticipant(conversationId);
+
+        // A user can create a message if:
+        // 1. They are signed in.
+        // 2. Their senderId matches their own auth UID.
+        // 3. They are a participant of the parent conversation.
+        allow create: if isSignedIn() 
+                      && request.resource.data.senderId == request.auth.uid
+                      && isParticipant(conversationId);
+        
+        // Allow a user to update their own message's 'readBy' status.
+        // This is a more flexible rule for marking as read.
+        allow update: if isSignedIn() 
+                      && isParticipant(conversationId)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']);
+
+        // Disallow deleting messages to maintain chat history integrity
+        allow delete: if false;
+      }
     }
   }
 }
