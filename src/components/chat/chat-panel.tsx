@@ -101,13 +101,24 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   };
 
   const handleSendMedia = async (file: File) => {
-    if (!conversation.id) return;
-    const fileType = file.type.split('/')[0] as 'image' | 'video' | 'audio';
+    if (!conversation.id || !currentUser) return;
     
-    if (!['image', 'video', 'audio'].includes(fileType)) {
-        toast({ title: "خطا", description: "فرمت فایل پشتیبانی نمی‌شود.", variant: "destructive"});
+    // --- Client-side validation ---
+    const MAX_FILE_SIZE_MB = 10;
+    const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+    const ALLOWED_TYPES = ['image', 'video', 'audio'];
+    const fileType = file.type.split('/')[0];
+
+    if (!ALLOWED_TYPES.includes(fileType)) {
+        toast({ title: "فرمت نامعتبر", description: "فقط فایل‌های تصویری، ویدیویی یا صوتی مجاز هستند.", variant: "destructive"});
         return;
     }
+    
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+        toast({ title: "حجم فایل زیاد است", description: `حداکثر حجم مجاز برای فایل ${MAX_FILE_SIZE_MB} مگابایت است.`, variant: "destructive"});
+        return;
+    }
+    // --- End Validation ---
 
     const tempId = `temp-media-${Date.now()}`;
     const optimisticMessage: Message = {
@@ -115,7 +126,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
       senderId: currentUser.uid,
       text: `در حال آپلود ${fileType === 'image' ? 'تصویر' : fileType === 'video' ? 'ویدیو' : 'صدا'}...`,
       timestamp: new Date(),
-      type: fileType,
+      type: fileType as 'image' | 'video' | 'audio',
       status: 'uploading',
       progress: 0,
       mediaUrl: URL.createObjectURL(file), // Show a local preview
@@ -141,11 +152,32 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             ));
         },
         (error) => {
-            console.error("Upload failed:", error);
+            console.error("Firebase Storage Upload failed:", error.code, error.message);
             setMessages((prev) => prev.filter((m) => m.id !== tempId));
+            
+            let description = "مشکلی در آپلود فایل به وجود آمد. لطفاً دوباره تلاش کنید.";
+            switch (error.code) {
+                case 'storage/unauthorized':
+                    description = "شما اجازه آپلود فایل را ندارید. لطفاً از حساب کاربری خود خارج و دوباره وارد شوید.";
+                    break;
+                case 'storage/canceled':
+                    description = "آپلود فایل لغو شد.";
+                    break;
+                case 'storage/object-not-found':
+                    description = "فایل مورد نظر یافت نشد.";
+                    break;
+                case 'storage/quota-exceeded':
+                    description = "فضای ذخیره‌سازی شما پر شده است.";
+                    break;
+                case 'storage/unknown':
+                default:
+                    description = "یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.";
+                    break;
+            }
+
             toast({
                 title: 'خطا در آپلود فایل',
-                description: "مشکلی در آپلود فایل به وجود آمد. لطفاً دوباره تلاش کنید.",
+                description,
                 variant: 'destructive',
             });
         },
@@ -156,7 +188,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                     conversationId: conversation.id,
                     senderId: currentUser.uid,
                     text: '',
-                    type: fileType,
+                    type: fileType as 'image' | 'video' | 'audio',
                     mediaUrl: downloadURL,
                     replyTo: currentReplyTo ? {
                         messageId: currentReplyTo.id,

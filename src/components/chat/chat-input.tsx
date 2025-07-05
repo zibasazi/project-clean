@@ -114,7 +114,7 @@ export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }:
         onSubmit={handleSend}
         aria-label="فرم ارسال پیام"
       >
-        <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,video/*" />
+        <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,video/*,audio/*" />
         <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل">
             <Paperclip className="size-6" />
         </Button>
