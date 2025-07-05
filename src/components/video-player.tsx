@@ -1,214 +1,235 @@
+"use client";
 
-'use client';
+import React, { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Play, Pause, Volume2, Volume1, VolumeX } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
 
-import * as React from 'react';
-import { Play, Pause, Volume2, VolumeX, Maximize, Minimize } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Slider } from '@/components/ui/slider';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-
-interface VideoPlayerProps {
-  src: string;
-}
-
-const formatTime = (timeInSeconds: number) => {
-  if (isNaN(timeInSeconds)) return '00:00';
-  const minutes = Math.floor(timeInSeconds / 60);
-  const seconds = Math.floor(timeInSeconds % 60);
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(
-    2,
-    '0'
-  )}`;
+const formatTime = (seconds: number) => {
+const minutes = Math.floor(seconds / 60);
+const remainingSeconds = Math.floor(seconds % 60);
+return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
 };
 
-export function VideoPlayer({ src }: VideoPlayerProps) {
-  const videoRef = React.useRef<HTMLVideoElement>(null);
-  const containerRef = React.useRef<HTMLDivElement>(null);
+const CustomSlider = ({
+value,
+onChange,
+className,
+}: {
+value: number;
+onChange: (value: number) => void;
+className?: string;
+}) => {
+return (
+  <motion.div
+    className={cn(
+      "relative w-full h-1 bg-white/20 rounded-full cursor-pointer",
+      className
+    )}
+    onClick={(e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const percentage = (x / rect.width) * 100;
+      onChange(Math.min(Math.max(percentage, 0), 100));
+    }}
+  >
+    <motion.div
+      className="absolute top-0 left-0 h-full bg-white rounded-full"
+      style={{ width: `${value}%` }}
+      initial={{ width: 0 }}
+      animate={{ width: `${value}%` }}
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+    />
+  </motion.div>
+);
+};
 
-  const [isPlaying, setIsPlaying] = React.useState(false);
-  const [volume, setVolume] = React.useState(1);
-  const [isMuted, setIsMuted] = React.useState(false);
-  const [progress, setProgress] = React.useState(0);
-  const [duration, setDuration] = React.useState(0);
-  const [currentTime, setCurrentTime] = React.useState(0);
-  const [isFullscreen, setIsFullscreen] = React.useState(false);
-  const [showControls, setShowControls] = React.useState(false);
-  const controlsTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+const VideoPlayer = ({ src }: { src: string }) => {
+const videoRef = useRef<HTMLVideoElement>(null);
+const [isPlaying, setIsPlaying] = useState(false);
+const [volume, setVolume] = useState(1);
+const [progress, setProgress] = useState(0);
+const [isMuted, setIsMuted] = useState(false);
+const [playbackSpeed, setPlaybackSpeed] = useState(1);
+const [showControls, setShowControls] = useState(false);
+const [currentTime, setCurrentTime] = useState(0);
+const [duration, setDuration] = useState(0);
 
-  const togglePlay = React.useCallback(() => {
-    if (videoRef.current) {
-      if (videoRef.current.paused) {
-        videoRef.current.play().catch(console.error);
-        setIsPlaying(true);
-      } else {
-        videoRef.current.pause();
-        setIsPlaying(false);
-      }
-    }
-  }, []);
-
-  const handleVolumeChange = (value: number[]) => {
-    if (videoRef.current) {
-      const newVolume = value[0];
-      videoRef.current.volume = newVolume;
-      setVolume(newVolume);
-      if (newVolume > 0 && videoRef.current.muted) {
-        videoRef.current.muted = false;
-        setIsMuted(false);
-      }
-    }
-  };
-
-  const toggleMute = () => {
-    if (videoRef.current) {
-      const newMutedState = !videoRef.current.muted;
-      videoRef.current.muted = newMutedState;
-      setIsMuted(newMutedState);
-      if (!newMutedState && volume === 0) {
-        setVolume(0.5);
-        videoRef.current.volume = 0.5;
-      }
-    }
-  };
-
-  const handleProgressChange = (value: number[]) => {
-    if (videoRef.current && duration > 0) {
-      const newTime = (value[0] / 100) * duration;
-      videoRef.current.currentTime = newTime;
-    }
-  };
-  
-  const toggleFullscreen = React.useCallback(() => {
-    if (!containerRef.current) return;
-
-    if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().catch((err) => {
-        console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
-      });
+const togglePlay = () => {
+  if (videoRef.current) {
+    if (isPlaying) {
+      videoRef.current.pause();
     } else {
-      document.exitFullscreen();
+      videoRef.current.play();
     }
-  }, []);
+    setIsPlaying(!isPlaying);
+  }
+};
 
-  const handleMouseMove = React.useCallback(() => {
-    setShowControls(true);
-    if (controlsTimeoutRef.current) {
-      clearTimeout(controlsTimeoutRef.current);
+const handleVolumeChange = (value: number) => {
+  if (videoRef.current) {
+    const newVolume = value / 100;
+    videoRef.current.volume = newVolume;
+    setVolume(newVolume);
+    setIsMuted(newVolume === 0);
+  }
+};
+
+const handleTimeUpdate = () => {
+  if (videoRef.current) {
+    const progress =
+      (videoRef.current.currentTime / videoRef.current.duration) * 100;
+    setProgress(isFinite(progress) ? progress : 0);
+    setCurrentTime(videoRef.current.currentTime);
+    setDuration(videoRef.current.duration);
+  }
+};
+
+const handleSeek = (value: number) => {
+  if (videoRef.current && videoRef.current.duration) {
+    const time = (value / 100) * videoRef.current.duration;
+    if (isFinite(time)) {
+      videoRef.current.currentTime = time;
+      setProgress(value);
     }
-    controlsTimeoutRef.current = setTimeout(() => {
-        if (isPlaying) {
-             setShowControls(false);
-        }
-    }, 3000);
-  }, [isPlaying]);
-  
-  React.useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
+  }
+};
 
-    const handleTimeUpdate = () => {
-      if (video.duration > 0) {
-        setProgress((video.currentTime / video.duration) * 100);
-        setCurrentTime(video.currentTime);
-      }
-    };
+const toggleMute = () => {
+  if (videoRef.current) {
+    videoRef.current.muted = !isMuted;
+    setIsMuted(!isMuted);
+    if (!isMuted) {
+      setVolume(0);
+    } else {
+      setVolume(1);
+      videoRef.current.volume = 1;
+    }
+  }
+};
 
-    const handleLoadedMetadata = () => {
-      setDuration(video.duration);
-    };
-    
-    const handlePlay = () => setIsPlaying(true);
-    const handlePause = () => setIsPlaying(false);
-    
-    const handleFullscreenChange = () => {
-        setIsFullscreen(!!document.fullscreenElement);
-    };
-    
-    video.addEventListener('timeupdate', handleTimeUpdate);
-    video.addEventListener('loadedmetadata', handleLoadedMetadata);
-    video.addEventListener('play', handlePlay);
-    video.addEventListener('pause', handlePause);
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
+const setSpeed = (speed: number) => {
+  if (videoRef.current) {
+    videoRef.current.playbackRate = speed;
+    setPlaybackSpeed(speed);
+  }
+};
 
-    return () => {
-      video.removeEventListener('timeupdate', handleTimeUpdate);
-      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
-      video.removeEventListener('play', handlePlay);
-      video.removeEventListener('pause', handlePause);
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      if (controlsTimeoutRef.current) {
-        clearTimeout(controlsTimeoutRef.current);
-      }
-    };
-  }, []);
+return (
+  <motion.div
+    className="relative w-full max-w-4xl mx-auto rounded-xl overflow-hidden bg-[#11111198] shadow-[0_0_20px_rgba(0,0,0,0.2)] backdrop-blur-sm"
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.5 }}
+    onMouseEnter={() => setShowControls(true)}
+    onMouseLeave={() => setShowControls(false)}
+  >
+    <video
+      ref={videoRef}
+      className="w-full"
+      onTimeUpdate={handleTimeUpdate}
+      src={src}
+      onClick={togglePlay}
+    />
 
-  return (
-    <div 
-        ref={containerRef}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={() => { if(isPlaying) setShowControls(false) }}
-        className="group relative w-full max-w-[300px] aspect-video bg-black rounded-lg overflow-hidden"
-    >
-      <video
-        ref={videoRef}
-        src={src}
-        onClick={togglePlay}
-        className="w-full h-full object-cover"
-        playsInline
-      />
-      <AnimatePresence>
-        {showControls && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex flex-col justify-end p-2.5"
-          >
-            <div className="flex flex-col gap-2">
-              <Slider
-                value={[progress || 0]}
-                onValueChange={handleProgressChange}
-                max={100}
-                step={0.1}
-                className="w-full h-2"
-                aria-label="نوار پیشرفت ویدیو"
-              />
-              <div className="flex items-center justify-between text-white text-xs">
-                <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={togglePlay}>
-                    {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+    <AnimatePresence>
+      {showControls && (
+        <motion.div
+          className="absolute bottom-0 mx-auto max-w-xl left-0 right-0 p-4 m-2 bg-[#11111198] backdrop-blur-md rounded-2xl"
+          initial={{ y: 20, opacity: 0, filter: "blur(10px)" }}
+          animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
+          exit={{ y: 20, opacity: 0, filter: "blur(10px)" }}
+          transition={{ duration: 0.6, ease: "circInOut", type: "spring" }}
+        >
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-white text-sm">
+              {formatTime(currentTime)}
+            </span>
+            <CustomSlider
+              value={progress}
+              onChange={handleSeek}
+              className="flex-1"
+            />
+            <span className="text-white text-sm">{formatTime(duration)}</span>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <motion.div
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+              >
+                <Button
+                  onClick={togglePlay}
+                  variant="ghost"
+                  size="icon"
+                  className="text-white hover:bg-[#111111d1] hover:text-white"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-5 w-5" />
+                  ) : (
+                    <Play className="h-5 w-5" />
+                  )}
+                </Button>
+              </motion.div>
+              <div className="flex items-center gap-x-1">
+                <motion.div
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.9 }}
+                >
+                  <Button
+                    onClick={toggleMute}
+                    variant="ghost"
+                    size="icon"
+                    className="text-white hover:bg-[#111111d1] hover:text-white"
+                  >
+                    {isMuted ? (
+                      <VolumeX className="h-5 w-5" />
+                    ) : volume > 0.5 ? (
+                      <Volume2 className="h-5 w-5" />
+                    ) : (
+                      <Volume1 className="h-5 w-5" />
+                    )}
                   </Button>
-                  <div className="flex items-center gap-2 group/volume">
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleMute}>
-                        {isMuted || volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                      </Button>
-                      <div className="w-0 group-hover/volume:w-20 transition-all duration-300">
-                        <Slider
-                            value={[isMuted ? 0 : volume]}
-                            onValueChange={handleVolumeChange}
-                            max={1}
-                            step={0.05}
-                            className="h-2"
-                            aria-label="کنترل صدا"
-                        />
-                      </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                    <span className="font-mono" dir="ltr">
-                        {formatTime(currentTime)} / {formatTime(duration)}
-                    </span>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-white" onClick={toggleFullscreen}>
-                        {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-                    </Button>
+                </motion.div>
+
+                <div className="w-24">
+                  <CustomSlider
+                    value={volume * 100}
+                    onChange={handleVolumeChange}
+                  />
                 </div>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
+
+            <div className="flex items-center gap-2">
+              {[0.5, 1, 1.5, 2].map((speed) => (
+                <motion.div
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.9 }}
+                  key={speed}
+                >
+                  <Button
+                    onClick={() => setSpeed(speed)}
+                    variant="ghost"
+                    size="icon"
+                    className={cn(
+                      "text-white hover:bg-[#111111d1] hover:text-white",
+                      playbackSpeed === speed && "bg-[#111111d1]"
+                    )}
+                  >
+                    {speed}x
+                  </Button>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  </motion.div>
+);
+};
+
+export default VideoPlayer;

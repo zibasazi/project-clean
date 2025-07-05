@@ -9,7 +9,7 @@ import { Check, CheckCheck, Clock, Reply, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import { Progress } from '../ui/progress';
-import { VideoPlayer } from '../video-player';
+import VideoPlayer from '@/components/video-player';
 
 interface MessageBubbleProps {
   message: Message;
@@ -41,6 +41,7 @@ export function MessageBubble({
       ? 'bg-primary text-primary-foreground'
       : 'bg-muted text-foreground',
     message.type !== 'text' && 'bg-background/30',
+    message.type === 'video' ? 'p-0 bg-transparent shadow-none' : 'p-1.5 overflow-hidden',
     isOwnMessage && message.type === 'text' && 'rounded-bl-md',
     !isOwnMessage && message.type === 'text' && 'rounded-br-md',
   );
@@ -90,18 +91,7 @@ export function MessageBubble({
                 />
             );
         case 'video':
-             return isUploading ? (
-                renderMediaWithProgress(
-                    <video 
-                        src={message.mediaUrl!} 
-                        controls={false}
-                        className="w-full max-w-[300px] rounded-lg pointer-events-none" 
-                        playsInline
-                    />
-                )
-            ) : (
-                message.mediaUrl ? <VideoPlayer src={message.mediaUrl} /> : null
-            );
+             return message.mediaUrl ? <VideoPlayer src={message.mediaUrl} /> : null;
         case 'audio':
              return (
                 <audio controls src={message.mediaUrl!} className="w-full max-w-[250px]" />
