@@ -297,7 +297,7 @@ export default function CategoryPageClient({
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, href: '/' },
     { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
-    { label: 'چت', icon: MessageSquare, onClick: () => openWidget({}) },
+    { label: 'چت', icon: MessageSquare, href: '/chat' },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
 
