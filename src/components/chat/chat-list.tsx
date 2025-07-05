@@ -44,6 +44,11 @@ const ChatListItem = ({
   const displayMessage = lastMessage?.text 
     ? lastMessage.text
     : `گفتگو درباره: ${requestTitle || 'آگهی'}`;
+  
+  const finalDisplayMessage = lastMessage?.text.startsWith('🖼️') || lastMessage?.text.startsWith('📹') || lastMessage?.text.startsWith('🎤')
+    ? lastMessage.text
+    : displayMessage;
+
 
   return (
     <div
@@ -64,7 +69,7 @@ const ChatListItem = ({
         </div>
         <div className="flex justify-between items-center mt-1">
           <p className={cn("text-sm truncate", isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-            {displayMessage}
+            {finalDisplayMessage}
           </p>
         </div>
       </div>

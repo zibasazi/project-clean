@@ -1,22 +1,26 @@
+
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    
-    // Secure chat media uploads
-    match /chat_media/{conversationId}/{fileName} {
-      // Allow authenticated users to read and write files.
-      // - Max file size: 10MB
-      // - Allowed content types: image, video, audio
-      allow read, write: if request.auth != null &&
-                          request.resource.size < 10 * 1024 * 1024 &&
-                          request.resource.contentType.matches('image/.*|video/.*|audio/.*');
+    // This rule allows any authenticated user to read and write files
+    // in the `chat_media` directory. It also enforces file size and type.
+    match /chat_media/{conversationId}/{allPaths=**} {
+      allow read: if request.auth != null;
+      
+      allow write: if request.auth != null 
+                    && request.auth.uid != null
+                    // Enforce a maximum file size of 10MB
+                    && request.resource.size < 10 * 1024 * 1024
+                    // Allow only image, video, or audio files
+                    && request.resource.contentType.matches('image/.*|video/.*|audio/.*');
     }
-    
-    // You can add other rules for other paths here, for example for user avatars.
-    // match /avatars/{userId}/{fileName} {
-    //   allow read;
-    //   allow write: if request.auth.uid == userId;
-    // }
+
+    // You can add more specific rules for other paths here.
+    // For example, for user profile pictures:
+    match /profile-pictures/{userId}/{allPaths=**} {
+      allow read; // Anyone can read profile pictures
+      allow write: if request.auth != null && request.auth.uid == userId; // Only the user can update their own profile picture
+    }
   }
 }

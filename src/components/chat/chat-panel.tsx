@@ -90,6 +90,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
               senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
           } : null,
         });
+        // The optimistic message will be replaced by the real one from the onSnapshot listener.
+        // To avoid duplicates, we remove it. A better approach might involve updating it, but this is safer.
+        setMessages(prev => prev.filter(m => m.id !== optimisticMessage.id));
+
     } catch (err: any) {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticMessage.id));
         toast({
@@ -103,7 +107,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const handleSendMedia = async (file: File) => {
     if (!conversation.id || !currentUser) return;
     
-    // --- Client-side validation ---
     const MAX_FILE_SIZE_MB = 10;
     const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
     const ALLOWED_TYPES = ['image', 'video', 'audio'];
@@ -118,7 +121,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         toast({ title: "حجم فایل زیاد است", description: `حداکثر حجم مجاز برای فایل ${MAX_FILE_SIZE_MB} مگابایت است.`, variant: "destructive"});
         return;
     }
-    // --- End Validation ---
 
     const tempId = `temp-media-${Date.now()}`;
     const optimisticMessage: Message = {
@@ -129,7 +131,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
       type: fileType as 'image' | 'video' | 'audio',
       status: 'uploading',
       progress: 0,
-      mediaUrl: URL.createObjectURL(file), // Show a local preview
+      mediaUrl: URL.createObjectURL(file),
       replyTo: replyTo || undefined,
     };
 
@@ -139,16 +141,13 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
     const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
     
-    const metadata = {
-      contentType: file.type,
-    };
-    const uploadTask = uploadBytesResumable(storageRef, file, metadata);
+    const uploadTask = uploadBytesResumable(storageRef, file, { contentType: file.type });
 
     uploadTask.on('state_changed',
         (snapshot) => {
             const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
             setMessages(prev => prev.map(msg => 
-                msg.id === tempId ? { ...msg, progress: progress } : msg
+                msg.id === tempId ? { ...msg, progress: Math.round(progress) } : msg
             ));
         },
         (error) => {
@@ -174,12 +173,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                     description = "یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.";
                     break;
             }
-
-            toast({
-                title: 'خطا در آپلود فایل',
-                description,
-                variant: 'destructive',
-            });
+            toast({ title: 'خطا در آپلود فایل', description, variant: 'destructive' });
         },
         async () => {
             try {
@@ -196,6 +190,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                         senderName: currentReplyTo.senderId === currentUser.uid ? currentUser.displayName || 'شما' : conversation.companion.displayName || 'کاربر'
                     } : null,
                 });
+                setMessages(prev => prev.filter(msg => msg.id !== tempId));
             } catch (err: any) {
                 console.error("Error sending media message:", err);
                 setMessages((prev) => prev.filter((m) => m.id !== tempId));

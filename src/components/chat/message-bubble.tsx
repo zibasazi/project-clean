@@ -41,7 +41,7 @@ export function MessageBubble({
       ? 'bg-primary text-primary-foreground'
       : 'bg-muted text-foreground',
     message.type !== 'text' && 'bg-background/30',
-    message.type === 'video' ? 'p-0 bg-transparent shadow-none' : 'p-1.5 overflow-hidden',
+    message.type === 'video' ? 'p-0 bg-transparent shadow-none' : (message.type !== 'text' ? 'p-1.5 overflow-hidden' : ''),
     isOwnMessage && message.type === 'text' && 'rounded-bl-md',
     !isOwnMessage && message.type === 'text' && 'rounded-br-md',
   );
@@ -68,9 +68,10 @@ export function MessageBubble({
         <div className="relative">
             {mediaElement}
             {isUploading && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white p-2">
-                     <Progress value={message.progress || 0} className="h-2 w-3/4 mb-2 bg-white/20" />
-                     <span className="text-xs font-semibold">{Math.round(message.progress || 0)}%</span>
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm text-white p-2 rounded-lg">
+                     <Loader2 className="h-6 w-6 animate-spin mb-2" />
+                     <Progress value={message.progress || 0} className="h-1.5 w-24 mb-1 bg-white/20" />
+                     <span className="text-xs font-semibold">{message.progress || 0}%</span>
                 </div>
             )}
         </div>
@@ -86,7 +87,7 @@ export function MessageBubble({
                     height={250}
                     className={cn(
                       "rounded-lg object-cover cursor-pointer hover:brightness-90 transition-all",
-                      isUploading && "opacity-60"
+                      isUploading && "opacity-50"
                     )}
                 />
             );
@@ -94,7 +95,9 @@ export function MessageBubble({
              return message.mediaUrl ? <VideoPlayer src={message.mediaUrl} /> : null;
         case 'audio':
              return (
-                <audio controls src={message.mediaUrl!} className="w-full max-w-[250px]" />
+                <div className="w-full max-w-[250px] p-2">
+                  <audio controls src={message.mediaUrl!} className="w-full" />
+                </div>
              );
         case 'text':
         default:
@@ -109,7 +112,7 @@ export function MessageBubble({
       transition={{ duration: 0.2 }}
       className={cn(
         'flex flex-col max-w-full group',
-        isOwnMessage ? 'items-end' : 'items-start' // This should be inverted for RTL
+        isOwnMessage ? 'items-end' : 'items-start'
       )}
     >
       <div className={cn('flex items-center gap-2', isOwnMessage ? 'flex-row-reverse' : 'flex-row')}>
@@ -140,7 +143,6 @@ export function MessageBubble({
           {renderMessageContent()}
         </div>
       </div>
-       {/* Timestamp and status - shown below the bubble */}
       <div className={cn("px-2 text-xs select-none text-muted-foreground/70 flex items-center gap-1", isLastInGroup ? 'mt-1' : 'h-0 opacity-0')}>
         <span>{format(new Date(message.timestamp), 'HH:mm')}</span>
         {isOwnMessage && getStatusIcon()}

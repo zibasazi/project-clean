@@ -52,6 +52,7 @@ export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }:
     if (file) {
         onSendMedia(file);
     }
+    // Reset file input to allow selecting the same file again
     if (e.target) e.target.value = '';
   };
 
@@ -80,7 +81,7 @@ export function ChatInput({ onSendMessage, onSendMedia, replyTo, onClearReply }:
             setIsRecording(true);
         } catch (err) {
             console.error("Microphone access denied:", err);
-            toast({ title: "خطا", description: "دسترسی به میکروفون امکان‌پذیر نیست.", variant: "destructive" });
+            toast({ title: "خطا", description: "دسترسی به میکروفون امکان‌پذیر نیست. لطفاً در تنظیمات مرورگر خود این دسترسی را فعال کنید.", variant: "destructive" });
         }
     }
   };
