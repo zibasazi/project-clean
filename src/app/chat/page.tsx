@@ -3,15 +3,18 @@
 import * as React from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import { Loader2, MessageSquare } from 'lucide-react';
 import ChatLayout from '@/components/chat/chat-layout';
 import type { Conversation } from '@/lib/chat-types';
 import { useChat } from '@/contexts/ChatContext';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuthModal } from '@/hooks/useAuthModal';
+import { Button } from '@/components/ui/button';
 
 export default function ChatPage() {
   const { userProfile, loading: authLoading } = useAuth();
+  const { openAuthModal } = useAuthModal();
   const router = useRouter();
   const searchParams = useSearchParams();
   
@@ -28,11 +31,13 @@ export default function ChatPage() {
 
   // This effect fetches the user's conversations when the page is loaded.
   React.useEffect(() => {
+    if (authLoading) {
+        return; // Wait until authentication check is complete
+    }
+
     if (!userProfile) {
-      if (!authLoading) {
-        // If auth is done loading and there's no user, redirect.
-        router.replace('/');
-      }
+      setIsLoading(false); // Not loading if user is not logged in
+      setConversations([]); // Clear any stale conversations
       return;
     }
 
@@ -82,7 +87,7 @@ export default function ChatPage() {
 
     // Cleanup the listener when the component unmounts or user changes.
     return () => unsubscribe();
-  }, [userProfile, authLoading, router, setConversations, setIsLoading, setError]);
+  }, [userProfile, authLoading, setConversations, setIsLoading, setError]);
 
   // New effect to handle pre-selecting a conversation from URL
   React.useEffect(() => {
@@ -107,7 +112,7 @@ export default function ChatPage() {
   };
 
   // Show a loader while authentication is in progress.
-  if (authLoading || !userProfile) {
+  if (authLoading) {
     return (
       <div className="flex h-[calc(100vh-64px)] w-full items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -115,7 +120,21 @@ export default function ChatPage() {
     );
   }
 
-  // Render the chat layout with the fetched data.
+  // If not authenticated, show a prompt to log in
+  if (!userProfile) {
+    return (
+      <div className="flex flex-col h-[calc(100vh-64px)] w-full items-center justify-center text-center bg-muted/20" dir="rtl">
+        <MessageSquare className="w-16 h-16 text-muted-foreground/30 mb-4" />
+        <h2 className="text-xl font-bold">بخش گفتگو</h2>
+        <p className="max-w-sm text-muted-foreground mt-2">برای مشاهده گفتگوهای خود و ارسال پیام به دیگران، لطفاً ابتدا وارد حساب کاربری خود شوید.</p>
+        <Button onClick={openAuthModal} className="mt-6">
+          ورود یا ثبت‌نام
+        </Button>
+      </div>
+    );
+  }
+
+  // Render the chat layout with the fetched data for authenticated users.
   return (
     <div className="h-[calc(100vh-65px)] overflow-hidden bg-background">
       <ChatLayout
