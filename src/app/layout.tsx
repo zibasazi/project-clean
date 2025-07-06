@@ -12,6 +12,8 @@ import { ThemeProvider } from '@/contexts/theme-provider';
 import { BGPattern } from '@/components/ui/bg-pattern';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { getThemeSettings } from './actions';
+import { FcmInitializer } from '@/components/fcm-initializer';
+import { InstallPwaButton } from '@/components/install-pwa-button';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -32,6 +34,15 @@ export const metadata: Metadata = {
   },
   description: 'در نیازفایندر به راحتی نیازمندی‌های خود را ثبت کنید و یا خدمات و کالاهای مورد نیاز دیگران را بیابید. از املاک و خودرو تا خدمات و استخدام.',
   keywords: ['نیازمندی', 'آگهی', 'استخدام', 'املاک', 'خودرو', 'خدمات', 'خرید', 'فروش', 'ایران'],
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'NiazFinder',
+  },
+  icons: {
+    apple: '/icons/icon-180.png',
+  },
 };
 
 export default async function RootLayout({
@@ -93,6 +104,8 @@ export default async function RootLayout({
                     </div>
                     <Toaster />
                     <AuthModal />
+                    <InstallPwaButton />
+                    <FcmInitializer />
                   </FilterProvider>
               </AuthModalProvider>
             </AuthProvider>

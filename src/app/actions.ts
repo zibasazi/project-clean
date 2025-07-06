@@ -23,6 +23,7 @@ import {
   writeBatch,
   type QueryConstraint,
   increment,
+  arrayUnion,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
@@ -1881,5 +1882,26 @@ export async function hangUp(callId: string): Promise<void> {
     } catch (error) {
         console.error('Error hanging up call:', error);
         // This is a cleanup operation, so we don't throw to the user
+    }
+}
+
+// --- PUSH NOTIFICATION ACTIONS ---
+export async function savePushSubscription(userId: string, token: string): Promise<void> {
+    if (!userId || !token) {
+        throw new Error("User ID and token are required.");
+    }
+    try {
+        const pushTokenDocRef = doc(db, 'pushTokens', userId);
+        // Use set with merge to create or update the document
+        // Use arrayUnion to add the token only if it doesn't already exist in the array.
+        await setDoc(pushTokenDocRef, {
+            tokens: arrayUnion(token)
+        }, { merge: true });
+    } catch (error: any) {
+        console.error("Error saving push subscription token:", error);
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برای ذخیره توکن برقرار نشد.");
+        }
+        throw new Error("مشکلی در ذخیره اطلاعات نوتیفیکیشن پیش آمد.");
     }
 }
