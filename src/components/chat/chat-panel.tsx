@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -16,7 +15,7 @@ import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import imageCompression from 'browser-image-compression';
 import { CallModal } from '@/components/call-modal';
 import { offlineMessageQueue } from '@/lib/db';
-import { useOnlineStatus } from 'usehooks-ts';
+import { useIsOnline } from 'usehooks-ts';
 
 const MESSAGES_PER_PAGE = 20;
 
@@ -40,7 +39,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const [loading, setLoading] = React.useState(true);
   const [replyTo, setReplyTo] = React.useState<Message | null>(null);
   const { toast } = useToast();
-  const { isOnline } = useOnlineStatus();
+  const isOnline = useIsOnline();
   
   const [hasMoreMessages, setHasMoreMessages] = React.useState(true);
   const [lastMessageDoc, setLastMessageDoc] = React.useState<any>(null);
