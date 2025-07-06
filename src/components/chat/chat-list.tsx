@@ -42,17 +42,14 @@ const ChatListItem = ({
   
   if (!companion) return null;
 
-  const lastMessageTime = lastMessage?.timestamp ? dayjs(lastMessage.timestamp).format('YYYY/MM/DD') : '';
+  const lastMessageTime = lastMessage?.timestamp ? dayjs(lastMessage.timestamp).format('HH:mm') : '';
   const currentUnreadCount = unreadCount?.[currentUserId] || 0;
 
-  const displayMessage = lastMessage?.text 
-    ? lastMessage.text
-    : `گفتگو درباره: ${requestTitle || 'آگهی'}`;
-  
-  const finalDisplayMessage = lastMessage?.text.startsWith('🖼️') || lastMessage?.text.startsWith('📹') || lastMessage?.text.startsWith('🎤')
-    ? lastMessage.text
-    : displayMessage;
-
+  let displayMessage = `گفتگو درباره: ${requestTitle || 'آگهی'}`;
+  if (lastMessage) {
+    const prefix = lastMessage.senderId === currentUserId ? "شما: " : "";
+    displayMessage = prefix + lastMessage.text;
+  }
 
   return (
     <div
@@ -63,7 +60,7 @@ const ChatListItem = ({
       )}
     >
       <Avatar className="h-10 w-10 border">
-        <AvatarImage src={companion.photoURL || undefined} alt={companion.displayName || 'User'} />
+        <AvatarImage src={companion.photoURL || undefined} alt={companion.displayName || 'User'} data-ai-hint="person avatar" />
         <AvatarFallback>{companion.displayName?.charAt(0) || 'U'}</AvatarFallback>
       </Avatar>
       <div className="flex-1 overflow-hidden min-w-0">
@@ -73,7 +70,7 @@ const ChatListItem = ({
         </div>
         <div className="flex justify-between items-center mt-1">
           <p className={cn("text-sm truncate", isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground', currentUnreadCount > 0 && !isSelected && 'font-bold text-foreground')}>
-            {finalDisplayMessage}
+            {displayMessage}
           </p>
           {currentUnreadCount > 0 && (
             <Badge className="w-5 h-5 p-0 flex items-center justify-center rounded-full bg-destructive text-destructive-foreground">

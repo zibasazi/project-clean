@@ -41,8 +41,13 @@ export function ChatMessagesList({
     const bottomRef = React.useRef<HTMLDivElement>(null);
 
     React.useEffect(() => {
-        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages]);
+        // Scroll to bottom on initial load or when a new message is added by the user
+        if (messages.length > 0 && messages[messages.length - 1].senderId === currentUser.uid) {
+           bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        } else if (loading && messages.length === 0) {
+            bottomRef.current?.scrollIntoView();
+        }
+    }, [messages, currentUser.uid, loading]);
 
     React.useEffect(() => {
         const load = async () => {
@@ -57,15 +62,15 @@ export function ChatMessagesList({
   
   const companion = conversation.participants.find(p => p !== currentUser.uid);
 
-  const getGroupedMessages = (): MessageGroup[] => {
-    if (!messages) return [];
+  const getGroupedMessages = React.useCallback((): MessageGroup[] => {
+    if (!messages || messages.length === 0) return [];
     
-    let lastDate: string | null = null;
     const result: MessageGroup[] = [];
+    let lastDate: string | null = null;
+    let currentGroup: Message[] = [];
 
-    const reversedMessages = [...messages].reverse();
-
-    reversedMessages.forEach((message, index) => {
+    for (let i = 0; i < messages.length; i++) {
+        const message = messages[i];
         const messageDate = dayjs(message.timestamp);
         let dateString: string;
 
@@ -78,30 +83,55 @@ export function ChatMessagesList({
         }
 
         if (dateString !== lastDate) {
-            result.unshift({ type: 'date_separator', date: dateString });
+            if (currentGroup.length > 0) {
+                 result.push({
+                    type: 'message',
+                    group: {
+                        senderId: currentGroup[0].senderId,
+                        isOwnMessage: currentGroup[0].senderId === currentUser.uid,
+                        messages: [...currentGroup],
+                    }
+                });
+                currentGroup = [];
+            }
+            result.push({ type: 'date_separator', date: dateString });
             lastDate = dateString;
         }
         
-        const prevMessage = reversedMessages[index - 1];
-        const isSameSenderAsPrev = prevMessage && prevMessage.senderId === message.senderId;
-        const lastGroup = result[0];
+        const prevMessage = messages[i - 1];
+        const isSameSender = prevMessage && prevMessage.senderId === message.senderId;
+        const timeDiff = prevMessage ? messageDate.diff(dayjs(prevMessage.timestamp), 'minute') : Infinity;
 
-        if (lastGroup?.type === 'message' && isSameSenderAsPrev) {
-             lastGroup.group.messages.unshift(message);
+        if (isSameSender && timeDiff < 5) {
+            currentGroup.push(message);
         } else {
-            result.unshift({
-                type: 'message',
-                group: {
-                    senderId: message.senderId,
-                    isOwnMessage: message.senderId === currentUser.uid,
-                    messages: [message],
-                }
-            });
+            if (currentGroup.length > 0) {
+                result.push({
+                    type: 'message',
+                    group: {
+                        senderId: currentGroup[0].senderId,
+                        isOwnMessage: currentGroup[0].senderId === currentUser.uid,
+                        messages: [...currentGroup],
+                    }
+                });
+            }
+            currentGroup = [message];
         }
-    });
+    }
 
-    return result.reverse();
-  };
+    if (currentGroup.length > 0) {
+        result.push({
+            type: 'message',
+            group: {
+                senderId: currentGroup[0].senderId,
+                isOwnMessage: currentGroup[0].senderId === currentUser.uid,
+                messages: [...currentGroup],
+            }
+        });
+    }
+
+    return result;
+  }, [messages, currentUser.uid]);
   
   const groupedMessages = getGroupedMessages();
 
@@ -133,7 +163,7 @@ export function ChatMessagesList({
                 }
                 const { group } = item;
                 return (
-                    <div key={`group-${index}`} className={cn("flex flex-col", group.isOwnMessage ? 'items-end' : 'items-start')}>
+                    <div key={`group-${index}-${group.messages[0].id}`} className={cn("flex flex-col gap-0.5", group.isOwnMessage ? 'items-end' : 'items-start')}>
                          {group.messages.map((message, messageIndex) => {
                             const isRead = companion ? (message.readBy || []).includes(companion) : false;
                             return (

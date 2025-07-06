@@ -118,33 +118,29 @@ const AudioPlayerBubble = ({ message, isOwnMessage }: { message: Message, isOwnM
 export function MessageBubble({
   message,
   isOwnMessage,
+  isFirstInGroup,
   isLastInGroup,
   isRead
 }: MessageBubbleProps) {
   
   const bubbleClasses = cn(
-    'relative w-fit max-w-xs sm:max-w-sm shadow-sm group',
-    'rounded-2xl',
-    message.type === 'text' || message.type === 'audio' ? 'px-3 py-2' : 'p-0 overflow-hidden',
+    'relative w-fit max-w-xs sm:max-w-sm shadow-sm group flex items-end gap-2',
+    isOwnMessage ? 'flex-row-reverse' : 'flex-row',
+    'rounded-xl',
+    message.type === 'text' || message.type === 'audio' ? 'p-2' : 'p-0 overflow-hidden',
     isOwnMessage
       ? 'bg-primary text-primary-foreground'
       : 'bg-muted text-foreground',
     message.type === 'video' ? 'bg-transparent shadow-none' : (message.type === 'image' ? 'p-1.5 overflow-hidden bg-background/30' : ''),
-    isOwnMessage && (message.type === 'text' || message.type === 'audio') && 'rounded-br-md',
-    !isOwnMessage && (message.type === 'text' || message.type === 'audio') && 'rounded-bl-md'
+    isLastInGroup && (isOwnMessage ? 'rounded-br-md' : 'rounded-bl-md')
   );
 
   const getStatusIcon = () => {
     switch (message.status) {
-      case 'uploading':
-        return <Loader2 className="h-4 w-4 animate-spin" />;
-      case 'sending':
-        return <Clock className="h-4 w-4" />;
-      case 'sent':
-         return isRead ? <CheckCheck className="h-4 w-4 text-blue-400" /> : <Check className="h-4 w-4" />;
-      default:
-        // Default to sent status if status is not available
-        return isRead ? <CheckCheck className="h-4 w-4 text-blue-400" /> : <Check className="h-4 w-4" />;
+      case 'uploading': return <Loader2 className="h-3.5 w-3.5 animate-spin" />;
+      case 'sending': return <Clock className="h-3.5 w-3.5" />;
+      case 'sent': return isRead ? <CheckCheck className="h-3.5 w-3.5 text-blue-400" /> : <Check className="h-3.5 w-3.5" />;
+      default: return isRead ? <CheckCheck className="h-3.5 w-3.5 text-blue-400" /> : <Check className="h-3.5 w-3.5" />;
     }
   };
   
@@ -190,32 +186,35 @@ export function MessageBubble({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 5 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: 0.2, layout: true }}
       className={cn(
         'flex flex-col max-w-full group',
         isOwnMessage ? 'items-end' : 'items-start'
       )}
     >
-      <div className={cn('flex items-center gap-2', isOwnMessage ? 'flex-row-reverse' : 'flex-row')}>
-        <div className={bubbleClasses}>
-          {message.replyTo && (
-            <div className={cn(
-                "border-r-2 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer",
-                isOwnMessage ? "border-primary-foreground/50" : "border-primary"
-              )}>
-              <p className={cn("font-semibold", isOwnMessage ? "text-primary-foreground" : "text-primary")}>{message.replyTo.senderName}</p>
-              <p>{truncateText(message.replyTo.text, 40)}</p>
+      <div className={bubbleClasses}>
+          <div className="flex flex-col">
+            {message.replyTo && (
+                <div className={cn(
+                    "border-r-2 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer",
+                    isOwnMessage ? "border-primary-foreground/50" : "border-primary"
+                )}>
+                <p className={cn("font-semibold", isOwnMessage ? "text-primary-foreground" : "text-primary")}>{message.replyTo.senderName}</p>
+                <p>{truncateText(message.replyTo.text, 40)}</p>
+                </div>
+            )}
+            
+            {renderMessageContent()}
+          </div>
+          
+          { (message.type === 'text' || message.type === 'audio') && isLastInGroup && (
+            <div className={cn("px-1 text-xs self-end shrink-0 select-none", isOwnMessage ? "text-primary-foreground/70" : "text-muted-foreground/70", "flex items-center gap-1")}>
+                <span>{format(new Date(message.timestamp), 'HH:mm')}</span>
+                {isOwnMessage && getStatusIcon()}
             </div>
           )}
-          
-          {renderMessageContent()}
-        </div>
-      </div>
-       <div className={cn("px-2 text-xs select-none text-muted-foreground/70 flex items-center gap-1", isLastInGroup ? 'mt-1' : 'h-0 opacity-0')}>
-        {isOwnMessage && getStatusIcon()}
-        <span>{format(new Date(message.timestamp), 'HH:mm')}</span>
       </div>
     </motion.div>
   );
