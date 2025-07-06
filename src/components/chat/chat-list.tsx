@@ -66,7 +66,7 @@ const ChatListItem = ({
         <AvatarImage src={companion.photoURL || undefined} alt={companion.displayName || 'User'} />
         <AvatarFallback>{companion.displayName?.charAt(0) || 'U'}</AvatarFallback>
       </Avatar>
-      <div className="flex-1 overflow-hidden">
+      <div className="flex-1 overflow-hidden min-w-0">
         <div className="flex justify-between items-center">
           <h3 className={cn("font-semibold truncate", isSelected ? 'text-primary-foreground' : 'text-foreground')}>{companion.displayName}</h3>
           <p className={cn("text-xs shrink-0", isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{lastMessageTime}</p>
