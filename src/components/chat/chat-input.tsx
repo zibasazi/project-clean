@@ -66,10 +66,10 @@ const UploadPreview = ({ upload, onRemove }: { upload: Upload, onRemove: () => v
                 <motion.div
                     key="error"
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                    className="absolute inset-0 bg-destructive/80 backdrop-blur-sm flex flex-col items-center justify-center text-destructive-foreground p-2"
+                    className="absolute inset-0 bg-destructive/80 backdrop-blur-sm flex flex-col items-center justify-center text-destructive-foreground p-2 text-center"
                 >
                     <AlertCircle className="w-6 h-6" />
-                    <p className="text-xs mt-1 text-center line-clamp-2">{upload.error}</p>
+                    <p className="text-xs mt-1 line-clamp-2">{upload.error}</p>
                 </motion.div>
              )}
               {upload.status === 'completed' && (

@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -45,7 +46,8 @@ function UploadItem({
     const hasStarted = React.useRef(false);
 
     React.useEffect(() => {
-        if (!hasStarted.current && upload.status === 'pending') {
+        // This effect will run for every upload, but the logic inside prevents re-starting.
+        if (upload.status === 'pending' && !hasStarted.current) {
             hasStarted.current = true;
             startUpload(upload.file, conversationId, {
                 onProgress: (progress) => onProgress(upload.id, progress),
@@ -61,7 +63,7 @@ function UploadItem({
             }
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []); // Only run once on mount
+    }, [upload.status, upload.id]); // Keep dependency array minimal to avoid re-triggering.
 
     return null; // This component renders nothing.
 }
@@ -315,8 +317,8 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     
     const fileType = upload.file.type.split('/')[0] as 'image' | 'video' | 'audio';
     const textForMedia =
-        fileType === 'image' ? `🖼️ ${upload.file.name}` :
-        fileType === 'video' ? `📹 ${upload.file.name}` :
+        fileType === 'image' ? `🖼️ تصویر` :
+        fileType === 'video' ? `📹 ویدیو` :
         fileType === 'audio' ? `🎤 پیام صوتی` : `فایل: ${upload.file.name}`;
     
     handleSendMessage(textForMedia, null, { type: fileType, url: downloadURL });
@@ -430,9 +432,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
   return (
     <>
-      {uploads
-        .filter(u => u.status === 'pending')
-        .map(upload => (
+      {uploads.map(upload => (
           <UploadItem
             key={upload.id}
             upload={upload}
