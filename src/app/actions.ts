@@ -241,6 +241,7 @@ export async function getAdminDashboardStats(): Promise<{
   totalUsers: number;
   activeRequests: number;
   pendingRequests: number;
+  recentPendingRequests: RequestData[];
 }> {
   try {
     const requestsCollection = collection(db, 'requests');
@@ -256,11 +257,20 @@ export async function getAdminDashboardStats(): Promise<{
     const pendingRequestsQuery = query(requestsCollection, where('status', '==', 'pending'));
     const pendingRequestsCountSnapshot = await getCountFromServer(pendingRequestsQuery);
 
+    const recentPendingQuery = query(requestsCollection, where('status', '==', 'pending'), orderBy('timestamp', 'desc'), limit(5));
+    const recentPendingSnapshot = await getDocs(recentPendingQuery);
+    const recentPendingRequests = recentPendingSnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data(),
+      timestamp: doc.data().timestamp.toMillis()
+    } as RequestData));
+
     return {
       totalRequests: requestsCountSnapshot.data().count,
       totalUsers: usersCountSnapshot.data().count,
       activeRequests: activeRequestsCountSnapshot.data().count,
       pendingRequests: pendingRequestsCountSnapshot.data().count,
+      recentPendingRequests: recentPendingRequests,
     };
   } catch (error: any) {
     console.error("Error getting admin dashboard stats:", error);
@@ -471,6 +481,7 @@ const CreateRequestSchema = z.object({
         username: z.string(), // The @username
         avatarImage: z.string().url().optional().nullable(),
         avatarFallback: z.string(),
+        email: z.string().email().optional().nullable(),
     }),
 });
 
@@ -491,6 +502,7 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
             username: user.username,
             avatarImage: user.avatarImage || null,
             avatarFallback: user.avatarFallback,
+            email: user.email || null,
             timestamp: serverTimestamp(),
             status: 'pending', // New requests need approval
         });
@@ -1725,5 +1737,42 @@ export async function resolveReport(reportId: string, action: 'dismiss' | 'delet
             throw new Error("اتصال به سرور برقرار نشد.");
         }
         throw new Error("مشکلی در پردازش گزارش پیش آمد.");
+    }
+}
+
+
+// --- THEME SETTINGS ACTIONS ---
+
+export type ThemeSettings = {
+    primary?: string;
+    background?: string;
+    accent?: string;
+};
+
+export async function getThemeSettings(): Promise<ThemeSettings | null> {
+    try {
+        const settingsRef = doc(db, 'settings', 'theme');
+        const docSnap = await getDoc(settingsRef);
+        if (docSnap.exists()) {
+            return docSnap.data() as ThemeSettings;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error getting theme settings:", error);
+        // Don't throw to user, just return null and use default theme
+        return null;
+    }
+}
+
+export async function updateThemeSettings(settings: ThemeSettings): Promise<void> {
+    try {
+        const settingsRef = doc(db, 'settings', 'theme');
+        await setDoc(settingsRef, settings, { merge: true });
+    } catch (error: any) {
+        console.error("Error updating theme settings:", error);
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در ذخیره تنظیمات پیش آمد.");
     }
 }

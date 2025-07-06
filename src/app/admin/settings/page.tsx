@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit, Loader2, PlusCircle } from 'lucide-react';
+import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit, Loader2, PlusCircle, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -43,8 +43,10 @@ import {
   addCity,
   updateLocation,
   deleteLocation,
+  getThemeSettings,
+  updateThemeSettings
 } from '@/app/actions';
-import type { Category, Province, City } from '@/lib/constants';
+import type { Category, Province, City, ThemeSettings } from '@/lib/constants';
 
 const categoryFormSchema = z.object({
   name: z.string().min(1, 'نام الزامی است.'),
@@ -451,17 +453,117 @@ function LocationManagement() {
     );
 }
 
-export default function AdminSettingsPage() {
+const themeFormSchema = z.object({
+  primary: z.string().regex(/^(\d{1,3}\s\d{1,3}%\s\d{1,3}%)$/, 'فرمت HSL نامعتبر است. مثال: 220 79% 66%'),
+  background: z.string().regex(/^(\d{1,3}\s\d{1,3}%\s\d{1,3}%)$/, 'فرمت HSL نامعتبر است.'),
+  accent: z.string().regex(/^(\d{1,3}\s\d{1,3}%\s\d{1,3}%)$/, 'فرمت HSL نامعتبر است.'),
+});
+type ThemeFormValues = z.infer<typeof themeFormSchema>;
+
+function AppearanceSettings() {
     const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    
+    const form = useForm<ThemeFormValues>({
+        resolver: zodResolver(themeFormSchema),
+        defaultValues: {
+            primary: '220 79% 66%',
+            background: '208 100% 97%',
+            accent: '208 60% 90%',
+        }
+    });
 
-    const handleComingSoon = () => {
-        toast({
-            title: "قابلیت در حال توسعه",
-            description: "این عملکرد در نسخه‌های بعدی فعال خواهد شد.",
-            variant: "default"
+    React.useEffect(() => {
+        getThemeSettings().then(settings => {
+            if (settings) {
+                form.reset({
+                    primary: settings.primary || '220 79% 66%',
+                    background: settings.background || '208 100% 97%',
+                    accent: settings.accent || '208 60% 90%',
+                });
+            }
         });
-    }
+    }, [form]);
 
+    const onSubmit = async (data: ThemeFormValues) => {
+        setIsSubmitting(true);
+        try {
+            await updateThemeSettings(data);
+            toast({ title: "موفق", description: "تنظیمات ظاهر با موفقیت ذخیره شد. برای مشاهده تغییرات، صفحه را رفرش کنید." });
+            // Apply styles dynamically for instant preview without refresh
+            document.documentElement.style.setProperty('--primary', data.primary);
+            document.documentElement.style.setProperty('--background', data.background);
+            document.documentElement.style.setProperty('--accent', data.accent);
+        } catch (err: any) {
+            toast({ title: "خطا", description: err.message, variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+    
+    return (
+        <Card>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)}>
+                    <CardHeader>
+                    <CardTitle>شخصی‌سازی ظاهر و رنگ‌بندی</CardTitle>
+                    <CardDescription>رنگ‌های اصلی قالب سایت را در اینجا مدیریت کنید. تغییرات به صورت آنی در کل سایت اعمال خواهد شد.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <Alert variant="default">
+                            <Info className="h-4 w-4" />
+                            <AlertTitle>راهنمایی</AlertTitle>
+                            <AlertDescription>
+                                مقادیر رنگ باید با فرمت HSL (بدون `hsl()` و ویرگول) وارد شوند. مثال: `220 79% 66%`
+                            </AlertDescription>
+                        </Alert>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <FormField control={form.control} name="primary" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>رنگ اصلی (Primary)</FormLabel>
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: `hsl(${form.watch('primary')})` }}></div>
+                                        <FormControl><Input dir="ltr" {...field} /></FormControl>
+                                    </div>
+                                    <FormMessage />
+                                </FormItem>
+                            )}/>
+                            <FormField control={form.control} name="background" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>رنگ پس‌زمینه (Background)</FormLabel>
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: `hsl(${form.watch('background')})` }}></div>
+                                        <FormControl><Input dir="ltr" {...field} /></FormControl>
+                                    </div>
+                                     <FormMessage />
+                                </FormItem>
+                            )}/>
+                            <FormField control={form.control} name="accent" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>رنگ تأکید (Accent)</FormLabel>
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: `hsl(${form.watch('accent')})` }}></div>
+                                        <FormControl><Input dir="ltr" {...field} /></FormControl>
+                                    </div>
+                                     <FormMessage />
+                                </FormItem>
+                            )}/>
+                        </div>
+                    </CardContent>
+                    <CardFooter>
+                        <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                            ذخیره تغییرات
+                        </Button>
+                    </CardFooter>
+                </form>
+            </Form>
+        </Card>
+    )
+}
+
+
+export default function AdminSettingsPage() {
   return (
     <div dir="rtl">
       <header className="mb-6">
@@ -477,45 +579,7 @@ export default function AdminSettingsPage() {
         </TabsList>
         
         <TabsContent value="appearance">
-          <Card>
-            <CardHeader>
-              <CardTitle>شخصی‌سازی ظاهر و رنگ‌بندی</CardTitle>
-              <CardDescription>رنگ‌های اصلی قالب سایت را در اینجا مدیریت کنید.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-               <Alert>
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertTitle>توجه</AlertTitle>
-                  <AlertDescription>این بخش یک پیش‌نمایش از قابلیت‌های آینده است.</AlertDescription>
-                </Alert>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="space-y-2">
-                  <FormLabel htmlFor="primary-color">رنگ اصلی (Primary)</FormLabel>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(var(--primary))' }}></div>
-                    <Input id="primary-color" defaultValue="220 79% 66%" disabled />
-                  </div>
-                </div>
-                 <div className="space-y-2">
-                  <FormLabel htmlFor="background-color">رنگ پس‌زمینه (Background)</FormLabel>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(var(--background))' }}></div>
-                    <Input id="background-color" defaultValue="208 100% 97%" disabled />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <FormLabel htmlFor="accent-color">رنگ تأکید (Accent)</FormLabel>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-md border" style={{ backgroundColor: 'hsl(var(--accent))' }}></div>
-                    <Input id="accent-color" defaultValue="271 76% 54%" disabled />
-                  </div>
-                </div>
-              </div>
-              <div className="pt-4">
-                 <Button onClick={handleComingSoon}>ذخیره تغییرات</Button>
-              </div>
-            </CardContent>
-          </Card>
+          <AppearanceSettings />
         </TabsContent>
         
         <TabsContent value="categories">

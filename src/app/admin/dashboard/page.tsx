@@ -2,18 +2,22 @@
 'use client';
 
 import * as React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FileText, Users, BarChart2, AlertCircle, Hourglass } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { FileText, Users, BarChart2, AlertCircle, Hourglass, CheckCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getAdminDashboardStats } from '@/app/actions';
+import type { Request as RequestData } from '@/lib/mock-requests';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 
 interface Stats {
   totalRequests: number;
   totalUsers: number;
   activeRequests: number;
   pendingRequests: number;
+  recentPendingRequests: RequestData[];
 }
 
 export default function AdminDashboardPage() {
@@ -67,6 +71,20 @@ export default function AdminDashboardPage() {
     return href ? <Link href={href}>{cardContent}</Link> : cardContent;
   };
 
+  const RecentRequestItem = ({ request }: { request: RequestData }) => (
+    <div className="flex items-center justify-between">
+        <div className="flex flex-col">
+            <span className="font-medium text-sm">{request.title}</span>
+            <span className="text-xs text-muted-foreground">{request.userName}</span>
+        </div>
+        <div className="flex items-center gap-2">
+            <Badge variant="outline">{request.categoryPath.split(' / ').slice(-1)[0]}</Badge>
+            <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                <Link href={`/admin/requests`}><CheckCircle className="text-green-500" /></Link>
+            </Button>
+        </div>
+    </div>
+  );
 
   return (
     <div className="space-y-8" dir="rtl">
@@ -119,10 +137,19 @@ export default function AdminDashboardPage() {
       <div className="grid gap-4 md:grid-cols-2">
          <Card>
             <CardHeader>
-                <CardTitle>فعالیت‌های اخیر</CardTitle>
+                <CardTitle>درخواست‌های نیازمند بررسی</CardTitle>
+                <CardDescription>۵ درخواست اخیری که در انتظار تایید شما هستند.</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-muted-foreground">بخش فعالیت‌های اخیر به زودی اضافه خواهد شد...</p>
+                <div className="space-y-4">
+                    {loading && Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+                    {!loading && stats?.recentPendingRequests.map(req => <RecentRequestItem key={req.id} request={req} />)}
+                    {!loading && stats?.recentPendingRequests.length === 0 && (
+                        <div className="text-center py-6 text-muted-foreground">
+                            <p>هیچ درخواست در حال انتظاری وجود ندارد.</p>
+                        </div>
+                    )}
+                </div>
             </CardContent>
         </Card>
         <Card>

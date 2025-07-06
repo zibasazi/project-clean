@@ -35,3 +35,9 @@ export interface Province {
   name: string;
   cities: City[];
 }
+
+export type ThemeSettings = {
+    primary?: string;
+    background?: string;
+    accent?: string;
+};

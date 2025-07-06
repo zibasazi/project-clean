@@ -11,6 +11,7 @@ import { AuthModal } from '@/components/auth-modal';
 import { ThemeProvider } from '@/contexts/theme-provider';
 import { BGPattern } from '@/components/ui/bg-pattern';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { getThemeSettings } from './actions';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -33,7 +34,7 @@ export const metadata: Metadata = {
   keywords: ['نیازمندی', 'آگهی', 'استخدام', 'املاک', 'خودرو', 'خدمات', 'خرید', 'فروش', 'ایران'],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -53,8 +54,21 @@ export default function RootLayout({
     }
   };
 
+  const themeSettings = await getThemeSettings();
+  const themeStyle = themeSettings ? {
+      '--primary': themeSettings.primary,
+      '--background': themeSettings.background,
+      '--accent': themeSettings.accent,
+  } : {};
+
   return (
-    <html lang="fa" dir="rtl" className={`${vazirmatn.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
+    <html 
+        lang="fa" 
+        dir="rtl" 
+        className={`${vazirmatn.variable} ${spaceGrotesk.variable}`} 
+        suppressHydrationWarning
+        style={themeStyle as React.CSSProperties}
+    >
       <head>
         <script
           type="application/ld+json"

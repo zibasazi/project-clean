@@ -5,7 +5,7 @@ import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, MessageSquare, Loader2, User, Clock, Phone, Bookmark, ShieldAlert, Rocket, MapPin } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Loader2, User, Clock, Phone, Bookmark, ShieldAlert, Rocket, MapPin, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import dayjs from 'dayjs';
@@ -37,6 +37,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
     const [isBookmarked, setIsBookmarked] = React.useState(false);
     const [isLoadingBookmark, setIsLoadingBookmark] = React.useState(true);
     const [isReportDialogOpen, setIsReportDialogOpen] = React.useState(false);
+    const [contactInfoVisible, setContactInfoVisible] = React.useState(false);
 
     const formattedDate = dayjs(request.timestamp).fromNow();
     const fullLocation = [request.province, request.city, request.neighborhood].filter(Boolean).join(' / ');
@@ -97,11 +98,11 @@ export default function RequestDetailsClient({ request }: { request: RequestData
     }
 
     const handleShowContactInfo = () => {
-        toast({
-            title: "در حال توسعه",
-            description: "این قابلیت به زودی اضافه خواهد شد. در صورت تایید آگهی‌دهنده، اطلاعات تماس او نمایش داده می‌شود.",
-            duration: 3000,
-        });
+        if (!userProfile) {
+            openAuthModal();
+            return;
+        }
+        setContactInfoVisible(true);
     };
 
     const UserInfo = () => {
@@ -201,10 +202,24 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                                 )}
                                 {isStartingChat ? 'در حال انتقال...' : 'چت و ارسال پیشنهاد'}
                             </Button>
-                            <Button size="lg" variant="outline" className="w-full sm:w-auto flex-1" onClick={handleShowContactInfo}>
-                                <Phone />
-                                اطلاعات تماس
-                            </Button>
+                            
+                            {contactInfoVisible ? (
+                                <div className="flex items-center justify-center w-full sm:w-auto flex-1 h-11 border rounded-md bg-background px-4">
+                                    {request.email ? (
+                                         <a href={`mailto:${request.email}`} className="flex items-center gap-2 text-sm font-medium text-primary">
+                                            <Mail />
+                                            {request.email}
+                                        </a>
+                                    ) : (
+                                        <span className="text-sm text-muted-foreground">ایمیل ثبت نشده</span>
+                                    )}
+                                </div>
+                            ) : (
+                                <Button size="lg" variant="outline" className="w-full sm:w-auto flex-1" onClick={handleShowContactInfo}>
+                                    <Phone />
+                                    اطلاعات تماس
+                                </Button>
+                            )}
                         </CardFooter>
                     </Card>
                 </article>

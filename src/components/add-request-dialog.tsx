@@ -227,6 +227,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
               username: userProfile.username,
               avatarImage: userProfile.photoURL,
               avatarFallback: userProfile.displayName?.charAt(0) || 'ک',
+              email: userProfile.email || null,
             },
         });
         

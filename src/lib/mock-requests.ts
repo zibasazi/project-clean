@@ -9,6 +9,7 @@ export type Request = {
   username: string; // The unique @id for linking to public profiles
   avatarFallback: string;
   avatarImage?: string;
+  email?: string; // Contact email of the user
   dataAiHint?: string;
   category: string; // This will now be the slug/value for filtering, e.g., "real-estate-apartment-sale"
   categoryPath: string; // This is the display path, e.g., "املاک / فروش مسکونی / آپارتمان"
