@@ -85,6 +85,7 @@ const AudioPlayerBubble = ({ message, isOwnMessage }: { message: Message, isOwnM
             audio.addEventListener('ended', () => setIsPlaying(false));
             return () => {
                 audio.removeEventListener('timeupdate', handleTimeUpdate);
+                // eslint-disable-next-line react-hooks/exhaustive-deps
                 audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
                 // eslint-disable-next-line react-hooks/exhaustive-deps
                 audio.removeEventListener('ended', () => setIsPlaying(false));
@@ -123,14 +124,14 @@ export function MessageBubble({
   
   const bubbleClasses = cn(
     'relative w-fit max-w-xs sm:max-w-sm shadow-sm group',
-    'rounded-2xl', 
+    'rounded-2xl',
     message.type === 'text' || message.type === 'audio' ? 'px-3 py-2' : 'p-0 overflow-hidden',
     isOwnMessage
       ? 'bg-primary text-primary-foreground'
       : 'bg-muted text-foreground',
     message.type === 'video' ? 'bg-transparent shadow-none' : (message.type === 'image' ? 'p-1.5 overflow-hidden bg-background/30' : ''),
-    isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-br-md' : '',
-    !isOwnMessage && (message.type === 'text' || message.type === 'audio') ? 'rounded-bl-md',
+    isOwnMessage && (message.type === 'text' || message.type === 'audio') && 'rounded-br-md',
+    !isOwnMessage && (message.type === 'text' || message.type === 'audio') && 'rounded-bl-md'
   );
 
   const getStatusIcon = () => {
