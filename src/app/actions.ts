@@ -27,7 +27,7 @@ import {
 import { db } from '@/lib/firebase';
 import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
 import { z } from 'zod';
-import type { Category, Province, City } from '@/lib/constants';
+import type { Category, Province, City, ThemeSettings } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
 
 const PAGE_SIZE = 15;
@@ -208,10 +208,10 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
     }
     try {
         const requestsCollection = collection(db, 'requests');
+        // Query without orderBy to prevent needing a composite index.
         const q = query(
           requestsCollection, 
-          where('userId', '==', userId), 
-          orderBy('timestamp', 'desc')
+          where('userId', '==', userId)
         );
 
         const querySnapshot = await getDocs(q);
@@ -225,6 +225,9 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
                 specifics: data.specifics || {},
             } as RequestData;
         });
+        
+        // Sort in memory after fetching.
+        requests.sort((a, b) => b.timestamp - a.timestamp);
         
         return requests;
     } catch (error: any) {
@@ -261,13 +264,18 @@ export async function getAdminDashboardStats(): Promise<{
     const pendingRequestsQuery = query(requestsCollection, where('status', '==', 'pending'));
     const pendingRequestsCountSnapshot = await getCountFromServer(pendingRequestsQuery);
 
-    const recentPendingQuery = query(requestsCollection, where('status', '==', 'pending'), orderBy('timestamp', 'desc'), limit(5));
-    const recentPendingSnapshot = await getDocs(recentPendingQuery);
-    const recentPendingRequests = recentPendingSnapshot.docs.map(doc => ({
+    // Fetch without ordering to prevent index errors, then sort in memory.
+    const recentPendingUnorderedQuery = query(requestsCollection, where('status', '==', 'pending'));
+    const recentPendingSnapshot = await getDocs(recentPendingUnorderedQuery);
+    let recentPendingRequests = recentPendingSnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data(),
       timestamp: doc.data().timestamp.toMillis()
     } as RequestData));
+
+    // Sort in-memory and take the top 5
+    recentPendingRequests.sort((a, b) => b.timestamp - a.timestamp);
+    recentPendingRequests = recentPendingRequests.slice(0, 5);
 
     return {
       totalRequests: requestsCountSnapshot.data().count,
