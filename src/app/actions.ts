@@ -232,6 +232,10 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
         if (error.code === 'unavailable') {
             throw new Error("اتصال به سرور برای دریافت درخواست‌های شما برقرار نشد.");
         }
+        if (error.code === 'failed-precondition') {
+            console.error("Firebase index missing for getUserRequests:", error.message);
+            throw new Error("برای اجرای این کوئری، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید یا منتظر آپدیت بعدی بمانید.");
+        }
         throw new Error("مشکلی در بارگذاری درخواست‌های شما پیش آمد.");
     }
 }
@@ -277,6 +281,10 @@ export async function getAdminDashboardStats(): Promise<{
     if (error.code === 'unavailable') {
         throw new Error("اتصال به سرور برقرار نشد. آمار قابل بارگذاری نیست.");
     }
+     if (error.code === 'failed-precondition') {
+        console.error("Firebase index missing for admin dashboard query:", error.message);
+        throw new Error("برای اجرای این کوئری، نیاز به ساخت یک ایندکس در پایگاه داده است.");
+    }
     throw new Error("متاسفانه در بارگذاری آمار مشکلی پیش آمد.");
   }
 }
@@ -303,24 +311,32 @@ export async function getUsers(params: GetUsersParams): Promise<{
     const { pageSize, lastDocId, searchQuery } = UserPaginationSchema.parse(params);
     try {
         const usersCollection = collection(db, 'users');
-        let q: Query = query(usersCollection, orderBy('createdAt', 'desc'));
+        let constraints: QueryConstraint[] = [];
 
-        if (searchQuery && searchQuery.trim()) {
+        const isSearching = !!(searchQuery && searchQuery.trim());
+
+        if (isSearching) {
+            // Must order by the search field. We'll sort by createdAt in memory later.
             const sq = searchQuery.trim();
-            q = query(q, where('displayName', '>=', sq), where('displayName', '<=', sq + '\uf8ff'));
-        }
-
-        if (lastDocId) {
-            const lastDoc = await getDocumentById('users', lastDocId);
-            if (lastDoc) {
-                q = query(q, startAfter(lastDoc));
+            constraints.push(where('displayName', '>=', sq), where('displayName', '<=', sq + '\uf8ff'));
+            constraints.push(orderBy('displayName'));
+            constraints.push(limit(100)); // Fetch more to sort, assuming not too many users with same name.
+        } else {
+            // Default paginated view
+            constraints.push(orderBy('createdAt', 'desc'));
+            if (lastDocId) {
+                const lastDoc = await getDocumentById('users', lastDocId);
+                if (lastDoc) {
+                    constraints.push(startAfter(lastDoc));
+                }
             }
+            constraints.push(limit(pageSize));
         }
 
-        q = query(q, limit(pageSize));
-        const querySnapshot = await getDocs(q);
+        const finalQuery = query(usersCollection, ...constraints);
+        const querySnapshot = await getDocs(finalQuery);
 
-        const users = querySnapshot.docs.map((docSnapshot) => {
+        let users = querySnapshot.docs.map((docSnapshot) => {
             const data = docSnapshot.data();
             return {
                 ...data,
@@ -329,14 +345,25 @@ export async function getUsers(params: GetUsersParams): Promise<{
             } as UserProfile;
         });
 
-        const nextCursor = querySnapshot.docs.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null;
-        const hasMore = users.length === pageSize;
+        // If searching, re-sort by creation date
+        if (isSearching) {
+            users.sort((a, b) => b.createdAt - a.createdAt);
+        }
+
+        const hasMore = isSearching ? false : querySnapshot.docs.length === pageSize;
+        const nextCursor = isSearching || !hasMore || querySnapshot.docs.length === 0
+            ? null
+            : querySnapshot.docs[querySnapshot.docs.length - 1].id;
 
         return { users, nextCursor, hasMore };
     } catch (error: any) {
         console.error("Error fetching users:", error);
         if (error.code === 'unavailable') {
             throw new Error("عدم اتصال به سرور. لطفاً اینترنت خود را بررسی کنید.");
+        }
+        if (error.code === 'failed-precondition') {
+             console.error("Firebase index missing for users query:", error.message);
+             throw new Error("برای اجرای این فیلتر، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
         }
         throw new Error("مشکلی در دریافت لیست کاربران پیش آمد.");
     }
@@ -1295,6 +1322,10 @@ export async function getOrCreateConversation(
     if (error.code === 'unavailable') {
       throw new Error("اتصال به سرور برقرار نشد.");
     }
+     if (error.code === 'failed-precondition') {
+        console.error("Firebase index missing for getOrCreateConversation:", error.message);
+        throw new Error("برای اجرای این کوئری، نیاز به ساخت یک ایندکس در پایگاه داده است.");
+    }
     throw new Error("مشکلی در شروع گفتگو پیش آمد.");
   }
 }
@@ -1438,6 +1469,10 @@ export async function createNotificationSubscription(data: NotificationSubscript
         console.error("Error creating notification subscription:", error);
         if (error.code === 'unavailable') {
             throw new Error("اتصال به سرور برقرار نشد.");
+        }
+         if (error.code === 'failed-precondition') {
+            console.error("Firebase index missing for notification subscription:", error.message);
+            throw new Error("برای اجرای این کوئری، نیاز به ساخت یک ایندکس در پایگاه داده است.");
         }
         throw error;
     }
