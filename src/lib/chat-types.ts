@@ -12,9 +12,10 @@ export interface Message {
     senderName: string;
   };
   mediaUrl?: string;
-  status?: 'uploading' | 'sending' | 'sent' | 'read';
+  status?: 'pending' | 'uploading' | 'sending' | 'sent' | 'read' | 'error';
   progress?: number;
   readBy: string[]; // List of user UIDs who have read the message
+  conversationId?: string; // Only used for queueing
 }
 
 export interface Conversation {

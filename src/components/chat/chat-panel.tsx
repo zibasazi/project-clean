@@ -15,6 +15,8 @@ import { db, storage } from '@/lib/firebase';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import imageCompression from 'browser-image-compression';
 import { CallModal } from '@/components/call-modal';
+import { offlineMessageQueue } from '@/lib/db';
+import { useOnlineStatus } from 'usehooks-ts';
 
 const MESSAGES_PER_PAGE = 20;
 
@@ -38,6 +40,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const [loading, setLoading] = React.useState(true);
   const [replyTo, setReplyTo] = React.useState<Message | null>(null);
   const { toast } = useToast();
+  const { isOnline } = useOnlineStatus();
   
   const [hasMoreMessages, setHasMoreMessages] = React.useState(true);
   const [lastMessageDoc, setLastMessageDoc] = React.useState<any>(null);
@@ -280,6 +283,33 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const handleSendMessage = async (text: string, currentReplyTo: Message | null) => {
     if (!text.trim() || !conversation.id) return;
     setReplyTo(null);
+    
+    const tempId = `temp_${Date.now()}`;
+    const optimisticMessage: Message = {
+        id: tempId,
+        senderId: currentUser.uid,
+        text,
+        timestamp: new Date(),
+        type: 'text',
+        replyTo: currentReplyTo ? {
+            messageId: currentReplyTo.id,
+            text: currentReplyTo.text || '',
+            senderName: currentReplyTo.senderId === currentUser.uid ? 'شما' : conversation.companion.displayName || 'کاربر'
+        } : null,
+        status: isOnline ? 'sending' : 'pending',
+        readBy: [currentUser.uid],
+    };
+
+    setMessages(prev => [...prev, optimisticMessage]);
+
+    if (!isOnline) {
+        toast({
+            title: "شما آفلاین هستید",
+            description: "پیام شما به محض اتصال به اینترنت ارسال خواهد شد.",
+        });
+        await offlineMessageQueue.add({ ...optimisticMessage, conversationId: conversation.id }); // Add conversationId for the queue
+        return;
+    }
 
     try {
         await sendMessage({
@@ -287,18 +317,17 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
           senderId: currentUser.uid,
           text,
           type: 'text',
-          replyTo: currentReplyTo ? {
-              messageId: currentReplyTo.id,
-              text: currentReplyTo.text || '',
-              senderName: currentReplyTo.senderId === currentUser.uid ? 'شما' : conversation.companion.displayName || 'کاربر'
-          } : null,
+          replyTo: optimisticMessage.replyTo,
         });
+        // The real message will come through the onSnapshot listener, replacing the optimistic one.
     } catch (err: any) {
         toast({
             title: 'خطا در ارسال پیام',
             description: err.message,
             variant: 'destructive',
         });
+        // Update the optimistic message to show an error
+        setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m));
     }
   };
 

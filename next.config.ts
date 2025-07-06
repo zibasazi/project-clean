@@ -25,7 +25,7 @@ const withPWA = require("@ducanh2912/next-pwa").default({
       options: {
         cacheName: 'firebase-images',
         expiration: {
-          maxEntries: 50,
+          maxEntries: 60,
           maxAgeSeconds: 30 * 24 * 60 * 60 // 30 days
         },
         cacheableResponse: {
@@ -33,9 +33,33 @@ const withPWA = require("@ducanh2912/next-pwa").default({
         }
       }
     },
+    {
+        urlPattern: /\/api\/.*$/i,
+        handler: 'NetworkFirst',
+        options: {
+            cacheName: 'api-cache',
+            networkTimeoutSeconds: 10,
+            expiration: {
+                maxEntries: 32,
+                maxAgeSeconds: 24 * 60 * 60, // 24 hours
+            },
+            backgroundSync: {
+                name: 'offline-api-queue',
+                options: {
+                    maxRetentionTime: 24 * 60, // 24 hours
+                },
+            },
+        },
+    },
+    {
+        handler: 'NetworkOnly',
+        urlPattern: /.*\.json$/,
+    }
   ],
   fallbacks: {
     document: '/offline.html',
+    // You can also add fallbacks for images, fonts, etc.
+    // image: '/fallback-image.png',
   },
   disable: process.env.NODE_ENV === 'development',
 });
@@ -60,6 +84,12 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'lh3.googleusercontent.com',
+        port: '',
+        pathname: '/**',
+      },
+       {
+        protocol: 'https',
+        hostname: 'firebasestorage.googleapis.com',
         port: '',
         pathname: '/**',
       },

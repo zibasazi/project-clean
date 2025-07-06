@@ -5,7 +5,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/chat-types';
 import { format } from 'date-fns';
-import { Check, CheckCheck, Clock, Reply, Loader2, Play, Pause } from 'lucide-react';
+import { Check, CheckCheck, Clock, Reply, Loader2, Play, Pause, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import { Progress } from '../ui/progress';
@@ -138,8 +138,10 @@ export function MessageBubble({
   const getStatusIcon = () => {
     switch (message.status) {
       case 'uploading': return <Loader2 className="h-3.5 w-3.5 animate-spin" />;
+      case 'pending': return <Clock className="h-3.5 w-3.5" />;
       case 'sending': return <Clock className="h-3.5 w-3.5" />;
       case 'sent': return isRead ? <CheckCheck className="h-3.5 w-3.5 text-blue-400" /> : <Check className="h-3.5 w-3.5" />;
+      case 'error': return <AlertCircle className="h-3.5 w-3.5 text-destructive-foreground" />;
       default: return isRead ? <CheckCheck className="h-3.5 w-3.5 text-blue-400" /> : <Check className="h-3.5 w-3.5" />;
     }
   };

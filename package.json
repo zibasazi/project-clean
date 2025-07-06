@@ -48,6 +48,7 @@
     "firebase": "^10.12.3",
     "framer-motion": "^11.3.12",
     "genkit": "^1.8.0",
+    "idb": "^8.0.0",
     "jalaliday": "^2.3.0",
     "lucide-react": "^0.475.0",
     "motion": "^10.18.0",
