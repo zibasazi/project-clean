@@ -93,7 +93,7 @@ const UploadPreview = ({ upload, onRemove }: { upload: Upload, onRemove: () => v
 
 interface ChatInputProps {
   onSendMessage: (text: string, replyTo: Message | null) => Promise<void>;
-  onSend: (files: File[], caption: string) => Promise<void>;
+  onSelectFiles: (files: File[]) => void;
   onTyping: (isTyping: boolean) => void;
   replyTo: Message | null;
   onClearReply: () => void;
@@ -101,7 +101,7 @@ interface ChatInputProps {
   onRemoveUpload: (id: string) => void;
 }
 
-export function ChatInput({ onSendMessage, onSend, onTyping, replyTo, onClearReply, uploads, onRemoveUpload }: ChatInputProps) {
+export function ChatInput({ onSendMessage, onSelectFiles, onTyping, replyTo, onClearReply, uploads, onRemoveUpload }: ChatInputProps) {
   const [value, setValue] = React.useState('');
   const [isRecording, setIsRecording] = React.useState(false); // This can be enhanced later.
   
@@ -124,15 +124,10 @@ export function ChatInput({ onSendMessage, onSend, onTyping, replyTo, onClearRep
     onTyping(false);
     debouncedSetTyping.cancel();
     
-    // If there are files, trigger the parent's send handler
-    if (uploads.length > 0) {
-        await onSend([], value); // The parent `chat-panel` already knows about the uploads
-    } else if (value.trim()) {
-      // Otherwise, send as a simple text message
+    if (value.trim()) {
       await onSendMessage(value, replyTo);
     }
 
-    // Clear UI after sending
     setValue('');
     onClearReply();
   };
@@ -148,7 +143,7 @@ export function ChatInput({ onSendMessage, onSend, onTyping, replyTo, onClearRep
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
         onClearReply(); // Clear reply when attaching new files
-        onSend(files, value); // Pass newly selected files to parent
+        onSelectFiles(files);
     }
     if (e.target) e.target.value = ''; // Reset file input
   };
@@ -159,7 +154,7 @@ export function ChatInput({ onSendMessage, onSend, onTyping, replyTo, onClearRep
   }
 
   const isSending = uploads.some(u => u.status === 'uploading');
-  const isSendDisabled = (value.trim() === '' && uploads.length === 0) || isSending;
+  const isSendDisabled = value.trim() === '' || isSending;
 
   return (
     <div className="flex flex-col border-t bg-muted/30 text-card-foreground">
@@ -184,7 +179,7 @@ export function ChatInput({ onSendMessage, onSend, onTyping, replyTo, onClearRep
                     </div>
                 </motion.div>
             )}
-            {replyTo && uploads.length === 0 && ( // Only show reply if not attaching files
+            {replyTo && (
                 <motion.div
                     className="p-3 border-b"
                     initial={{ opacity: 0, height: 0 }}
@@ -213,7 +208,7 @@ export function ChatInput({ onSendMessage, onSend, onTyping, replyTo, onClearRep
                         value={value}
                         onKeyDown={handleKeyDown}
                         onChange={handleTextChange}
-                        placeholder={uploads.length > 0 ? "افزودن کپشن..." : "پیام..."}
+                        placeholder={"پیام..."}
                         className="min-h-0 h-10 resize-none border-0 bg-background p-2 pr-10 shadow-none focus-visible:ring-1 focus-visible:ring-ring rounded-full"
                         aria-label="کادر نوشتن پیام"
                         rows={1}

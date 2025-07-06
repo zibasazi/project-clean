@@ -160,6 +160,16 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
     }, [callData?.id, currentUser.uid, callData?.callerId]);
 
+    // Cleanup effect for completed/errored uploads
+    React.useEffect(() => {
+        if (uploads.some(u => u.status === 'completed' || u.status === 'error')) {
+            const timer = setTimeout(() => {
+                setUploads(prev => prev.filter(u => u.status === 'pending' || u.status === 'uploading'));
+            }, 3000); // Remove after 3 seconds
+            return () => clearTimeout(timer);
+        }
+    }, [uploads]);
+
   const loadMoreMessages = async () => {
     if (!hasMoreMessages || !lastMessageDoc) return;
 
@@ -228,9 +238,9 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         
         const fileType = upload.file.type.split('/')[0] as 'image' | 'video' | 'audio';
         const textForMedia = 
-            fileType === 'image' ? '🖼️ تصویر' :
-            fileType === 'video' ? '📹 ویدیو' :
-            fileType === 'audio' ? '🎤 پیام صوتی' : 'فایل';
+            fileType === 'image' ? `🖼️ ${upload.file.name}` :
+            fileType === 'video' ? `📹 ${upload.file.name}` :
+            fileType === 'audio' ? `🎤 پیام صوتی` : `فایل: ${upload.file.name}`;
 
         await sendMessage({
             conversationId: conversation.id,
@@ -252,9 +262,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     }
   }
 
-  const handleSend = async (files: File[], caption: string) => {
-    handleTyping(false); // Stop typing indicator
-    
+  const handleSelectFiles = async (files: File[]) => {
     const newUploads = files.map(file => ({
       id: `upload-${file.name}-${Date.now()}-${Math.random()}`,
       file,
@@ -264,21 +272,9 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     }));
 
     setUploads(prev => [...prev, ...newUploads]);
-    setReplyTo(null);
 
-    // Process all uploads
-    const uploadPromises = newUploads.map(up => _uploadFileAndSendMessage(up));
-    await Promise.all(uploadPromises);
-    
-    // Send caption if it exists
-    if (caption.trim()) {
-        await handleSendMessage(caption, null);
-    }
-    
-    // Clear completed and errored uploads after a short delay
-    setTimeout(() => {
-        setUploads(prev => prev.filter(u => u.status === 'uploading' || u.status === 'pending'));
-    }, 2000);
+    // Process all new uploads immediately and concurrently
+    newUploads.forEach(up => _uploadFileAndSendMessage(up));
   };
   
   const handleSendMessage = async (text: string, currentReplyTo: Message | null) => {
@@ -342,7 +338,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     
     pc.onicecandidate = async (event) => {
       if (event.candidate) {
-        await addIceCandidate(callData!.id, event.candidate.toJSON(), 'caller');
+        const callDoc = callData || (await getDocs(query(collection(db, 'calls'), where('callerId', '==', currentUser.uid), where('calleeId', '==', companionId), where('status', '==', 'calling'), limit(1)))).docs[0];
+        if (callDoc) {
+             await addIceCandidate(callDoc.id, event.candidate.toJSON(), 'caller');
+        }
       }
     };
     
@@ -430,7 +429,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         />
         <ChatInput
           onSendMessage={handleSendMessage}
-          onSend={handleSend}
+          onSelectFiles={handleSelectFiles}
           onTyping={handleTyping}
           replyTo={replyTo}
           onClearReply={() => setReplyTo(null)}
