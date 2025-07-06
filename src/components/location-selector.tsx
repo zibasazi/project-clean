@@ -4,12 +4,13 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetFooter,
+  SheetTrigger
+} from '@/components/ui/sheet';
 import {
   Accordion,
   AccordionContent,
@@ -110,23 +111,22 @@ export function LocationSelector() {
   }
 
   return (
-    <>
-      <Button
-        variant="ghost"
-        className="flex items-center gap-2 text-sm text-muted-foreground"
-        onClick={() => setIsOpen(true)}
-      >
-        <MapPin className="h-4 w-4" />
-        <span>{getButtonText()}</span>
-      </Button>
-
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-lg p-0 h-[90vh] flex flex-col" dir="rtl">
-          <DialogHeader className="p-4 border-b">
-            <DialogTitle className="text-center text-lg">انتخاب شهر</DialogTitle>
-          </DialogHeader>
+    <Sheet open={isOpen} onOpenChange={setIsOpen}>
+        <SheetTrigger asChild>
+          <Button
+            variant="ghost"
+            className="flex items-center gap-2 text-sm text-muted-foreground"
+          >
+            <MapPin className="h-4 w-4" />
+            <span>{getButtonText()}</span>
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="bottom" className="p-0 h-[90vh] flex flex-col rounded-t-2xl" dir="rtl">
+          <SheetHeader className="p-4 border-b">
+            <SheetTitle className="text-center text-lg">انتخاب شهر</SheetTitle>
+          </SheetHeader>
           
-          <div className="px-4 flex flex-col gap-2">
+          <div className="px-4 flex flex-col gap-2 pt-4">
             <div className="relative">
                 <Input 
                     placeholder="جستجو در استان یا شهر..."
@@ -211,12 +211,11 @@ export function LocationSelector() {
             )}
           </ScrollArea>
            <Separator />
-          <DialogFooter className="p-4 gap-2 sm:justify-between flex-row">
+          <SheetFooter className="p-4 gap-2 sm:justify-between flex-row bg-background">
             <Button variant="outline" className="w-full" onClick={() => setIsOpen(false)}>انصراف</Button>
             <Button className="w-full" onClick={handleConfirm}>تأیید</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+          </SheetFooter>
+        </SheetContent>
+    </Sheet>
   );
 }

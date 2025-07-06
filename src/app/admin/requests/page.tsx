@@ -159,7 +159,8 @@ const RequestTable = ({ status, searchQuery }: {
   
   React.useEffect(() => {
     fetchRequests(null, true);
-  }, [fetchRequests]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, searchQuery]);
 
   const handleMutate = (mutatedRequestId: string) => {
     // Instantly remove the item from the list for a fast and smooth UX.
@@ -255,7 +256,7 @@ export default function AdminRequestsPage() {
       </header>
 
       <Tabs defaultValue="pending" onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 mb-4">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 mb-4">
           <TabsTrigger value="pending">در انتظار تایید</TabsTrigger>
           <TabsTrigger value="approved">تایید شده</TabsTrigger>
           <TabsTrigger value="rejected">رد شده</TabsTrigger>

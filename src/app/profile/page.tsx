@@ -115,7 +115,7 @@ function RequestList({ title, icon: Icon, requests, loading, emptyMessage, ctaTe
                         <Loader2 className="w-6 h-6 animate-spin text-primary" />
                     </div>
                 ) : requests.length > 0 ? (
-                    <div className="space-y-3 max-h-[40vh] overflow-y-auto px-1">
+                    <div className="space-y-3 overflow-y-auto px-1 md:max-h-[40vh]">
                         {requests.map(req => <ProfileRequestItem key={req.id} request={req} onJumpSuccess={onMutate!} />)}
                     </div>
                 ) : (
