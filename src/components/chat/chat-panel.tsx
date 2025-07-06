@@ -10,12 +10,11 @@ import { ChatInput } from './chat-input';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { collection, onSnapshot, query, orderBy, Timestamp, doc, getDocs, limit, startAfter, where } from 'firebase/firestore';
-import { db, storage } from '@/lib/firebase';
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import imageCompression from 'browser-image-compression';
+import { db } from '@/lib/firebase';
 import { CallModal } from '@/components/call-modal';
 import { offlineMessageQueue } from '@/lib/db';
 import { useIsOnline } from '@/hooks/useIsOnline';
+import { useUploader } from '@/hooks/useUploader';
 
 const MESSAGES_PER_PAGE = 20;
 
@@ -27,6 +26,46 @@ const servers = {
     ],
     iceCandidatePoolSize: 10,
 };
+
+// Headless component to manage a single upload's lifecycle
+function UploadItem({
+    upload,
+    conversationId,
+    onProgress,
+    onComplete,
+    onError,
+}: {
+    upload: Upload;
+    conversationId: string;
+    onProgress: (uploadId: string, progress: number) => void;
+    onComplete: (uploadId: string, url: string) => void;
+    onError: (uploadId: string, error: string) => void;
+}) {
+    const { startUpload, cancelUpload, isUploading } = useUploader();
+    const hasStarted = React.useRef(false);
+
+    React.useEffect(() => {
+        if (!hasStarted.current && upload.status === 'pending') {
+            hasStarted.current = true;
+            startUpload(upload.file, conversationId, {
+                onProgress: (progress) => onProgress(upload.id, progress),
+                onComplete: (url) => onComplete(upload.id, url),
+                onError: (error) => onError(upload.id, error),
+            });
+        }
+        
+        // This effect will run on unmount, cancelling any ongoing upload.
+        return () => {
+            if (isUploading) {
+                cancelUpload();
+            }
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []); // Only run once on mount
+
+    return null; // This component renders nothing.
+}
+
 
 interface ChatPanelProps {
   conversation: Conversation;
@@ -159,7 +198,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             unsubscribe();
             unsubCandidates();
         };
-
     }, [callData?.id, currentUser.uid, callData?.callerId]);
 
     // Cleanup effect for completed/errored uploads
@@ -194,102 +232,18 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     setHasMoreMessages(querySnapshot.docs.length === MESSAGES_PER_PAGE);
   };
   
-  const _uploadFileAndSendMessage = async (upload: Upload) => {
-    const updateUploadState = (state: Partial<Upload>) => {
-        setUploads(prev => prev.map(u => u.id === upload.id ? {...u, ...state} : u));
-    }
-
-    try {
-        updateUploadState({ status: 'uploading' });
-
-        const MAX_FILE_SIZE_MB = 10;
-        const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-        if (upload.file.size > MAX_FILE_SIZE_BYTES) {
-            throw new Error(`حجم فایل بیش از ${MAX_FILE_SIZE_MB} مگابایت است.`);
-        }
-
-        let fileToUpload = upload.file;
-        if (fileToUpload.type.startsWith('image/')) {
-            fileToUpload = await imageCompression(fileToUpload, {
-                maxSizeMB: 1,
-                maxWidthOrHeight: 1920,
-                useWebWorker: true,
-                onProgress: (p: number) => updateUploadState({ progress: Math.round(p / 2) }),
-            });
-        }
-        
-        const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${upload.file.name}`);
-        const metadata = { 
-            contentType: fileToUpload.type || 'application/octet-stream',
-            customMetadata: { conversationId: conversation.id, uploaderId: currentUser.uid }
-        };
-        const uploadTask = uploadBytesResumable(storageRef, fileToUpload, metadata);
-
-        uploadTask.on('state_changed',
-            (snapshot) => {
-                let progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                if (fileToUpload.type.startsWith('image/')) {
-                    progress = 50 + (progress / 2);
-                }
-                updateUploadState({ progress: Math.round(progress) });
-            }
-        );
-
-        await uploadTask;
-        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-        
-        const fileType = upload.file.type.split('/')[0] as 'image' | 'video' | 'audio';
-        const textForMedia = 
-            fileType === 'image' ? `🖼️ ${upload.file.name}` :
-            fileType === 'video' ? `📹 ${upload.file.name}` :
-            fileType === 'audio' ? `🎤 پیام صوتی` : `فایل: ${upload.file.name}`;
-
-        await sendMessage({
-            conversationId: conversation.id,
-            senderId: currentUser.uid,
-            text: textForMedia,
-            type: fileType,
-            mediaUrl: downloadURL,
-            replyTo: null,
-        });
-
-        updateUploadState({ status: 'completed', downloadURL });
-        return { success: true };
-
-    } catch(err: any) {
-        console.error("Upload failed for file:", upload.file.name, err);
-        const errorMessage = err.message || "آپلود ناموفق بود";
-        updateUploadState({ status: 'error', error: errorMessage });
-        return { success: false, error: errorMessage };
-    }
-  }
-
-  const handleSelectFiles = async (files: File[]) => {
-    const newUploads = files.map(file => ({
-      id: `upload-${file.name}-${Date.now()}-${Math.random()}`,
-      file,
-      progress: 0,
-      status: 'pending' as const,
-      downloadURL: null,
-    }));
-
-    setUploads(prev => [...prev, ...newUploads]);
-
-    // Process all new uploads immediately and concurrently
-    newUploads.forEach(up => _uploadFileAndSendMessage(up));
-  };
-  
-  const handleSendMessage = async (text: string, currentReplyTo: Message | null) => {
-    if (!text.trim() || !conversation.id) return;
+  const handleSendMessage = async (text: string, currentReplyTo: Message | null, media?: { type: 'image' | 'video' | 'audio', url: string }) => {
+    if ((!text || !text.trim()) && !media) return;
     setReplyTo(null);
     
     const tempId = `temp_${Date.now()}`;
     const optimisticMessage: Message = {
         id: tempId,
         senderId: currentUser.uid,
-        text,
+        text: text,
         timestamp: new Date(),
-        type: 'text',
+        type: media?.type || 'text',
+        mediaUrl: media?.url,
         replyTo: currentReplyTo ? {
             messageId: currentReplyTo.id,
             text: currentReplyTo.text || '',
@@ -299,14 +253,16 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         readBy: [currentUser.uid],
     };
 
-    setMessages(prev => [...prev, optimisticMessage]);
+    if (!media) { // Only show optimistic UI for text messages
+      setMessages(prev => [...prev, optimisticMessage]);
+    }
 
     if (!isOnline) {
         toast({
             title: "شما آفلاین هستید",
             description: "پیام شما به محض اتصال به اینترنت ارسال خواهد شد.",
         });
-        await offlineMessageQueue.add({ ...optimisticMessage, conversationId: conversation.id }); // Add conversationId for the queue
+        await offlineMessageQueue.add({ ...optimisticMessage, conversationId: conversation.id });
         return;
     }
 
@@ -314,20 +270,60 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         await sendMessage({
           conversationId: conversation.id,
           senderId: currentUser.uid,
-          text,
-          type: 'text',
+          text: text,
+          type: media?.type || 'text',
+          mediaUrl: media?.url,
           replyTo: optimisticMessage.replyTo,
         });
-        // The real message will come through the onSnapshot listener, replacing the optimistic one.
     } catch (err: any) {
         toast({
             title: 'خطا در ارسال پیام',
             description: err.message,
             variant: 'destructive',
         });
-        // Update the optimistic message to show an error
-        setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m));
+        if (!media) {
+            setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m));
+        }
     }
+  };
+
+  const handleSelectFiles = (files: File[]) => {
+    const newUploads = files.map(file => ({
+      id: `upload-${file.name}-${Date.now()}-${Math.random()}`,
+      file,
+      progress: 0,
+      status: 'pending' as const,
+      downloadURL: null,
+    }));
+    setUploads(prev => [...prev, ...newUploads]);
+  };
+  
+  const handleUploadProgress = (uploadId: string, progress: number) => {
+    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, progress, status: 'uploading' } : u));
+  };
+  
+  const handleUploadError = (uploadId: string, error: string) => {
+    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'error', error } : u));
+    toast({ title: "خطا در آپلود", description: error, variant: "destructive" });
+  };
+  
+  const handleUploadComplete = (uploadId: string, downloadURL: string) => {
+    const upload = uploads.find(u => u.id === uploadId);
+    if (!upload) return;
+    
+    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'completed', downloadURL } : u));
+    
+    const fileType = upload.file.type.split('/')[0] as 'image' | 'video' | 'audio';
+    const textForMedia =
+        fileType === 'image' ? `🖼️ ${upload.file.name}` :
+        fileType === 'video' ? `📹 ${upload.file.name}` :
+        fileType === 'audio' ? `🎤 پیام صوتی` : `فایل: ${upload.file.name}`;
+    
+    handleSendMessage(textForMedia, null, { type: fileType, url: downloadURL });
+  };
+  
+  const handleRemoveUpload = (uploadId: string) => {
+    setUploads(prev => prev.filter(u => u.id !== uploadId));
   };
 
   const handleTyping = (isTyping: boolean) => {
@@ -335,11 +331,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         setTypingStatus(conversation.id, currentUser.uid, isTyping);
     }
   };
-  
-  const handleRemoveUpload = (uploadId: string) => {
-    setUploads(prev => prev.filter(u => u.id !== uploadId));
-  };
-
 
   // --- Call Handlers ---
   const initializePeerConnection = async () => {
@@ -439,6 +430,18 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
   return (
     <>
+      {uploads
+        .filter(u => u.status === 'pending')
+        .map(upload => (
+          <UploadItem
+            key={upload.id}
+            upload={upload}
+            conversationId={conversation.id}
+            onProgress={handleUploadProgress}
+            onComplete={handleUploadComplete}
+            onError={handleUploadError}
+          />
+        ))}
       <div className="flex flex-col h-full bg-card">
         <ChatHeader 
           conversation={conversation} 
@@ -456,7 +459,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
           onLoadMore={loadMoreMessages}
         />
         <ChatInput
-          onSendMessage={handleSendMessage}
+          onSendMessage={(text, replyTo) => handleSendMessage(text, replyTo, undefined)}
           onSelectFiles={handleSelectFiles}
           onTyping={handleTyping}
           replyTo={replyTo}
