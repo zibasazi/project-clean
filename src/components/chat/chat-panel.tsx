@@ -179,7 +179,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   }
 
   const handleSend = async (files: File[], caption: string) => {
-    onTyping(false); // Stop typing indicator
+    handleTyping(false); // Stop typing indicator
     
     const newUploads = files.map(file => ({
       id: `upload-${file.name}-${Date.now()}-${Math.random()}`,
