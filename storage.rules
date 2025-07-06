@@ -1,32 +1,26 @@
+
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
     
-    // Default security: Deny all reads and writes on the bucket.
+    // User profile pictures can be read by anyone, but only written by the owner.
+    match /profile_pictures/{userId} {
+      allow read;
+      allow write: if request.auth != null && request.auth.uid == userId && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+    }
+
+    // Chat media can only be accessed by participants of the conversation.
+    // The uploader must be a participant, and the file must be a valid media type under 10MB.
+    match /chat_media/{conversationId}/{fileName} {
+      allow read: if request.auth != null && exists(/databases/(default)/documents/conversations/$(conversationId)) && request.auth.uid in get(/databases/(default)/documents/conversations/$(conversationId)).data.participants;
+      allow write: if request.auth != null && request.resource.size < 10 * 1024 * 1024 && exists(/databases/(default)/documents/conversations/$(conversationId)) && request.auth.uid in get(/databases/(default)/documents/conversations/$(conversationId)).data.participants && request.resource.contentType.matches('image/.*|video/.*|audio/.*|application/octet-stream');
+    }
+    
+    // Fallback rule to deny all other access.
     match /{allPaths=**} {
       allow read, write: if false;
     }
-
-    // Secure rule for chat media.
-    // Path format example: chat_media/{conversationId}/{timestamp}_{filename}
-    match /chat_media/{conversationId}/{fileName} {
-      
-      // Allow READ only if the user is authenticated and a participant in the conversation.
-      // This prevents unauthorized users from accessing media links even if they guess them.
-      allow read: if request.auth != null && 
-                   exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
-                   request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
-
-      // Allow WRITE (upload) only if:
-      // 1. The user is authenticated.
-      // 2. The corresponding conversation document exists in Firestore.
-      // 3. The user is a participant in that conversation.
-      // 4. The uploaded file is less than 10MB to prevent abuse.
-      allow write: if request.auth != null &&
-                    exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
-                    request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants &&
-                    request.resource.size < 10 * 1024 * 1024; // 10MB limit
-    }
   }
 }
+

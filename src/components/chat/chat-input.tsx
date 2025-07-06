@@ -3,19 +3,18 @@
 
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
-import { Paperclip, Mic, Send, X, Trash2, File as FileIcon, Image as ImageIcon, Video as VideoIcon, Loader2, AlertCircle, Smile } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
-import type { Message } from '@/lib/chat-types';
+import { Paperclip, Mic, Send, X, File as FileIcon, Image as ImageIcon, Video as VideoIcon, Loader2, AlertCircle, Smile, Check } from 'lucide-react';
+import type { Message, Upload } from '@/lib/chat-types';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Textarea } from '../ui/textarea';
 import Image from 'next/image';
 import { ScrollArea } from '../ui/scroll-area';
-import { cn } from '@/lib/utils';
 import { Progress } from '../ui/progress';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import EmojiPicker, { Theme as EmojiTheme, EmojiStyle } from 'emoji-picker-react';
 import { useTheme } from 'next-themes';
 import { useDebounceCallback } from 'usehooks-ts';
+import { useToast } from '@/hooks/use-toast';
 
 
 const truncateText = (text: string, length: number) => {
@@ -23,21 +22,6 @@ const truncateText = (text: string, length: number) => {
     if (text.length <= length) return text;
     return text.substring(0, length) + '...';
 };
-
-const formatRecordingTime = (time: number) => {
-    const minutes = Math.floor(time / 60);
-    const seconds = time % 60;
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-};
-
-interface Upload {
-    id: string;
-    file: File;
-    progress: number;
-    status: 'uploading' | 'completed' | 'error' | 'pending';
-    downloadURL: string | null;
-    error?: string;
-}
 
 const UploadPreview = ({ upload, onRemove }: { upload: Upload, onRemove: () => void }) => {
     const fileType = upload.file.type.split('/')[0];
@@ -109,22 +93,18 @@ const UploadPreview = ({ upload, onRemove }: { upload: Upload, onRemove: () => v
 
 interface ChatInputProps {
   onSendMessage: (text: string, replyTo: Message | null) => Promise<void>;
-  onSendMedia: (downloadURL: string, fileType: 'image' | 'video' | 'audio') => Promise<void>;
-  uploadFile: (file: File, onProgress: (progress: number) => void) => Promise<string>;
+  onSend: (files: File[], caption: string) => Promise<void>;
   onTyping: (isTyping: boolean) => void;
   replyTo: Message | null;
   onClearReply: () => void;
+  uploads: Upload[];
+  onRemoveUpload: (id: string) => void;
 }
 
-export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, replyTo, onClearReply }: ChatInputProps) {
+export function ChatInput({ onSendMessage, onSend, onTyping, replyTo, onClearReply, uploads, onRemoveUpload }: ChatInputProps) {
   const [value, setValue] = React.useState('');
-  const [isRecording, setIsRecording] = React.useState(false);
-  const [recordingTime, setRecordingTime] = React.useState(0);
-  const [uploads, setUploads] = React.useState<Upload[]>([]);
+  const [isRecording, setIsRecording] = React.useState(false); // This can be enhanced later.
   
-  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
-  const audioChunksRef = React.useRef<Blob[]>([]);
-  const timerIntervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   
@@ -139,58 +119,20 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
     debouncedSetTyping(false);
   };
   
-  const cleanupRecording = () => {
-    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-    if (mediaRecorderRef.current?.stream) {
-        mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-    }
-    setIsRecording(false);
-    setRecordingTime(0);
-    audioChunksRef.current = [];
-  };
-
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
     onTyping(false);
     debouncedSetTyping.cancel();
-
-    const caption = value.trim();
-
-    // Start uploading all pending files
-    const uploadPromises = uploads
-        .filter(u => u.status === 'pending')
-        .map(upload => {
-            setUploads(prev => prev.map(u => u.id === upload.id ? {...u, status: 'uploading'} : u));
-            return uploadFile(upload.file, (progress) => {
-                setUploads(prev => prev.map(u => u.id === upload.id ? {...u, progress} : u));
-            })
-            .then(downloadURL => {
-                setUploads(prev => prev.map(u => u.id === upload.id ? {...u, status: 'completed', downloadURL} : u));
-                return { ...upload, downloadURL, status: 'completed' as const };
-            })
-            .catch(error => {
-                setUploads(prev => prev.map(u => u.id === upload.id ? {...u, status: 'error', error: error.message || "آپلود ناموفق بود"} : u));
-                return { ...upload, status: 'error' as const, error: error.message };
-            });
-        });
-
-    const results = await Promise.all(uploadPromises);
-
-    // After all uploads are attempted, send the successful ones
-    for (const result of results) {
-        if (result.status === 'completed' && result.downloadURL) {
-            const fileType = result.file.type.split('/')[0] as 'image' | 'video' | 'audio';
-            await onSendMedia(result.downloadURL, fileType);
-        }
-    }
     
-    // Send caption if it exists
-    if (caption) {
-      await onSendMessage(caption, null); // Replies are cleared when attaching files
+    // If there are files, trigger the parent's send handler
+    if (uploads.length > 0) {
+        await onSend([], value); // The parent `chat-panel` already knows about the uploads
+    } else if (value.trim()) {
+      // Otherwise, send as a simple text message
+      await onSendMessage(value, replyTo);
     }
 
     // Clear UI after sending
-    setUploads([]);
     setValue('');
     onClearReply();
   };
@@ -205,97 +147,19 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
-        onClearReply();
-        
-        const newUploads = files.map(file => ({
-            id: `upload-${file.name}-${Date.now()}`,
-            file,
-            progress: 0,
-            status: 'pending' as const,
-            downloadURL: null,
-        }));
-        
-        setUploads(prev => [...prev, ...newUploads]);
+        onClearReply(); // Clear reply when attaching new files
+        onSend(files, value); // Pass newly selected files to parent
     }
-    if (e.target) e.target.value = '';
+    if (e.target) e.target.value = ''; // Reset file input
   };
-
-
-  const removeUpload = (uploadId: string) => {
-    setUploads(prev => prev.filter(u => u.id !== uploadId));
-  };
-  
-  const handleStartRecording = async () => {
-    if (uploads.length > 0) {
-        toast({ title: "توجه", description: "ابتدا فایل‌های پیوست شده را ارسال یا حذف کنید." });
-        return;
-    }
-    if (replyTo) onClearReply();
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaRecorderRef.current = new MediaRecorder(stream);
-        audioChunksRef.current = [];
-
-        mediaRecorderRef.current.ondataavailable = (event) => audioChunksRef.current.push(event.data);
-        mediaRecorderRef.current.onstart = () => {
-            setRecordingTime(0);
-            timerIntervalRef.current = setInterval(() => setRecordingTime(prev => prev + 1), 1000);
-        };
-        
-        mediaRecorderRef.current.start();
-        setIsRecording(true);
-    } catch (err) {
-        console.error("Microphone access denied:", err);
-        toast({ title: "خطا", description: "دسترسی به میکروفون امکان‌پذیر نیست.", variant: "destructive" });
-    }
-  };
-
-  const handleStopAndSendRecording = () => {
-    if (mediaRecorderRef.current?.state === 'recording') {
-        mediaRecorderRef.current.onstop = async () => {
-            const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-            cleanupRecording();
-            
-            const tempUploadId = `audio-${Date.now()}`;
-            const tempUpload: Upload = {
-                id: tempUploadId,
-                file: new File([audioBlob], "voice_message.webm", { type: 'audio/webm' }),
-                status: 'uploading',
-                progress: 0,
-                downloadURL: null,
-            };
-            setUploads([tempUpload]);
-
-            try {
-                const url = await uploadFile(tempUpload.file, (progress) => {
-                    setUploads(prev => prev.map(u => u.id === tempUploadId ? {...u, progress} : u));
-                });
-                await onSendMedia(url, 'audio');
-                setUploads([]); // Clear after successful send
-            } catch (err: any) {
-                toast({ title: "خطا در ارسال صدا", description: err.message, variant: "destructive" });
-                 setUploads(prev => prev.map(u => u.id === tempUploadId ? {...u, status: 'error', error: err.message} : u));
-            }
-        };
-        mediaRecorderRef.current.stop();
-    }
-  };
-  
-  const handleCancelRecording = () => {
-    if (mediaRecorderRef.current?.state === 'recording') {
-        mediaRecorderRef.current.onstop = null; // Prevent sending
-        mediaRecorderRef.current.stop();
-    }
-    cleanupRecording();
-  }
   
   const handleEmojiClick = (emojiObject: { emoji: string; }) => {
     setValue(prev => prev + emojiObject.emoji);
     textareaRef.current?.focus();
   }
 
-  // --- RENDER LOGIC ---
-  const isSendDisabled = (value.trim() === '' && uploads.length === 0) || uploads.some(u => u.status === 'uploading');
+  const isSending = uploads.some(u => u.status === 'uploading');
+  const isSendDisabled = (value.trim() === '' && uploads.length === 0) || isSending;
 
   return (
     <div className="flex flex-col border-t bg-muted/30 text-card-foreground">
@@ -313,14 +177,14 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
                         <ScrollArea className="w-full whitespace-nowrap">
                             <div className="flex gap-3 pb-2">
                                 {uploads.map((upload) => (
-                                    <UploadPreview key={upload.id} upload={upload} onRemove={() => removeUpload(upload.id)} />
+                                    <UploadPreview key={upload.id} upload={upload} onRemove={() => onRemoveUpload(upload.id)} />
                                 ))}
                             </div>
                         </ScrollArea>
                     </div>
                 </motion.div>
             )}
-            {replyTo && (
+            {replyTo && uploads.length === 0 && ( // Only show reply if not attaching files
                 <motion.div
                     className="p-3 border-b"
                     initial={{ opacity: 0, height: 0 }}
@@ -338,14 +202,9 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
         </AnimatePresence>
         <div className="p-3">
         {isRecording ? (
-             <div className="flex w-full items-center gap-2 transition-all duration-300">
-                <Button variant="ghost" size="icon" type="button" className="text-destructive hover:bg-destructive/10" onClick={handleCancelRecording}><Trash2 className="size-5" /></Button>
-                <div className="flex h-10 flex-1 items-center gap-3 rounded-full bg-background px-4">
-                  <div className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75"></span><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-destructive"></span></div>
-                  <p className="font-mono text-sm text-muted-foreground" suppressHydrationWarning>{formatRecordingTime(recordingTime)}</p>
-                </div>
-                <Button size="icon" type="button" className="rounded-full w-10 h-10 shrink-0" onClick={handleStopAndSendRecording}><Send className="size-5" /></Button>
-            </div>
+             <div className="flex w-full items-center gap-2">
+                {/* Voice recording UI can be enhanced here */}
+             </div>
         ) : (
             <form onSubmit={handleSend} className="flex items-end gap-2" aria-label="فرم ارسال پیام">
                  <div className="flex-1 relative">
@@ -374,15 +233,11 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
                     </Popover>
                  </div>
 
-                {uploads.length === 0 ? (
-                  <>
-                     <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,video/*,audio/*" multiple />
-                     <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل"><Paperclip className="size-5" /></Button>
-                     <Button variant="ghost" size="icon" type="button" onClick={handleStartRecording} className="text-muted-foreground hover:text-foreground" aria-label="ضبط صدا"><Mic className="size-5" /></Button>
-                  </>
-                ) : (
-                    <Button type="submit" size="icon" className="rounded-full w-10 h-10 shrink-0" disabled={isSendDisabled} aria-label="ارسال پیام"><Send className="size-5" /></Button>
-                )}
+                <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,video/*,audio/*" multiple />
+                <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل"><Paperclip className="size-5" /></Button>
+                <Button type="submit" size="icon" className="rounded-full w-10 h-10 shrink-0" disabled={isSendDisabled} aria-label="ارسال پیام">
+                    {isSending ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-5" />}
+                </Button>
             </form>
         )}
         </div>

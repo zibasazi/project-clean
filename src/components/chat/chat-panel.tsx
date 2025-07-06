@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import type { Conversation, Message } from '@/lib/chat-types';
+import type { Conversation, Message, Upload } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { sendMessage, setTypingStatus } from '@/app/actions';
 import { ChatHeader } from './chat-header';
@@ -10,7 +10,7 @@ import { ChatMessagesList } from './chat-messages-list';
 import { ChatInput } from './chat-input';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { collection, onSnapshot, query, orderBy, Timestamp, doc, getDocs, limit, startAfter, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, Timestamp, doc, getDocs, limit, startAfter } from 'firebase/firestore';
 import { db, storage } from '@/lib/firebase';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import imageCompression from 'browser-image-compression';
@@ -33,6 +33,8 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const [lastMessageDoc, setLastMessageDoc] = React.useState<any>(null);
   const [isCompanionTyping, setIsCompanionTyping] = React.useState(false);
   const companionId = conversation.participants.find(p => p !== currentUser.uid);
+
+  const [uploads, setUploads] = React.useState<Upload[]>([]);
 
   // Listener for real-time messages
   React.useEffect(() => {
@@ -105,7 +107,106 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     setLastMessageDoc(querySnapshot.docs[querySnapshot.docs.length - 1]);
     setHasMoreMessages(querySnapshot.docs.length === MESSAGES_PER_PAGE);
   };
+  
+  const _uploadFileAndSendMessage = async (upload: Upload) => {
+    const updateUploadState = (state: Partial<Upload>) => {
+        setUploads(prev => prev.map(u => u.id === upload.id ? {...u, ...state} : u));
+    }
 
+    try {
+        updateUploadState({ status: 'uploading' });
+
+        const MAX_FILE_SIZE_MB = 10;
+        const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+        if (upload.file.size > MAX_FILE_SIZE_BYTES) {
+            throw new Error(`حجم فایل بیش از ${MAX_FILE_SIZE_MB} مگابایت است.`);
+        }
+
+        let fileToUpload = upload.file;
+        if (fileToUpload.type.startsWith('image/')) {
+            fileToUpload = await imageCompression(fileToUpload, {
+                maxSizeMB: 1,
+                maxWidthOrHeight: 1920,
+                useWebWorker: true,
+                onProgress: (p: number) => updateUploadState({ progress: Math.round(p / 2) }),
+            });
+        }
+        
+        const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${upload.file.name}`);
+        const metadata = { 
+            contentType: fileToUpload.type || 'application/octet-stream',
+            customMetadata: { conversationId: conversation.id, uploaderId: currentUser.uid }
+        };
+        const uploadTask = uploadBytesResumable(storageRef, fileToUpload, metadata);
+
+        uploadTask.on('state_changed',
+            (snapshot) => {
+                let progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                if (fileToUpload.type.startsWith('image/')) {
+                    progress = 50 + (progress / 2);
+                }
+                updateUploadState({ progress: Math.round(progress) });
+            }
+        );
+
+        await uploadTask;
+        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+        
+        const fileType = upload.file.type.split('/')[0] as 'image' | 'video' | 'audio';
+        const textForMedia = 
+            fileType === 'image' ? '🖼️ تصویر' :
+            fileType === 'video' ? '📹 ویدیو' :
+            fileType === 'audio' ? '🎤 پیام صوتی' : 'فایل';
+
+        await sendMessage({
+            conversationId: conversation.id,
+            senderId: currentUser.uid,
+            text: textForMedia,
+            type: fileType,
+            mediaUrl: downloadURL,
+            replyTo: null,
+        });
+
+        updateUploadState({ status: 'completed', downloadURL });
+        return { success: true };
+
+    } catch(err: any) {
+        console.error("Upload failed for file:", upload.file.name, err);
+        const errorMessage = err.message || "آپلود ناموفق بود";
+        updateUploadState({ status: 'error', error: errorMessage });
+        return { success: false, error: errorMessage };
+    }
+  }
+
+  const handleSend = async (files: File[], caption: string) => {
+    onTyping(false); // Stop typing indicator
+    
+    const newUploads = files.map(file => ({
+      id: `upload-${file.name}-${Date.now()}-${Math.random()}`,
+      file,
+      progress: 0,
+      status: 'pending' as const,
+      downloadURL: null,
+    }));
+
+    setUploads(prev => [...prev, ...newUploads]);
+    setReplyTo(null);
+
+    // Process all uploads
+    const uploadPromises = newUploads.map(up => _uploadFileAndSendMessage(up));
+    await Promise.all(uploadPromises);
+    
+    // Send caption if it exists
+    if (caption.trim()) {
+        await handleSendMessage(caption, null);
+    }
+    
+    // Clear completed and errored uploads after a short delay
+    setTimeout(() => {
+        setUploads(prev => prev.filter(u => u.status === 'uploading' || u.status === 'pending'));
+    }, 2000);
+  };
+  
   const handleSendMessage = async (text: string, currentReplyTo: Message | null) => {
     if (!text.trim() || !conversation.id) return;
     setReplyTo(null);
@@ -130,92 +231,15 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         });
     }
   };
-  
-  const handleSendMediaMessage = async (downloadURL: string, fileType: 'image' | 'video' | 'audio') => {
-      try {
-        const textForMedia = 
-            fileType === 'image' ? '🖼️ تصویر' :
-            fileType === 'video' ? '📹 ویدیو' :
-            fileType === 'audio' ? '🎤 پیام صوتی' : 'فایل';
-
-          await sendMessage({
-              conversationId: conversation.id,
-              senderId: currentUser.uid,
-              text: textForMedia,
-              type: fileType,
-              mediaUrl: downloadURL,
-              replyTo: null,
-          });
-      } catch (err: any) {
-          toast({
-              title: 'خطا در ارسال مدیا',
-              description: "مشکلی در ارسال پیام مدیا به وجود آمد.",
-              variant: 'destructive',
-          });
-      }
-   };
-
-  const uploadFile = (file: File, onProgress: (progress: number) => void): Promise<string> => {
-    return new Promise(async (resolve, reject) => {
-        const MAX_FILE_SIZE_MB = 10;
-        const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-
-        if (file.size > MAX_FILE_SIZE_BYTES) {
-            return reject(new Error(`حجم فایل بیش از ${MAX_FILE_SIZE_MB} مگابایت است.`));
-        }
-
-        let fileToUpload = file;
-        // Compress image files before uploading
-        if (file.type.startsWith('image/')) {
-            try {
-                const options = {
-                    maxSizeMB: 1,
-                    maxWidthOrHeight: 1920,
-                    useWebWorker: true,
-                    onProgress: (p: number) => onProgress(p / 2), // Compression is first half of progress
-                }
-                fileToUpload = await imageCompression(file, options);
-            } catch (error) {
-                console.error('Image compression error:', error);
-                // If compression fails, try uploading the original file
-            }
-        }
-
-
-        const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
-        const metadata = { contentType: fileToUpload.type || 'application/octet-stream' };
-        
-        const uploadTask = uploadBytesResumable(storageRef, fileToUpload, metadata);
-
-        uploadTask.on('state_changed',
-            (snapshot) => {
-                let progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                // If we compressed, upload is second half of progress
-                if (file.type.startsWith('image/')) {
-                    progress = 50 + (progress / 2);
-                }
-                onProgress(Math.round(progress));
-            },
-            (error) => {
-                console.error("Firebase Storage Upload failed:", error.code, error.message);
-                reject(new Error("مشکلی در آپلود فایل به وجود آمد. لطفاً اتصال اینترنت خود را بررسی کنید."));
-            },
-            async () => {
-                try {
-                    const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-                    resolve(downloadURL);
-                } catch (err) {
-                    reject(new Error("خطا در دریافت لینک دانلود."));
-                }
-            }
-        );
-    });
-  };
 
   const handleTyping = (isTyping: boolean) => {
     if (conversation.id && currentUser.uid) {
         setTypingStatus(conversation.id, currentUser.uid, isTyping);
     }
+  };
+  
+  const handleRemoveUpload = (uploadId: string) => {
+    setUploads(prev => prev.filter(u => u.id !== uploadId));
   };
 
   if(loading) {
@@ -244,11 +268,12 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
       />
       <ChatInput
         onSendMessage={handleSendMessage}
-        onSendMedia={handleSendMediaMessage}
-        uploadFile={uploadFile}
+        onSend={handleSend}
         onTyping={handleTyping}
         replyTo={replyTo}
         onClearReply={() => setReplyTo(null)}
+        uploads={uploads}
+        onRemoveUpload={handleRemoveUpload}
       />
     </div>
   );

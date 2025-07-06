@@ -12,7 +12,7 @@ export interface Message {
     senderName: string;
   };
   mediaUrl?: string;
-  status: 'uploading' | 'sending' | 'sent' | 'read';
+  status?: 'uploading' | 'sending' | 'sent' | 'read';
   progress?: number;
   readBy: string[]; // List of user UIDs who have read the message
 }
@@ -38,4 +38,13 @@ export interface Conversation {
   requestTitle?: string | null;
   unreadCount: { [userId: string]: number }; // e.g., { uid1: 0, uid2: 5 }
   typing?: { [key: string]: boolean };
+}
+
+export interface Upload {
+    id: string;
+    file: File;
+    progress: number;
+    status: 'uploading' | 'completed' | 'error' | 'pending';
+    downloadURL: string | null;
+    error?: string;
 }
