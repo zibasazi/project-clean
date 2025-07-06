@@ -26,19 +26,19 @@ export function useUploader() {
         const MAX_FILE_SIZE_BYTES_IMG = MAX_IMAGE_SIZE_MB * 1024 * 1024;
 
         let fileToUpload = file;
-        let isImage = file.type.startsWith('image/');
+        const isImage = file.type.startsWith('image/');
 
         if (isImage && file.size > MAX_FILE_SIZE_BYTES_IMG) {
              throw new Error(`حجم عکس بیش از ${MAX_IMAGE_SIZE_MB} مگابایت است.`);
         }
         
+        // Compress image client-side before upload
         if (isImage) {
-            onProgress(0);
+            onProgress(0); // Show that we've started, but compression has no progress reporting here
             fileToUpload = await imageCompression(file, {
                 maxSizeMB: 1.5,
                 maxWidthOrHeight: 1920,
                 useWebWorker: true,
-                onProgress: (p) => onProgress(p / 2),
             });
         }
 
@@ -48,16 +48,26 @@ export function useUploader() {
         setTask(uploadTask);
 
         uploadTask.on('state_changed',
-            snap => {
-                let currentProgress = (snap.bytesTransferred / snap.totalBytes) * 100;
-                if (isImage) {
-                    currentProgress = 50 + (currentProgress / 2);
-                }
+            (snap) => {
+                const currentProgress = (snap.bytesTransferred / snap.totalBytes) * 100;
                 onProgress(Math.round(currentProgress));
             },
-            err => {
+            (err) => {
                 console.error("Upload error in hook:", err);
-                onError(err.code || 'Upload failed');
+                let errorMessage = "آپلود فایل با خطا مواجه شد.";
+                switch (err.code) {
+                  case 'storage/unauthorized':
+                    errorMessage = "شما اجازه آپلود فایل در این گفتگو را ندارید.";
+                    break;
+                  case 'storage/canceled':
+                    // This is a user-initiated action, so we don't show an error toast.
+                    console.log("Upload canceled by user.");
+                    return; 
+                  case 'storage/unknown':
+                    errorMessage = "یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.";
+                    break;
+                }
+                onError(errorMessage);
                 setIsUploading(false);
             },
             async () => {
