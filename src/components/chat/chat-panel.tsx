@@ -46,7 +46,6 @@ function UploadItem({
     const hasStarted = React.useRef(false);
 
     React.useEffect(() => {
-        // This effect will run for every upload, but the logic inside prevents re-starting.
         if (upload.status === 'pending' && !hasStarted.current) {
             hasStarted.current = true;
             startUpload(upload.file, conversationId, {
@@ -56,16 +55,15 @@ function UploadItem({
             });
         }
         
-        // This effect will run on unmount, cancelling any ongoing upload.
         return () => {
             if (isUploading) {
                 cancelUpload();
             }
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [upload.status, upload.id]); // Keep dependency array minimal to avoid re-triggering.
+    }, [upload.status, upload.id]);
 
-    return null; // This component renders nothing.
+    return null;
 }
 
 

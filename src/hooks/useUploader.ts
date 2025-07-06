@@ -9,6 +9,7 @@ import {
 } from 'firebase/storage';
 import { useState, useCallback } from 'react';
 import { storage } from '@/lib/firebase';
+import imageCompression from 'browser-image-compression';
 
 type UploaderOptions = {
   onProgress: (progress: number) => void;
@@ -16,24 +17,41 @@ type UploaderOptions = {
   onError: (error: string) => void;
 };
 
-// Simplified and more robust uploader hook
 export function useUploader() {
   const [task, setTask] = useState<UploadTask | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
   const startUpload = useCallback(
-    (file: File, convId: string, { onProgress, onComplete, onError }: UploaderOptions) => {
+    async (file: File, convId: string, { onProgress, onComplete, onError }: UploaderOptions) => {
       if (isUploading) return;
       setIsUploading(true);
+      
+      let fileToUpload = file;
 
+      // Safe, quick client-side compression for images
+      if (file.type.startsWith('image/')) {
+        try {
+          const options = {
+            maxSizeMB: 2, // Compress if larger than 2MB
+            maxWidthOrHeight: 1920,
+            useWebWorker: true,
+          };
+          fileToUpload = await imageCompression(file, options);
+        } catch (compressionError) {
+          console.error("Could not compress image, uploading original.", compressionError);
+          // Fallback to original file if compression fails
+          fileToUpload = file;
+        }
+      }
+      
       // Define size limits in MB
       const MAX_IMAGE_SIZE_MB = 20;
       const MAX_VIDEO_SIZE_MB = 100;
       const MAX_AUDIO_SIZE_MB = 10;
       const MAX_OTHER_SIZE_MB = 25;
 
-      const fileSizeMB = file.size / 1024 / 1024;
-      const fileType = file.type.split('/')[0];
+      const fileSizeMB = fileToUpload.size / 1024 / 1024;
+      const fileType = fileToUpload.type.split('/')[0];
 
       // Validate file size
       if (fileType === 'image' && fileSizeMB > MAX_IMAGE_SIZE_MB) {
@@ -57,11 +75,11 @@ export function useUploader() {
          return;
       }
 
-      const path = `chat_media/${convId}/${Date.now()}_${file.name}`;
+      const path = `chat_media/${convId}/${Date.now()}_${fileToUpload.name}`;
       const storageRef = ref(storage, path);
 
       try {
-        const uploadTask = uploadBytesResumable(storageRef, file, { contentType: file.type });
+        const uploadTask = uploadBytesResumable(storageRef, fileToUpload, { contentType: fileToUpload.type });
         setTask(uploadTask);
 
         uploadTask.on(
@@ -78,7 +96,6 @@ export function useUploader() {
                 errorMessage = 'شما اجازه آپلود فایل در این گفتگو را ندارید.';
                 break;
               case 'storage/canceled':
-                // Cancellation is handled gracefully, no need for an error message.
                 console.log('Upload canceled.');
                 return;
               case 'storage/unknown':
@@ -113,6 +130,7 @@ export function useUploader() {
   const cancelUpload = useCallback(() => {
     if (task) {
       task.cancel();
+      setIsUploading(false);
     }
   }, [task]);
 
