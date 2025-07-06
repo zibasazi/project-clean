@@ -113,13 +113,14 @@ export function LocationSelector() {
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetTrigger asChild>
-          <Button
-            variant="ghost"
-            className="flex items-center gap-2 text-sm text-muted-foreground"
-          >
-            <MapPin className="h-4 w-4" />
-            <span>{getButtonText()}</span>
-          </Button>
+            <Button
+                variant="ghost"
+                className="h-10 w-10 p-0 text-muted-foreground sm:w-auto sm:px-3 sm:gap-2"
+                aria-label="انتخاب شهر"
+            >
+                <MapPin className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">{getButtonText()}</span>
+            </Button>
         </SheetTrigger>
         <SheetContent side="bottom" className="p-0 h-[90vh] flex flex-col rounded-t-2xl" dir="rtl">
           <SheetHeader className="p-4 border-b">

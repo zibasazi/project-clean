@@ -16,11 +16,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuthModal } from '@/hooks/useAuthModal';
 import { auth } from '@/lib/firebase';
-import { LayoutDashboard, LogOut, User, Moon, Sun, Search } from 'lucide-react';
+import { LayoutDashboard, LogOut, User, Moon, Sun, Search, LogIn } from 'lucide-react';
 import { LocationSelector } from './location-selector';
 import { Separator } from './ui/separator';
 import { ThemeToggle } from './ui/theme-toggle';
 import { SearchDialog } from './search-dialog';
+import { Skeleton } from './ui/skeleton';
 
 export function Header() {
   const { userProfile, loading } = useAuth();
@@ -60,13 +61,13 @@ export function Header() {
     <>
       <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-md" dir="rtl">
         <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
-          <div className="flex items-center gap-4">
-            <Link href="/" className="text-xl font-bold tracking-tight">
+          <div className="flex items-center gap-2">
+            <Link href="/" className="flex-shrink-0 text-xl font-bold tracking-tight">
               نیازفایندر
             </Link>
           </div>
 
-          <div className="flex flex-1 items-center justify-center gap-2 px-8">
+          <div className="hidden flex-1 items-center justify-center px-8 sm:flex">
              <Button
                 variant="outline"
                 className="relative h-9 w-full max-w-md justify-start rounded-full text-sm text-muted-foreground"
@@ -80,12 +81,24 @@ export function Header() {
             </Button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
+             {/* Search Icon on mobile */}
+            <Button
+                variant="ghost"
+                size="icon"
+                className="sm:hidden"
+                onClick={() => setIsSearchOpen(true)}
+                aria-label="جستجو"
+            >
+                <Search className="h-5 w-5" />
+            </Button>
+
             <LocationSelector />
+            
             <Separator orientation="vertical" className="h-6 hidden sm:block" />
 
             {loading ? (
-              <div className="h-10 w-24 animate-pulse rounded-md bg-muted" />
+              <Skeleton className="h-10 w-10 rounded-full" />
             ) : userProfile ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -137,9 +150,14 @@ export function Header() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Button onClick={openAuthModal}>
-                ورود / ثبت‌نام
-              </Button>
+                <>
+                    <Button onClick={openAuthModal} className="hidden sm:inline-flex">
+                        ورود / ثبت‌نام
+                    </Button>
+                    <Button onClick={openAuthModal} variant="ghost" size="icon" className="sm:hidden" aria-label="ورود">
+                        <LogIn className="h-5 w-5" />
+                    </Button>
+                </>
             )}
           </div>
         </div>
