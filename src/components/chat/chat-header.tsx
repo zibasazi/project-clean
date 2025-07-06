@@ -2,9 +2,8 @@
 'use client';
 
 import * as React from 'react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { MoreVertical, Phone, Video, ArrowLeft } from 'lucide-react';
+import { MoreVertical, Phone, ArrowLeft } from 'lucide-react';
 import type { Conversation } from '@/lib/chat-types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
@@ -23,10 +22,10 @@ export function ChatHeader({ conversation, isCompanionTyping, onBack, onStartCal
   const { toast } = useToast();
   const { companion } = conversation;
 
-  const handleVideoFeatureClick = () => {
+  const handleMoreOptionsClick = () => {
     toast({
       title: 'در حال توسعه',
-      description: 'قابلیت تماس تصویری به زودی اضافه خواهد شد.',
+      description: 'گزینه‌های بیشتر به زودی اضافه خواهد شد.',
     });
   };
   
@@ -86,10 +85,7 @@ export function ChatHeader({ conversation, isCompanionTyping, onBack, onStartCal
         >
           <Phone className="h-5 w-5" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={handleVideoFeatureClick} aria-label="تماس تصویری">
-          <Video className="h-5 w-5 text-muted-foreground" />
-        </Button>
-        <Button variant="ghost" size="icon" onClick={handleVideoFeatureClick} aria-label="گزینه‌های بیشتر">
+        <Button variant="ghost" size="icon" onClick={handleMoreOptionsClick} aria-label="گزینه‌های بیشتر">
           <MoreVertical className="h-5 w-5 text-muted-foreground" />
         </Button>
       </div>
