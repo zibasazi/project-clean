@@ -200,9 +200,14 @@ export default function HomePage() {
   const [isFilterSheetOpen, setIsFilterSheetOpen] = React.useState(false);
   
   const isDesktop = useMediaQuery('(min-width: 768px)');
+  const [isClient, setIsClient] = React.useState(false);
   
   const isInitialMount = React.useRef(true);
   
+  React.useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   React.useEffect(() => {
     setFilters(prev => ({...prev, category: 'all', specificFilters: {}, neighborhood: null}));
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -438,78 +443,96 @@ export default function HomePage() {
           </div>
       );
   }
+  
+  const renderFilterBar = () => {
+    if (!isClient) {
+      return (
+        <div className="flex w-full items-center gap-2 py-2">
+            <Skeleton className="h-9 w-36 rounded-full" />
+            <Separator orientation="vertical" className="h-8 mx-1" />
+            <Skeleton className="h-9 flex-1" />
+        </div>
+      );
+    }
+
+    if (isDesktop) {
+      return (
+        <div className="flex items-center gap-2 overflow-x-auto py-2 flex-grow">
+            <Popover open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
+                <PopoverTrigger asChild>{CategoryTriggerButton}</PopoverTrigger>
+                <PopoverContent className="w-[840px] p-0" dir="rtl" align="start">
+                   {categorySelectorContent}
+                </PopoverContent>
+            </Popover>
+            
+            <Separator orientation="vertical" className="h-8 mx-1" />
+
+            {availableNeighborhoods.length > 0 && (
+              <>
+              <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || ''}>
+                <SelectTrigger className="rounded-full h-9 text-xs w-auto min-w-[150px]">
+                  <SelectValue placeholder="انتخاب محله..." />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all-neighborhoods">همه محله‌ها</SelectItem>
+                    {availableNeighborhoods.map(n => (
+                      <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <Separator orientation="vertical" className="h-8 mx-1" />
+              </>
+            )}
+
+            <Button
+                variant="outline"
+                className="rounded-full shrink-0"
+                onClick={() => handleFilterChange('sort', filters.sort === 'newest' ? 'oldest' : 'newest')}
+            >
+                <ArrowUpDown className="ms-2 h-4 w-4" />
+                {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
+            </Button>
+        </div>
+      );
+    }
+
+    return (
+        <div className="flex items-center gap-2 py-2 flex-grow w-full">
+            <Sheet open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
+                <SheetTrigger asChild>{CategoryTriggerButton}</SheetTrigger>
+                <SheetContent side="right" className="w-full max-w-sm p-0" withCloseButton={false}>
+                   {categorySelectorContent}
+                </SheetContent>
+            </Sheet>
+
+            <Separator orientation="vertical" className="h-8 mx-1" />
+
+             <Sheet open={isFilterSheetOpen} onOpenChange={setIsFilterSheetOpen}>
+                <SheetTrigger asChild>
+                     <Button variant="outline" className="w-full gap-2">
+                        <SlidersHorizontal className="h-4 w-4" />
+                        فیلترها
+                    </Button>
+                </SheetTrigger>
+                <SheetContent side="bottom" className="rounded-t-2xl">
+                    <SheetHeader>
+                        <SheetTitle>فیلترها</SheetTitle>
+                    </SheetHeader>
+                    <div className="p-4">{filterControls}</div>
+                     <SheetFooter>
+                        <Button onClick={() => setIsFilterSheetOpen(false)} className="w-full">اعمال فیلترها</Button>
+                    </SheetFooter>
+                </SheetContent>
+            </Sheet>
+        </div>
+    );
+  };
 
   return (
     <div dir="rtl">
       <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
-            {isDesktop ? (
-                <div className="flex items-center gap-2 overflow-x-auto py-2 flex-grow">
-                    <Popover open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
-                        <PopoverTrigger asChild>{CategoryTriggerButton}</PopoverTrigger>
-                        <PopoverContent className="w-[840px] p-0" dir="rtl" align="start">
-                           {categorySelectorContent}
-                        </PopoverContent>
-                    </Popover>
-                    
-                    <Separator orientation="vertical" className="h-8 mx-1" />
-
-                    {availableNeighborhoods.length > 0 && (
-                      <>
-                      <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || ''}>
-                        <SelectTrigger className="rounded-full h-9 text-xs w-auto min-w-[150px]">
-                          <SelectValue placeholder="انتخاب محله..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all-neighborhoods">همه محله‌ها</SelectItem>
-                            {availableNeighborhoods.map(n => (
-                              <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                      <Separator orientation="vertical" className="h-8 mx-1" />
-                      </>
-                    )}
-
-                    <Button
-                        variant="outline"
-                        className="rounded-full shrink-0"
-                        onClick={() => handleFilterChange('sort', filters.sort === 'newest' ? 'oldest' : 'newest')}
-                    >
-                        <ArrowUpDown className="ms-2 h-4 w-4" />
-                        {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
-                    </Button>
-                </div>
-            ) : (
-                <div className="flex items-center gap-2 py-2 flex-grow w-full">
-                    <Sheet open={isCategorySelectorOpen} onOpenChange={setCategorySelectorOpen}>
-                        <SheetTrigger asChild>{CategoryTriggerButton}</SheetTrigger>
-                        <SheetContent side="right" className="w-full max-w-sm p-0" withCloseButton={false}>
-                           {categorySelectorContent}
-                        </SheetContent>
-                    </Sheet>
-
-                    <Separator orientation="vertical" className="h-8 mx-1" />
-
-                     <Sheet open={isFilterSheetOpen} onOpenChange={setIsFilterSheetOpen}>
-                        <SheetTrigger asChild>
-                             <Button variant="outline" className="w-full gap-2">
-                                <SlidersHorizontal className="h-4 w-4" />
-                                فیلترها
-                            </Button>
-                        </SheetTrigger>
-                        <SheetContent side="bottom" className="rounded-t-2xl">
-                            <SheetHeader>
-                                <SheetTitle>فیلترها</SheetTitle>
-                            </SheetHeader>
-                            <div className="p-4">{filterControls}</div>
-                             <SheetFooter>
-                                <Button onClick={() => setIsFilterSheetOpen(false)} className="w-full">اعمال فیلترها</Button>
-                            </SheetFooter>
-                        </SheetContent>
-                    </Sheet>
-                </div>
-            )}
+          {renderFilterBar()}
         </div>
       </div>
 

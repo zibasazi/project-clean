@@ -143,6 +143,11 @@ export default function CategoryPageClient({
   const [subscribedCategories, setSubscribedCategories] = React.useState<string[]>([]);
   const [isFilterSheetOpen, setIsFilterSheetOpen] = React.useState(false);
   const isDesktop = useMediaQuery('(min-width: 768px)');
+  const [isClient, setIsClient] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsClient(true);
+  }, []);
   
   React.useEffect(() => {
     setFilters(prev => ({ ...prev, category: category.slug, specificFilters: {}, neighborhood: null }));
@@ -390,89 +395,105 @@ export default function CategoryPageClient({
   );
 
 
+  const renderFilterBar = () => {
+    if (!isClient) {
+        return (
+            <div className="w-full">
+                <Skeleton className="h-10 w-full rounded-md" />
+            </div>
+        );
+    }
+
+    if (isDesktop) {
+        return (
+            <div className="flex items-center gap-2 overflow-x-auto py-2 flex-grow">
+                {category?.specificFields?.map((field: FormFieldDefinition) => (
+                    <div key={field.name} className="shrink-0">
+                        {field.type === 'select' ? (
+                                <Select dir="rtl" onValueChange={(value) => handleSpecificFilterChange(field.name, value)} value={filters.specificFilters?.[field.name] || ''}>
+                                <SelectTrigger className="rounded-full h-9 text-xs">
+                                    <SelectValue placeholder={field.label} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {field.options?.map(option => (
+                                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        ) : (
+                            <Input
+                                type={field.type}
+                                placeholder={field.label}
+                                className="rounded-full h-9 text-xs"
+                                value={filters.specificFilters?.[field.name] || ''}
+                                onChange={(e) => handleSpecificFilterChange(field.name, e.target.value)}
+                            />
+                        )}
+                    </div>
+                ))}
+                
+                {activeFilterCount > 0 && (
+                    <Button variant="ghost" size="sm" className="text-xs rounded-full" onClick={clearSpecificFilters}>پاک کردن فیلترها ({activeFilterCount})</Button>
+                )}
+
+                <Separator orientation="vertical" className="h-8 mx-1" />
+
+                {availableNeighborhoods.length > 0 && (
+                    <>
+                    <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || ''}>
+                    <SelectTrigger className="rounded-full h-9 text-xs w-auto min-w-[150px]">
+                        <SelectValue placeholder="انتخاب محله..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all-neighborhoods">همه محله‌ها</SelectItem>
+                        {availableNeighborhoods.map(n => (
+                            <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                    </Select>
+                    <Separator orientation="vertical" className="h-8 mx-1" />
+                    </>
+                )}
+
+                <Button
+                    variant="outline"
+                    className="rounded-full shrink-0"
+                    onClick={() => handleFilterChange('sort', filters.sort === 'newest' ? 'oldest' : 'newest')}
+                >
+                    <ArrowUpDown className="ms-2 h-4 w-4" />
+                    {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
+                </Button>
+            </div>
+        );
+    }
+
+    return (
+        <Sheet open={isFilterSheetOpen} onOpenChange={setIsFilterSheetOpen}>
+            <SheetTrigger asChild>
+                    <Button variant="outline" className="w-full gap-2">
+                    <SlidersHorizontal className="h-4 w-4" />
+                    فیلترها
+                    {activeFilterCount > 0 && <Badge>{activeFilterCount}</Badge>}
+                </Button>
+            </SheetTrigger>
+            <SheetContent side="bottom" className="rounded-t-2xl">
+                <SheetHeader>
+                    <SheetTitle>فیلترها</SheetTitle>
+                </SheetHeader>
+                <div className="p-4">{filterControls}</div>
+                    <SheetFooter>
+                    <Button onClick={() => setIsFilterSheetOpen(false)} className="w-full">اعمال فیلترها</Button>
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
+    );
+  };
+
   return (
     <div dir="rtl">
       <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
-            {isDesktop ? (
-                <div className="flex items-center gap-2 overflow-x-auto py-2 flex-grow">
-                     {category?.specificFields?.map((field: FormFieldDefinition) => (
-                        <div key={field.name} className="shrink-0">
-                            {field.type === 'select' ? (
-                                 <Select dir="rtl" onValueChange={(value) => handleSpecificFilterChange(field.name, value)} value={filters.specificFilters?.[field.name] || ''}>
-                                    <SelectTrigger className="rounded-full h-9 text-xs">
-                                        <SelectValue placeholder={field.label} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {field.options?.map(option => (
-                                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            ) : (
-                                <Input
-                                    type={field.type}
-                                    placeholder={field.label}
-                                    className="rounded-full h-9 text-xs"
-                                    value={filters.specificFilters?.[field.name] || ''}
-                                    onChange={(e) => handleSpecificFilterChange(field.name, e.target.value)}
-                                />
-                            )}
-                        </div>
-                    ))}
-                    
-                    {activeFilterCount > 0 && (
-                      <Button variant="ghost" size="sm" className="text-xs rounded-full" onClick={clearSpecificFilters}>پاک کردن فیلترها ({activeFilterCount})</Button>
-                    )}
-
-                    <Separator orientation="vertical" className="h-8 mx-1" />
-
-                    {availableNeighborhoods.length > 0 && (
-                      <>
-                      <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || ''}>
-                        <SelectTrigger className="rounded-full h-9 text-xs w-auto min-w-[150px]">
-                          <SelectValue placeholder="انتخاب محله..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all-neighborhoods">همه محله‌ها</SelectItem>
-                            {availableNeighborhoods.map(n => (
-                              <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                      <Separator orientation="vertical" className="h-8 mx-1" />
-                      </>
-                    )}
-
-                    <Button
-                        variant="outline"
-                        className="rounded-full shrink-0"
-                        onClick={() => handleFilterChange('sort', filters.sort === 'newest' ? 'oldest' : 'newest')}
-                    >
-                        <ArrowUpDown className="ms-2 h-4 w-4" />
-                        {filters.sort === 'newest' ? 'جدیدترین' : 'قدیمی‌ترین'}
-                    </Button>
-                </div>
-            ) : (
-                <Sheet open={isFilterSheetOpen} onOpenChange={setIsFilterSheetOpen}>
-                    <SheetTrigger asChild>
-                         <Button variant="outline" className="w-full gap-2">
-                            <SlidersHorizontal className="h-4 w-4" />
-                            فیلترها
-                            {activeFilterCount > 0 && <Badge>{activeFilterCount}</Badge>}
-                        </Button>
-                    </SheetTrigger>
-                    <SheetContent side="bottom" className="rounded-t-2xl">
-                        <SheetHeader>
-                            <SheetTitle>فیلترها</SheetTitle>
-                        </SheetHeader>
-                        <div className="p-4">{filterControls}</div>
-                         <SheetFooter>
-                            <Button onClick={() => setIsFilterSheetOpen(false)} className="w-full">اعمال فیلترها</Button>
-                        </SheetFooter>
-                    </SheetContent>
-                </Sheet>
-            )}
+            {renderFilterBar()}
         </div>
       </div>
 
