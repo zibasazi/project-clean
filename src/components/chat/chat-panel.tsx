@@ -15,7 +15,7 @@ import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import imageCompression from 'browser-image-compression';
 import { CallModal } from '@/components/call-modal';
 import { offlineMessageQueue } from '@/lib/db';
-import { useIsOnline } from 'usehooks-ts';
+import { useIsOnline } from '@/hooks/useIsOnline';
 
 const MESSAGES_PER_PAGE = 20;
 
