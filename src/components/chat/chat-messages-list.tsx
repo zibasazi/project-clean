@@ -135,7 +135,7 @@ export function ChatMessagesList({
                 return (
                     <div key={`group-${index}`} className={cn("flex flex-col", group.isOwnMessage ? 'items-end' : 'items-start')}>
                          {group.messages.map((message, messageIndex) => {
-                            const isRead = companion ? message.readBy.includes(companion) : false;
+                            const isRead = companion ? (message.readBy || []).includes(companion) : false;
                             return (
                                 <MessageBubble
                                     key={message.id}
