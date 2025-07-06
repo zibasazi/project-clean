@@ -13,6 +13,7 @@ import { Loader2 } from 'lucide-react';
 import { collection, onSnapshot, query, orderBy, Timestamp, doc, getDocs, limit, startAfter, where } from 'firebase/firestore';
 import { db, storage } from '@/lib/firebase';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import imageCompression from 'browser-image-compression';
 
 const MESSAGES_PER_PAGE = 20;
 
@@ -132,10 +133,15 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   
   const handleSendMediaMessage = async (downloadURL: string, fileType: 'image' | 'video' | 'audio') => {
       try {
+        const textForMedia = 
+            fileType === 'image' ? '🖼️ تصویر' :
+            fileType === 'video' ? '📹 ویدیو' :
+            fileType === 'audio' ? '🎤 پیام صوتی' : 'فایل';
+
           await sendMessage({
               conversationId: conversation.id,
               senderId: currentUser.uid,
-              text: '', // Text is empty for media, caption is sent separately
+              text: textForMedia,
               type: fileType,
               mediaUrl: downloadURL,
               replyTo: null,
@@ -150,7 +156,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
    };
 
   const uploadFile = (file: File, onProgress: (progress: number) => void): Promise<string> => {
-    return new Promise((resolve, reject) => {
+    return new Promise(async (resolve, reject) => {
         const MAX_FILE_SIZE_MB = 10;
         const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
@@ -158,14 +164,36 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             return reject(new Error(`حجم فایل بیش از ${MAX_FILE_SIZE_MB} مگابایت است.`));
         }
 
+        let fileToUpload = file;
+        // Compress image files before uploading
+        if (file.type.startsWith('image/')) {
+            try {
+                const options = {
+                    maxSizeMB: 1,
+                    maxWidthOrHeight: 1920,
+                    useWebWorker: true,
+                    onProgress: (p: number) => onProgress(p / 2), // Compression is first half of progress
+                }
+                fileToUpload = await imageCompression(file, options);
+            } catch (error) {
+                console.error('Image compression error:', error);
+                // If compression fails, try uploading the original file
+            }
+        }
+
+
         const storageRef = ref(storage, `chat_media/${conversation.id}/${Date.now()}_${file.name}`);
-        const metadata = { contentType: file.type || 'application/octet-stream' };
+        const metadata = { contentType: fileToUpload.type || 'application/octet-stream' };
         
-        const uploadTask = uploadBytesResumable(storageRef, file, metadata);
+        const uploadTask = uploadBytesResumable(storageRef, fileToUpload, metadata);
 
         uploadTask.on('state_changed',
             (snapshot) => {
-                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                let progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                // If we compressed, upload is second half of progress
+                if (file.type.startsWith('image/')) {
+                    progress = 50 + (progress / 2);
+                }
                 onProgress(Math.round(progress));
             },
             (error) => {

@@ -34,7 +34,7 @@ interface Upload {
     id: string;
     file: File;
     progress: number;
-    status: 'uploading' | 'completed' | 'error';
+    status: 'uploading' | 'completed' | 'error' | 'pending';
     downloadURL: string | null;
     error?: string;
 }
@@ -95,7 +95,7 @@ const UploadPreview = ({ upload, onRemove }: { upload: Upload, onRemove: () => v
                     animate={{ opacity: 1, scale: 1 }}
                     className="absolute inset-0 bg-green-500/80 flex items-center justify-center"
                  >
-                    <X className="w-8 h-8 text-white" style={{ transform: 'rotate(45deg) scale(1.5)', strokeWidth: 3 }} />
+                    <Check className="w-8 h-8 text-white" style={{ strokeWidth: 3 }} />
                  </motion.div>
               )}
              </AnimatePresence>
@@ -109,7 +109,7 @@ const UploadPreview = ({ upload, onRemove }: { upload: Upload, onRemove: () => v
 
 interface ChatInputProps {
   onSendMessage: (text: string, replyTo: Message | null) => Promise<void>;
-  onSendMedia: (downloadURL: string, fileType: 'image' | 'video' | 'audio', caption?: string) => Promise<void>;
+  onSendMedia: (downloadURL: string, fileType: 'image' | 'video' | 'audio') => Promise<void>;
   uploadFile: (file: File, onProgress: (progress: number) => void) => Promise<string>;
   onTyping: (isTyping: boolean) => void;
   replyTo: Message | null;
@@ -154,29 +154,45 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
     onTyping(false);
     debouncedSetTyping.cancel();
 
-    // Text only message
-    if (value.trim() && uploads.length === 0) {
-      await onSendMessage(value, replyTo);
-      setValue('');
-      onClearReply();
-      return;
+    const caption = value.trim();
+
+    // Start uploading all pending files
+    const uploadPromises = uploads
+        .filter(u => u.status === 'pending')
+        .map(upload => {
+            setUploads(prev => prev.map(u => u.id === upload.id ? {...u, status: 'uploading'} : u));
+            return uploadFile(upload.file, (progress) => {
+                setUploads(prev => prev.map(u => u.id === upload.id ? {...u, progress} : u));
+            })
+            .then(downloadURL => {
+                setUploads(prev => prev.map(u => u.id === upload.id ? {...u, status: 'completed', downloadURL} : u));
+                return { ...upload, downloadURL, status: 'completed' as const };
+            })
+            .catch(error => {
+                setUploads(prev => prev.map(u => u.id === upload.id ? {...u, status: 'error', error: error.message || "آپلود ناموفق بود"} : u));
+                return { ...upload, status: 'error' as const, error: error.message };
+            });
+        });
+
+    const results = await Promise.all(uploadPromises);
+
+    // After all uploads are attempted, send the successful ones
+    for (const result of results) {
+        if (result.status === 'completed' && result.downloadURL) {
+            const fileType = result.file.type.split('/')[0] as 'image' | 'video' | 'audio';
+            await onSendMedia(result.downloadURL, fileType);
+        }
     }
     
-    // Media message
-    if (uploads.length > 0 && uploads.every(u => u.status === 'completed')) {
-      const caption = value.trim();
-      const uploadsToSend = [...uploads];
-
-      setUploads([]);
-      setValue('');
-
-      for (const upload of uploadsToSend) {
-        if (upload.downloadURL) {
-            const fileType = upload.file.type.split('/')[0] as 'image' | 'video' | 'audio';
-            await onSendMedia(upload.downloadURL, fileType, caption);
-        }
-      }
+    // Send caption if it exists
+    if (caption) {
+      await onSendMessage(caption, null); // Replies are cleared when attaching files
     }
+
+    // Clear UI after sending
+    setUploads([]);
+    setValue('');
+    onClearReply();
   };
   
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -195,24 +211,11 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
             id: `upload-${file.name}-${Date.now()}`,
             file,
             progress: 0,
-            status: 'uploading' as const,
+            status: 'pending' as const,
             downloadURL: null,
         }));
         
         setUploads(prev => [...prev, ...newUploads]);
-
-        newUploads.forEach(upload => {
-            uploadFile(upload.file, (progress) => {
-                setUploads(prev => prev.map(u => u.id === upload.id ? {...u, progress} : u));
-            })
-            .then(downloadURL => {
-                setUploads(prev => prev.map(u => u.id === upload.id ? {...u, status: 'completed', progress: 100, downloadURL} : u));
-            })
-            .catch(error => {
-                console.error("Upload failed in chat-input:", error);
-                setUploads(prev => prev.map(u => u.id === upload.id ? {...u, status: 'error', error: error.message || "آپلود ناموفق بود"} : u));
-            });
-        });
     }
     if (e.target) e.target.value = '';
   };
@@ -252,11 +255,26 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
         mediaRecorderRef.current.onstop = async () => {
             const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
             cleanupRecording();
+            
+            const tempUploadId = `audio-${Date.now()}`;
+            const tempUpload: Upload = {
+                id: tempUploadId,
+                file: new File([audioBlob], "voice_message.webm", { type: 'audio/webm' }),
+                status: 'uploading',
+                progress: 0,
+                downloadURL: null,
+            };
+            setUploads([tempUpload]);
+
             try {
-                const url = await uploadFile(audioBlob as File, () => {});
+                const url = await uploadFile(tempUpload.file, (progress) => {
+                    setUploads(prev => prev.map(u => u.id === tempUploadId ? {...u, progress} : u));
+                });
                 await onSendMedia(url, 'audio');
+                setUploads([]); // Clear after successful send
             } catch (err: any) {
                 toast({ title: "خطا در ارسال صدا", description: err.message, variant: "destructive" });
+                 setUploads(prev => prev.map(u => u.id === tempUploadId ? {...u, status: 'error', error: err.message} : u));
             }
         };
         mediaRecorderRef.current.stop();
@@ -336,7 +354,7 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
                         value={value}
                         onKeyDown={handleKeyDown}
                         onChange={handleTextChange}
-                        placeholder="پیام..."
+                        placeholder={uploads.length > 0 ? "افزودن کپشن..." : "پیام..."}
                         className="min-h-0 h-10 resize-none border-0 bg-background p-2 pr-10 shadow-none focus-visible:ring-1 focus-visible:ring-ring rounded-full"
                         aria-label="کادر نوشتن پیام"
                         rows={1}
@@ -356,7 +374,7 @@ export function ChatInput({ onSendMessage, onSendMedia, uploadFile, onTyping, re
                     </Popover>
                  </div>
 
-                {value.trim() === '' && uploads.length === 0 ? (
+                {uploads.length === 0 ? (
                   <>
                      <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,video/*,audio/*" multiple />
                      <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل"><Paperclip className="size-5" /></Button>
