@@ -60,11 +60,12 @@ export default function ChatLayout({
             : "bg-background"
     )}>
       {isWidget && !selectedConversation && <WidgetHeader />}
-      <div className={cn("flex flex-1 overflow-hidden", isWidget ? "" : "h-full")}>
+      
+      <div className={cn("flex flex-1 relative overflow-hidden", isWidget ? "" : "h-full")}>
         <aside
           className={cn(
-            'h-full w-full flex-shrink-0 flex-col bg-muted/30 md:w-[340px] md:border-l',
-            selectedConversation ? 'hidden md:flex' : 'flex'
+            'absolute inset-0 z-10 w-full flex-shrink-0 flex-col bg-muted/30 transition-transform duration-300 ease-in-out md:static md:z-auto md:h-full md:w-[340px] md:translate-x-0 md:border-l flex',
+            selectedConversation ? '-translate-x-full md:hidden' : 'translate-x-0 md:flex'
           )}
         >
           <ChatList
@@ -79,8 +80,8 @@ export default function ChatLayout({
 
         <section
           className={cn(
-            'flex-1 bg-card',
-            selectedConversation ? 'flex flex-col' : 'hidden md:flex flex-col'
+            'absolute inset-0 z-20 w-full flex-1 flex-col bg-card transition-transform duration-300 ease-in-out md:static md:z-auto md:translate-x-0',
+            selectedConversation ? 'translate-x-0' : 'translate-x-full md:flex'
           )}
         >
           {selectedConversation ? (
