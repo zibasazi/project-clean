@@ -64,8 +64,9 @@ export default function ChatLayout({
       <div className={cn("flex flex-1 relative overflow-hidden", isWidget ? "" : "h-full")}>
         <aside
           className={cn(
-            'absolute inset-0 z-10 w-full flex-shrink-0 flex-col bg-muted/30 transition-transform duration-300 ease-in-out md:static md:z-auto md:h-full md:w-[340px] md:translate-x-0 md:border-l flex',
-            selectedConversation ? '-translate-x-full md:hidden' : 'translate-x-0 md:flex'
+            'h-full flex-shrink-0 flex-col bg-muted/30 md:border-l md:w-[340px] transition-transform duration-300 ease-in-out',
+            'absolute inset-0 z-10 w-full flex md:static',
+            selectedConversation ? '-translate-x-full md:translate-x-0' : 'translate-x-0'
           )}
         >
           <ChatList
@@ -80,8 +81,9 @@ export default function ChatLayout({
 
         <section
           className={cn(
-            'absolute inset-0 z-20 w-full flex-1 flex-col bg-card transition-transform duration-300 ease-in-out md:static md:z-auto md:translate-x-0',
-            selectedConversation ? 'translate-x-0' : 'translate-x-full md:flex'
+            'flex h-full flex-1 flex-col bg-card transition-transform duration-300 ease-in-out',
+            'absolute inset-0 z-20 w-full md:static',
+            selectedConversation ? 'translate-x-0' : 'translate-x-full md:translate-x-0'
           )}
         >
           {selectedConversation ? (
@@ -92,13 +94,11 @@ export default function ChatLayout({
               onBack={() => onConversationSelect(null)}
             />
           ) : (
-            isWidget ? null : (
-              <div className="h-full flex-col items-center justify-center bg-card text-muted-foreground hidden md:flex">
+            <div className="h-full hidden flex-col items-center justify-center bg-card text-muted-foreground md:flex">
                 <MessageSquare className="w-16 h-16 text-muted-foreground/30 mb-4" />
                 <p className="text-lg font-semibold">یک گفتگو را انتخاب کنید</p>
                 <p className="text-sm mt-1">برای شروع، روی یکی از چت‌های موجود کلیک کنید.</p>
-              </div>
-            )
+            </div>
           )}
         </section>
       </div>
