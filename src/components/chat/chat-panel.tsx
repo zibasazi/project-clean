@@ -2,20 +2,30 @@
 'use client';
 
 import * as React from 'react';
-import type { Conversation, Message, Upload } from '@/lib/chat-types';
+import type { Conversation, Message, Upload, Call } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
-import { sendMessage, setTypingStatus } from '@/app/actions';
+import { sendMessage, setTypingStatus, createCallOffer, answerCall, addIceCandidate, hangUp } from '@/app/actions';
 import { ChatHeader } from './chat-header';
 import { ChatMessagesList } from './chat-messages-list';
 import { ChatInput } from './chat-input';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { collection, onSnapshot, query, orderBy, Timestamp, doc, getDocs, limit, startAfter } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, Timestamp, doc, getDocs, limit, startAfter, where } from 'firebase/firestore';
 import { db, storage } from '@/lib/firebase';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import imageCompression from 'browser-image-compression';
+import { CallModal } from '@/components/call-modal';
 
 const MESSAGES_PER_PAGE = 20;
+
+const servers = {
+    iceServers: [
+        {
+            urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'],
+        },
+    ],
+    iceCandidatePoolSize: 10,
+};
 
 interface ChatPanelProps {
   conversation: Conversation;
@@ -36,6 +46,13 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
   const [uploads, setUploads] = React.useState<Upload[]>([]);
 
+  // --- Call State ---
+  const peerConnectionRef = React.useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = React.useRef<MediaStream | null>(null);
+  const remoteStreamRef = React.useRef<MediaStream | null>(null);
+  const [callData, setCallData] = React.useState<Call | null>(null);
+  const [isMuted, setIsMuted] = React.useState(false);
+  
   // Listener for real-time messages
   React.useEffect(() => {
     if (!conversation.id) {
@@ -85,6 +102,63 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     return () => unsub();
   }, [conversation.id, companionId]);
 
+   // Listener for incoming calls
+    React.useEffect(() => {
+        const q = query(
+            collection(db, 'calls'),
+            where('calleeId', '==', currentUser.uid),
+            where('conversationId', '==', conversation.id),
+            where('status', '==', 'ringing')
+        );
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            if (!snapshot.empty) {
+                const incomingCallDoc = snapshot.docs[0];
+                setCallData({ id: incomingCallDoc.id, ...incomingCallDoc.data() } as Call);
+            }
+        });
+
+        return () => unsubscribe();
+    }, [currentUser.uid, conversation.id]);
+
+    // Listener for active call state changes
+    React.useEffect(() => {
+        if (!callData?.id) return;
+
+        const unsubscribe = onSnapshot(doc(db, 'calls', callData.id), async (callDoc) => {
+            const updatedCallData = { id: callDoc.id, ...callDoc.data() } as Call;
+            setCallData(updatedCallData);
+
+            if (!peerConnectionRef.current) return;
+            
+            // If we have an answer, set remote description
+            if (updatedCallData.answer && !peerConnectionRef.current.currentRemoteDescription) {
+                await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(updatedCallData.answer));
+            }
+            
+            // If call has ended, clean up
+            if (updatedCallData.status === 'ended') {
+                handleHangUp();
+            }
+        });
+        
+        // Listen for ICE candidates from the other user
+        const candidatesCollection = collection(db, `calls/${callData.id}/${callData.callerId === currentUser.uid ? 'callee' : 'caller'}Candidates`);
+        const unsubCandidates = onSnapshot(candidatesCollection, (snapshot) => {
+            snapshot.docChanges().forEach((change) => {
+                if (change.type === 'added') {
+                    const candidate = new RTCIceCandidate(change.doc.data());
+                    peerConnectionRef.current?.addIceCandidate(candidate);
+                }
+            });
+        });
+
+        return () => {
+            unsubscribe();
+            unsubCandidates();
+        };
+
+    }, [callData?.id, currentUser.uid, callData?.callerId]);
 
   const loadMoreMessages = async () => {
     if (!hasMoreMessages || !lastMessageDoc) return;
@@ -242,6 +316,91 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     setUploads(prev => prev.filter(u => u.id !== uploadId));
   };
 
+
+  // --- Call Handlers ---
+  const initializePeerConnection = async () => {
+        const pc = new RTCPeerConnection(servers);
+        peerConnectionRef.current = pc;
+        
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        localStreamRef.current = stream;
+        stream.getTracks().forEach(track => pc.addTrack(track, stream));
+
+        const remote = new MediaStream();
+        remoteStreamRef.current = remote;
+        pc.ontrack = (event) => {
+            event.streams[0].getTracks().forEach(track => remote.addTrack(track));
+        };
+
+        return pc;
+  }
+
+  const handleStartCall = async () => {
+    if (!companionId) return;
+
+    const pc = await initializePeerConnection();
+    
+    pc.onicecandidate = async (event) => {
+      if (event.candidate) {
+        await addIceCandidate(callData!.id, event.candidate.toJSON(), 'caller');
+      }
+    };
+    
+    const offerDescription = await pc.createOffer();
+    await pc.setLocalDescription(offerDescription);
+
+    const callId = await createCallOffer(currentUser.uid, companionId, conversation.id, {
+        type: offerDescription.type,
+        sdp: offerDescription.sdp,
+    });
+
+    setCallData({ id: callId, callerId: currentUser.uid, calleeId: companionId, status: 'calling', conversationId: conversation.id });
+  };
+  
+  const handleAnswerCall = async () => {
+    if (!callData?.offer) return;
+
+    const pc = await initializePeerConnection();
+
+    pc.onicecandidate = async (event) => {
+      if (event.candidate) {
+        await addIceCandidate(callData.id, event.candidate.toJSON(), 'callee');
+      }
+    };
+
+    await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
+    const answerDescription = await pc.createAnswer();
+    await pc.setLocalDescription(answerDescription);
+
+    await answerCall(callData.id, {
+        type: answerDescription.type,
+        sdp: answerDescription.sdp,
+    });
+  };
+
+  const handleHangUp = () => {
+    if (callData?.id) {
+        hangUp(callData.id);
+    }
+    localStreamRef.current?.getTracks().forEach(track => track.stop());
+    peerConnectionRef.current?.close();
+    peerConnectionRef.current = null;
+    localStreamRef.current = null;
+    remoteStreamRef.current = null;
+    setCallData(null);
+    setIsMuted(false);
+  };
+
+  const handleToggleMute = () => {
+    if (localStreamRef.current) {
+        localStreamRef.current.getAudioTracks().forEach(track => {
+            track.enabled = !track.enabled;
+        });
+        setIsMuted(prev => !prev);
+    }
+  };
+
+
   if(loading) {
      return (
       <div className="flex flex-col h-full items-center justify-center bg-card">
@@ -252,29 +411,42 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   }
 
   return (
-    <div className="flex flex-col h-full bg-card">
-      <ChatHeader 
-        conversation={conversation} 
-        isCompanionTyping={isCompanionTyping}
-        onBack={onBack} 
+    <>
+      <div className="flex flex-col h-full bg-card">
+        <ChatHeader 
+          conversation={conversation} 
+          isCompanionTyping={isCompanionTyping}
+          onBack={onBack}
+          onStartCall={handleStartCall}
+          isCallInProgress={!!callData && callData.status !== 'ended'}
+        />
+        <ChatMessagesList
+          messages={messages}
+          conversation={conversation}
+          currentUser={currentUser}
+          loading={loading && messages.length === 0}
+          hasMore={hasMoreMessages}
+          onLoadMore={loadMoreMessages}
+        />
+        <ChatInput
+          onSendMessage={handleSendMessage}
+          onSend={handleSend}
+          onTyping={handleTyping}
+          replyTo={replyTo}
+          onClearReply={() => setReplyTo(null)}
+          uploads={uploads}
+          onRemoveUpload={handleRemoveUpload}
+        />
+      </div>
+      <CallModal
+        callData={callData}
+        companion={conversation.companion}
+        onAnswer={handleAnswerCall}
+        onHangUp={handleHangUp}
+        isMuted={isMuted}
+        onToggleMute={handleToggleMute}
+        remoteStream={remoteStreamRef.current}
       />
-      <ChatMessagesList
-        messages={messages}
-        conversation={conversation}
-        currentUser={currentUser}
-        loading={loading && messages.length === 0}
-        hasMore={hasMoreMessages}
-        onLoadMore={loadMoreMessages}
-      />
-      <ChatInput
-        onSendMessage={handleSendMessage}
-        onSend={handleSend}
-        onTyping={handleTyping}
-        replyTo={replyTo}
-        onClearReply={() => setReplyTo(null)}
-        uploads={uploads}
-        onRemoveUpload={handleRemoveUpload}
-      />
-    </div>
+    </>
   );
 }

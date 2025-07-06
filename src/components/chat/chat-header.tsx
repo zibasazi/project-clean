@@ -9,21 +9,24 @@ import type { Conversation } from '@/lib/chat-types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 interface ChatHeaderProps {
   conversation: Conversation;
   isCompanionTyping: boolean;
   onBack?: () => void;
+  onStartCall: () => void;
+  isCallInProgress: boolean;
 }
 
-export function ChatHeader({ conversation, isCompanionTyping, onBack }: ChatHeaderProps) {
+export function ChatHeader({ conversation, isCompanionTyping, onBack, onStartCall, isCallInProgress }: ChatHeaderProps) {
   const { toast } = useToast();
   const { companion } = conversation;
 
-  const handleFeatureClick = () => {
+  const handleVideoFeatureClick = () => {
     toast({
       title: 'در حال توسعه',
-      description: 'این قابلیت به زودی اضافه خواهد شد.',
+      description: 'قابلیت تماس تصویری به زودی اضافه خواهد شد.',
     });
   };
   
@@ -73,13 +76,20 @@ export function ChatHeader({ conversation, isCompanionTyping, onBack }: ChatHead
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" onClick={handleFeatureClick} aria-label="تماس صوتی">
-          <Phone className="h-5 w-5 text-muted-foreground" />
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          onClick={onStartCall} 
+          aria-label="تماس صوتی"
+          disabled={isCallInProgress}
+          className={cn(isCallInProgress && 'text-primary animate-pulse')}
+        >
+          <Phone className="h-5 w-5" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={handleFeatureClick} aria-label="تماس تصویری">
+        <Button variant="ghost" size="icon" onClick={handleVideoFeatureClick} aria-label="تماس تصویری">
           <Video className="h-5 w-5 text-muted-foreground" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={handleFeatureClick} aria-label="گزینه‌های بیشتر">
+        <Button variant="ghost" size="icon" onClick={handleVideoFeatureClick} aria-label="گزینه‌های بیشتر">
           <MoreVertical className="h-5 w-5 text-muted-foreground" />
         </Button>
       </div>

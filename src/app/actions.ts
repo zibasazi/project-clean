@@ -27,7 +27,7 @@ import {
 import { db } from '@/lib/firebase';
 import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
 import { z } from 'zod';
-import type { Category, Province, City, ThemeSettings } from '@/lib/constants';
+import type { Category, Province, City, ThemeSettings, Call } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
 
 const PAGE_SIZE = 15;
@@ -1817,5 +1817,69 @@ export async function updateThemeSettings(settings: ThemeSettings): Promise<void
             throw new Error("اتصال به سرور برقرار نشد.");
         }
         throw new Error("مشکلی در ذخیره تنظیمات پیش آمد.");
+    }
+}
+
+
+// --- WebRTC Call Actions ---
+
+const callsCollection = collection(db, 'calls');
+
+export async function createCallOffer(callerId: string, calleeId: string, conversationId: string, offer: any): Promise<string> {
+    try {
+        const callDocRef = await addDoc(callsCollection, {
+            callerId,
+            calleeId,
+            conversationId,
+            offer,
+            status: 'ringing',
+            createdAt: serverTimestamp(),
+        });
+
+        // Initialize sub-collections for ICE candidates
+        await addDoc(collection(db, `calls/${callDocRef.id}/callerCandidates`), {});
+        await addDoc(collection(db, `calls/${callDocRef.id}/calleeCandidates`), {});
+
+        return callDocRef.id;
+    } catch (error) {
+        console.error('Error creating call offer:', error);
+        throw new Error('مشکلی در ایجاد تماس پیش آمد.');
+    }
+}
+
+export async function answerCall(callId: string, answer: any): Promise<void> {
+    try {
+        const callDocRef = doc(db, 'calls', callId);
+        await updateDoc(callDocRef, { answer, status: 'connected' });
+    } catch (error) {
+        console.error('Error answering call:', error);
+        throw new Error('مشکلی در پاسخ به تماس پیش آمد.');
+    }
+}
+
+export async function addIceCandidate(callId: string, candidate: any, userType: 'caller' | 'callee'): Promise<void> {
+    try {
+        const candidatesCollection = collection(db, `calls/${callId}/${userType}Candidates`);
+        await addDoc(candidatesCollection, candidate);
+    } catch (error) {
+        console.error(`Error adding ${userType} ICE candidate:`, error);
+        // This is often a non-critical error, so we don't throw to the user
+    }
+}
+
+export async function hangUp(callId: string): Promise<void> {
+    try {
+        const callDocRef = doc(db, 'calls', callId);
+        const callDoc = await getDoc(callDocRef);
+        if (callDoc.exists()) {
+            await updateDoc(callDocRef, { status: 'ended' });
+            // Optionally, delete after a timeout to ensure all clients get the 'ended' status
+            setTimeout(async () => {
+                await deleteDoc(callDocRef);
+            }, 5000); 
+        }
+    } catch (error) {
+        console.error('Error hanging up call:', error);
+        // This is a cleanup operation, so we don't throw to the user
     }
 }

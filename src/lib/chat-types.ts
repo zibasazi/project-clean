@@ -48,3 +48,15 @@ export interface Upload {
     downloadURL: string | null;
     error?: string;
 }
+
+
+export interface Call {
+  id: string;
+  callerId: string;
+  calleeId: string;
+  conversationId: string;
+  status: 'ringing' | 'connected' | 'ended' | 'declined' | 'missed' | 'calling';
+  offer?: any;
+  answer?: any;
+  createdAt?: any; // Should be a Timestamp
+}

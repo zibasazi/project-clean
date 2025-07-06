@@ -41,3 +41,13 @@ export type ThemeSettings = {
     background?: string;
     accent?: string;
 };
+
+export interface Call {
+  id: string;
+  callerId: string;
+  calleeId: string;
+  conversationId: string;
+  status: 'ringing' | 'connected' | 'ended' | 'declined' | 'missed' | 'calling';
+  offer?: RTCSessionDescriptionInit;
+  answer?: RTCSessionDescriptionInit;
+}
