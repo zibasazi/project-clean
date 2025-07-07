@@ -13,6 +13,7 @@ import imageCompression from 'browser-image-compression';
 
 type UploaderOptions = {
   file: File;
+  conversationId: string;
   onProgress: (progress: number) => void;
   onComplete: (url: string) => void;
   onError: (error: string) => void;
@@ -21,22 +22,20 @@ type UploaderOptions = {
 export function useUploader() {
     const [uploadTask, setUploadTask] = useState<UploadTask | null>(null);
 
-    const startUpload = async ({ file, onProgress, onComplete, onError }: UploaderOptions) => {
+    const startUpload = async ({ file, conversationId, onProgress, onComplete, onError }: UploaderOptions) => {
         let fileToUpload = file;
 
         // --- File Size Validation ---
         const MAX_IMAGE_SIZE_MB = 20;
         const MAX_VIDEO_SIZE_MB = 100;
         const MAX_AUDIO_SIZE_MB = 10;
-        const MAX_OTHER_SIZE_MB = 25;
         const fileSizeMB = file.size / 1024 / 1024;
         const fileType = file.type.split('/')[0];
 
         if (fileType === 'image' && fileSizeMB > MAX_IMAGE_SIZE_MB) return onError(`حجم عکس (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_IMAGE_SIZE_MB}MB) است.`);
         if (fileType === 'video' && fileSizeMB > MAX_VIDEO_SIZE_MB) return onError(`حجم ویدیو (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_VIDEO_SIZE_MB}MB) است.`);
         if (fileType === 'audio' && fileSizeMB > MAX_AUDIO_SIZE_MB) return onError(`حجم فایل صوتی (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_AUDIO_SIZE_MB}MB) است.`);
-        if (!['image', 'video', 'audio'].includes(fileType) && fileSizeMB > MAX_OTHER_SIZE_MB) return onError(`حجم فایل (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_OTHER_SIZE_MB}MB) است.`);
-
+        
         // --- Image Compression ---
         if (file.type.startsWith('image/')) {
             try {
@@ -46,8 +45,9 @@ export function useUploader() {
                 console.warn("Could not compress image, uploading original.", compressionError);
             }
         }
-
-        const path = `chat_media/${Date.now()}-${fileToUpload.name}`;
+        
+        const uniqueFileName = `${Date.now()}-${fileToUpload.name.replace(/\s/g, '_')}`;
+        const path = `conversations/${conversationId}/media/${uniqueFileName}`;
         const storageRef = ref(storage, path);
         const task = uploadBytesResumable(storageRef, fileToUpload, { contentType: fileToUpload.type });
         setUploadTask(task);
@@ -59,9 +59,10 @@ export function useUploader() {
                 console.error('Upload error in hook:', err);
                 let errorMessage = 'آپلود فایل با خطا مواجه شد.';
                 switch (err.code) {
-                    case 'storage/unauthorized': errorMessage = 'شما اجازه آپلود این فایل را ندارید.'; break;
-                    case 'storage/canceled': return; // Don't show error for intentional cancellations
+                    case 'storage/unauthorized': errorMessage = 'شما اجازه آپلود فایل در این گفتگو را ندارید.'; break;
+                    case 'storage/canceled': return; 
                     case 'storage/unknown': errorMessage = 'یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.'; break;
+                    case 'storage/retry-limit-exceeded': errorMessage = 'زمان زیادی برای آپلود سپری شد. اتصال خود را بررسی و دوباره تلاش کنید.'; break;
                 }
                 onError(errorMessage);
             },

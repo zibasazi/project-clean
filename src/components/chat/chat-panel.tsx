@@ -53,7 +53,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const peerConnectionRef = React.useRef<RTCPeerConnection | null>(null);
   const localStreamRef = React.useRef<MediaStream | null>(null);
   const remoteStreamRef = React.useRef<MediaStream | null>(null);
-  const [callData, setCallData] = React.useState<Call | null>(null);
+  const [callData, setCallData] = React.useState<any | null>(null);
   const [isMuted, setIsMuted] = React.useState(false);
   
   // Listener for real-time messages
@@ -117,7 +117,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         const unsubscribe = onSnapshot(q, (snapshot) => {
             if (!snapshot.empty) {
                 const incomingCallDoc = snapshot.docs[0];
-                setCallData({ id: incomingCallDoc.id, ...incomingCallDoc.data() } as Call);
+                setCallData({ id: incomingCallDoc.id, ...incomingCallDoc.data() } as any);
             }
         });
 
@@ -129,7 +129,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         if (!callData?.id) return;
 
         const unsubscribe = onSnapshot(doc(db, 'calls', callData.id), async (callDoc) => {
-            const updatedCallData = { id: callDoc.id, ...callDoc.data() } as Call;
+            const updatedCallData = { id: callDoc.id, ...callDoc.data() } as any;
             setCallData(updatedCallData);
 
             if (!peerConnectionRef.current) return;
@@ -399,8 +399,8 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                     replyTo={replyTo}
                     onClearReply={() => setReplyTo(null)}
                     uploads={uploads}
+                    conversationId={conversation.id}
                     onUploadComplete={handleUploadComplete}
-                    setUploads={setUploads}
                 />
             </div>
             <CallModal

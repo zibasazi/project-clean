@@ -15,45 +15,48 @@ interface UploadItemProps {
     upload: Upload;
     setUploads: React.Dispatch<React.SetStateAction<Upload[]>>;
     onUploadComplete: (uploadId: string, downloadURL: string, file: File) => void;
+    conversationId: string;
 }
 
-export const UploadItem = ({ upload, setUploads, onUploadComplete }: UploadItemProps) => {
+export const UploadItem = ({ upload, setUploads, onUploadComplete, conversationId }: UploadItemProps) => {
     const { toast } = useToast();
     const [localUrl, setLocalUrl] = React.useState<string | null>(null);
     const uploader = useUploader();
 
+    const handleProgress = React.useCallback((progress: number) => {
+        setUploads(prev => prev.map(u => u.id === upload.id ? { ...u, progress, status: 'uploading' } : u));
+    }, [setUploads, upload.id]);
+
+    const handleComplete = React.useCallback((downloadURL: string) => {
+        onUploadComplete(upload.id, downloadURL, upload.file);
+    }, [onUploadComplete, upload.id, upload.file]);
+
+    const handleError = React.useCallback((error: string) => {
+        setUploads(prev => prev.map(u => u.id === upload.id ? { ...u, status: 'error', error } : u));
+        toast({ title: "خطا در آپلود", description: error, variant: "destructive" });
+    }, [setUploads, toast, upload.id]);
+
+
     React.useEffect(() => {
-        // Create a local URL for previewing the file
         const url = URL.createObjectURL(upload.file);
         setLocalUrl(url);
 
-        return () => URL.revokeObjectURL(url);
-    }, [upload.file]);
-
-    const handleProgress = (progress: number) => {
-        setUploads(prev => prev.map(u => u.id === upload.id ? { ...u, progress, status: 'uploading' } : u));
-    };
-
-    const handleComplete = (downloadURL: string) => {
-        onUploadComplete(upload.id, downloadURL, upload.file);
-    };
-
-    const handleError = (error: string) => {
-        setUploads(prev => prev.map(u => u.id === upload.id ? { ...u, status: 'error', error } : u));
-        toast({ title: "خطا در آپلود", description: error, variant: "destructive" });
-    };
-
-    React.useEffect(() => {
         if (upload.status === 'pending') {
             uploader.startUpload({
                 file: upload.file,
+                conversationId: conversationId,
                 onProgress: handleProgress,
                 onComplete: handleComplete,
                 onError: handleError,
             });
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [upload.status, upload.file, upload.id]);
+        
+        return () => {
+            URL.revokeObjectURL(url);
+            uploader.cancel();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [upload.id]); // This effect should only run once per upload item.
 
     const handleRemove = () => {
         uploader.cancel();

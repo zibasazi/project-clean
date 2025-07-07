@@ -7,16 +7,12 @@ import { Paperclip, Mic, Send, X, File as FileIcon, Image as ImageIcon, Video as
 import type { Message, Upload } from '@/lib/chat-types';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Textarea } from '../ui/textarea';
-import Image from 'next/image';
 import { ScrollArea } from '../ui/scroll-area';
-import { Progress } from '../ui/progress';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import EmojiPicker, { Theme as EmojiTheme, EmojiStyle } from 'emoji-picker-react';
 import { useTheme } from 'next-themes';
 import { useDebounceCallback } from 'usehooks-ts';
-import { useToast } from '@/hooks/use-toast';
 import { UploadItem } from './upload-item';
-
 
 interface ChatInputProps {
   onSendMessage: (text: string, replyTo: Message | null) => Promise<void>;
@@ -26,7 +22,7 @@ interface ChatInputProps {
   onClearReply: () => void;
   uploads: Upload[];
   onUploadComplete: (uploadId: string, downloadURL: string, file: File) => void;
-  setUploads: React.Dispatch<React.SetStateAction<Upload[]>>;
+  conversationId: string;
 }
 
 export function ChatInput({ 
@@ -36,20 +32,24 @@ export function ChatInput({
     replyTo, 
     onClearReply, 
     uploads, 
-    onUploadComplete, 
-    setUploads 
+    onUploadComplete,
+    conversationId
 }: ChatInputProps) {
   const [value, setValue] = React.useState('');
   const [isRecording, setIsRecording] = React.useState(false); // This can be enhanced later.
+  const [uploadsState, setUploadsState] = React.useState<Upload[]>([]);
   
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   
-  const { toast } = useToast();
   const { resolvedTheme } = useTheme();
 
   const debouncedSetTyping = useDebounceCallback(onTyping, 2000);
   
+  React.useEffect(() => {
+    setUploadsState(uploads);
+  }, [uploads]);
+
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setValue(e.target.value);
     onTyping(true);
@@ -96,7 +96,7 @@ export function ChatInput({
   return (
     <div className="flex flex-col border-t bg-muted/30 text-card-foreground">
         <AnimatePresence>
-            {uploads.length > 0 && (
+            {uploadsState.length > 0 && (
                 <motion.div 
                     key="attachment-view"
                     className="flex flex-col border-b"
@@ -108,12 +108,13 @@ export function ChatInput({
                     <div className="p-3">
                         <ScrollArea className="w-full whitespace-nowrap">
                             <div className="flex gap-3 pb-2">
-                                {uploads.map((upload) => (
+                                {uploadsState.map((upload) => (
                                     <UploadItem 
                                         key={upload.id} 
                                         upload={upload} 
-                                        setUploads={setUploads}
+                                        setUploads={setUploadsState}
                                         onUploadComplete={onUploadComplete}
+                                        conversationId={conversationId}
                                     />
                                 ))}
                             </div>
