@@ -10,12 +10,12 @@
 
     /* For Glasmorphism, card background is semi-transparent white */
     --card-rgb: 255 255 255; /* Pure White */
-    --card: hsla(0 0% 100% / 0.85); /* Increased opacity for readability */
+    --card: hsla(0 0% 100% / 0.95); /* Increased opacity for readability */
     --card-foreground: 222 43% 11%; /* Same as main foreground */
 
     /* For Glasmorphism, popover background is semi-transparent */
     --popover-rgb: 240 248 255; /* Base color like background, but with alpha */
-    --popover: hsla(208 100% 97% / 0.9); /* Increased opacity for readability */
+    --popover: hsla(208 100% 97% / 0.98); /* Increased opacity for readability */
     --popover-foreground: 222 43% 11%;
 
     --primary: 220 79% 66%; /* PRD: Muted Blue #6495ED */
@@ -67,11 +67,11 @@
 
     /* For Glasmorphism in dark mode */
     --card-rgb: 30 35 46; /* Base for HSL(210 20% 14%) */
-    --card: hsla(210 20% 14% / 0.5); /* Dark semi-transparent card with more transparency */
+    --card: hsla(210 20% 14% / 0.85); /* Dark semi-transparent card with more transparency */
     --card-foreground: 208 100% 97%;
 
     --popover-rgb: 20 23 30; /* Base for HSL(210 20% 10%) */
-    --popover: hsla(210 20% 10% / 0.5); /* Dark semi-transparent popover with more transparency */
+    --popover: hsla(210 20% 10% / 0.85); /* Dark semi-transparent popover with more transparency */
     --popover-foreground: 208 100% 97%;
 
     --primary: 220 79% 66%; /* PRD Dark: Muted Blue */
