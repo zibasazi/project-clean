@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import type { Conversation, Message, Upload, Call } from '@/lib/chat-types';
+import type { Conversation, Message, Upload } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { sendMessage, setTypingStatus, createCallOffer, answerCall, addIceCandidate, hangUp } from '@/app/actions';
 import { ChatHeader } from './chat-header';
@@ -15,7 +15,8 @@ import { db } from '@/lib/firebase';
 import { CallModal } from '@/components/call-modal';
 import { offlineMessageQueue } from '@/lib/db';
 import { useIsOnline } from '@/hooks/useIsOnline';
-import { startUpload } from '@/hooks/useUploader';
+import { UploadItem } from './upload-item';
+
 
 const MESSAGES_PER_PAGE = 20;
 
@@ -47,7 +48,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const companionId = conversation.participants.find(p => p !== currentUser.uid);
 
   const [uploads, setUploads] = React.useState<Upload[]>([]);
-  const uploadCancelers = React.useRef<Record<string, () => void>>({});
 
   // --- Call State ---
   const peerConnectionRef = React.useRef<RTCPeerConnection | null>(null);
@@ -216,110 +216,70 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   }, [currentUser.uid, conversation.id, conversation.companion, isOnline, toast]);
 
 
-  const handleUploadProgress = React.useCallback((uploadId: string, progress: number) => {
-    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, progress, status: 'uploading' } : u));
-  }, []);
-  
-  const handleUploadError = React.useCallback((uploadId: string, error: string) => {
-    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'error', error } : u));
-    toast({ title: "خطا در آپلود", description: error, variant: "destructive" });
-  }, [toast]);
-  
-  const handleUploadComplete = React.useCallback((uploadId: string, downloadURL: string, file: File) => {
-    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'completed' as const, downloadURL } : u));
-    
-    const fileType = file.type.split('/')[0] as 'image' | 'video' | 'audio';
-    const textForMedia =
-        fileType === 'image' ? `🖼️ تصویر: ${file.name}` :
-        fileType === 'video' ? `📹 ویدیو: ${file.name}` :
-        fileType === 'audio' ? `🎤 پیام صوتی: ${file.name}` : `فایل: ${file.name}`;
-    
-    handleSendMessage(textForMedia, null, { type: fileType, url: downloadURL });
-  }, [handleSendMessage]);
+    const handleUploadComplete = React.useCallback((uploadId: string, downloadURL: string, file: File) => {
+        setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'completed' as const, downloadURL } : u));
+        
+        const fileType = file.type.split('/')[0] as 'image' | 'video' | 'audio';
+        const textForMedia =
+            fileType === 'image' ? `🖼️ تصویر: ${file.name}` :
+            fileType === 'video' ? `📹 ویدیو: ${file.name}` :
+            fileType === 'audio' ? `🎤 پیام صوتی: ${file.name}` : `فایل: ${file.name}`;
+        
+        handleSendMessage(textForMedia, null, { type: fileType, url: downloadURL });
+    }, [handleSendMessage]);
 
-  React.useEffect(() => {
-    uploads.forEach(upload => {
-      if (upload.status === 'pending') {
-        const { cancel } = startUpload({
-          file: upload.file,
-          convId: conversation.id,
-          msgId: upload.id,
-          onProgress: (progress) => handleUploadProgress(upload.id, progress),
-          onComplete: (url, file) => handleUploadComplete(upload.id, url, file),
-          onError: (error) => handleUploadError(upload.id, error),
-        });
-        uploadCancelers.current[upload.id] = cancel;
-      }
-    });
-     // Cleanup function to remove stale cancelers
-    return () => {
-        const currentUploadIds = new Set(uploads.map(u => u.id));
-        Object.keys(uploadCancelers.current).forEach(id => {
-            if (!currentUploadIds.has(id)) {
-                delete uploadCancelers.current[id];
-            }
-        });
+    const handleSelectFiles = React.useCallback((files: File[]) => {
+        const newUploads = files.map(file => ({
+            id: `upload-${file.name}-${Date.now()}-${Math.random()}`,
+            file,
+            progress: 0,
+            status: 'pending' as const,
+            downloadURL: null,
+            error: undefined,
+        }));
+        setUploads(prev => [...prev, ...newUploads]);
+    }, []);
+
+    // Cleanup effect for completed/errored uploads
+    React.useEffect(() => {
+        if (uploads.some(u => u.status === 'completed' || u.status === 'error')) {
+            const timer = setTimeout(() => {
+                setUploads(prev => prev.filter(u => u.status === 'pending' || u.status === 'uploading'));
+            }, 3000); // Remove after 3 seconds
+            return () => clearTimeout(timer);
+        }
+    }, [uploads]);
+
+    const loadMoreMessages = async () => {
+        if (!hasMoreMessages || !lastMessageDoc) return;
+
+        const moreMessagesQuery = query(
+            collection(db, `conversations/${conversation.id}/messages`),
+            orderBy('timestamp', 'desc'),
+            startAfter(lastMessageDoc),
+            limit(MESSAGES_PER_PAGE)
+        );
+
+        const querySnapshot = await getDocs(moreMessagesQuery);
+        const newMessages = querySnapshot.docs.map(docSnap => ({
+            id: docSnap.id,
+            ...docSnap.data(),
+            timestamp: (docSnap.data().timestamp as Timestamp)?.toDate() || new Date(),
+        } as Message)).reverse();
+
+        setMessages(prev => [...newMessages, ...prev]);
+        setLastMessageDoc(querySnapshot.docs[querySnapshot.docs.length - 1]);
+        setHasMoreMessages(querySnapshot.docs.length === MESSAGES_PER_PAGE);
     };
-  }, [uploads, conversation.id, handleUploadProgress, handleUploadComplete, handleUploadError]);
-
-  const handleRemoveUpload = React.useCallback((uploadId: string) => {
-    uploadCancelers.current[uploadId]?.();
-    delete uploadCancelers.current[uploadId];
-    setUploads(prev => prev.filter(u => u.id !== uploadId));
-  }, []);
-
-  const handleSelectFiles = React.useCallback((files: File[]) => {
-    const newUploads = files.map(file => ({
-      id: `upload-${file.name}-${Date.now()}-${Math.random()}`,
-      file,
-      progress: 0,
-      status: 'pending' as const,
-      downloadURL: null,
-      error: undefined,
-    }));
-    setUploads(prev => [...prev, ...newUploads]);
-  }, []);
-
-  // Cleanup effect for completed/errored uploads
-  React.useEffect(() => {
-    if (uploads.some(u => u.status === 'completed' || u.status === 'error')) {
-        const timer = setTimeout(() => {
-            setUploads(prev => prev.filter(u => u.status === 'pending' || u.status === 'uploading'));
-        }, 3000); // Remove after 3 seconds
-        return () => clearTimeout(timer);
-    }
-  }, [uploads]);
-
-  const loadMoreMessages = async () => {
-    if (!hasMoreMessages || !lastMessageDoc) return;
-
-    const moreMessagesQuery = query(
-        collection(db, `conversations/${conversation.id}/messages`),
-        orderBy('timestamp', 'desc'),
-        startAfter(lastMessageDoc),
-        limit(MESSAGES_PER_PAGE)
-    );
-
-    const querySnapshot = await getDocs(moreMessagesQuery);
-    const newMessages = querySnapshot.docs.map(docSnap => ({
-        id: docSnap.id,
-        ...docSnap.data(),
-        timestamp: (docSnap.data().timestamp as Timestamp)?.toDate() || new Date(),
-    } as Message)).reverse();
-
-    setMessages(prev => [...newMessages, ...prev]);
-    setLastMessageDoc(querySnapshot.docs[querySnapshot.docs.length - 1]);
-    setHasMoreMessages(querySnapshot.docs.length === MESSAGES_PER_PAGE);
-  };
   
-  const handleTyping = (isTyping: boolean) => {
-    if (conversation.id && currentUser.uid) {
-        setTypingStatus(conversation.id, currentUser.uid, isTyping);
-    }
-  };
+    const handleTyping = (isTyping: boolean) => {
+        if (conversation.id && currentUser.uid) {
+            setTypingStatus(conversation.id, currentUser.uid, isTyping);
+        }
+    };
 
-  // --- Call Handlers ---
-  const initializePeerConnection = async () => {
+    // --- Call Handlers ---
+    const initializePeerConnection = async () => {
         const pc = new RTCPeerConnection(servers);
         peerConnectionRef.current = pc;
         
@@ -334,123 +294,124 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         };
 
         return pc;
-  }
-
-  const handleStartCall = async () => {
-    if (!companionId) return;
-
-    const pc = await initializePeerConnection();
-    
-    pc.onicecandidate = async (event) => {
-      if (event.candidate) {
-        const callDoc = callData || (await getDocs(query(collection(db, 'calls'), where('callerId', '==', currentUser.uid), where('calleeId', '==', companionId), where('status', '==', 'calling'), limit(1)))).docs[0];
-        if (callDoc) {
-             await addIceCandidate(callDoc.id, event.candidate.toJSON(), 'caller');
-        }
-      }
-    };
-    
-    const offerDescription = await pc.createOffer();
-    await pc.setLocalDescription(offerDescription);
-
-    const callId = await createCallOffer(currentUser.uid, companionId, conversation.id, {
-        type: offerDescription.type,
-        sdp: offerDescription.sdp,
-    });
-
-    setCallData({ id: callId, callerId: currentUser.uid, calleeId: companionId, status: 'calling', conversationId: conversation.id });
-  };
-  
-  const handleAnswerCall = async () => {
-    if (!callData?.offer) return;
-
-    const pc = await initializePeerConnection();
-
-    pc.onicecandidate = async (event) => {
-      if (event.candidate) {
-        await addIceCandidate(callData.id, event.candidate.toJSON(), 'callee');
-      }
-    };
-
-    await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
-    const answerDescription = await pc.createAnswer();
-    await pc.setLocalDescription(answerDescription);
-
-    await answerCall(callData.id, {
-        type: answerDescription.type,
-        sdp: answerDescription.sdp,
-    });
-  };
-
-  const handleHangUp = () => {
-    if (callData?.id) {
-        hangUp(callData.id);
     }
-    localStreamRef.current?.getTracks().forEach(track => track.stop());
-    peerConnectionRef.current?.close();
-    peerConnectionRef.current = null;
-    localStreamRef.current = null;
-    remoteStreamRef.current = null;
-    setCallData(null);
-    setIsMuted(false);
-  };
 
-  const handleToggleMute = () => {
-    if (localStreamRef.current) {
-        localStreamRef.current.getAudioTracks().forEach(track => {
-            track.enabled = !track.enabled;
+    const handleStartCall = async () => {
+        if (!companionId) return;
+
+        const pc = await initializePeerConnection();
+    
+        pc.onicecandidate = async (event) => {
+            if (event.candidate) {
+                const callDoc = callData || (await getDocs(query(collection(db, 'calls'), where('callerId', '==', currentUser.uid), where('calleeId', '==', companionId), where('status', '==', 'calling'), limit(1)))).docs[0];
+                if (callDoc) {
+                    await addIceCandidate(callDoc.id, event.candidate.toJSON(), 'caller');
+                }
+            }
+        };
+    
+        const offerDescription = await pc.createOffer();
+        await pc.setLocalDescription(offerDescription);
+
+        const callId = await createCallOffer(currentUser.uid, companionId, conversation.id, {
+            type: offerDescription.type,
+            sdp: offerDescription.sdp,
         });
-        setIsMuted(prev => !prev);
+
+        setCallData({ id: callId, callerId: currentUser.uid, calleeId: companionId, status: 'calling', conversationId: conversation.id });
+    };
+  
+    const handleAnswerCall = async () => {
+        if (!callData?.offer) return;
+
+        const pc = await initializePeerConnection();
+
+        pc.onicecandidate = async (event) => {
+            if (event.candidate) {
+                await addIceCandidate(callData.id, event.candidate.toJSON(), 'callee');
+            }
+        };
+
+        await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
+        const answerDescription = await pc.createAnswer();
+        await pc.setLocalDescription(answerDescription);
+
+        await answerCall(callData.id, {
+            type: answerDescription.type,
+            sdp: answerDescription.sdp,
+        });
+    };
+
+    const handleHangUp = () => {
+        if (callData?.id) {
+            hangUp(callData.id);
+        }
+        localStreamRef.current?.getTracks().forEach(track => track.stop());
+        peerConnectionRef.current?.close();
+        peerConnectionRef.current = null;
+        localStreamRef.current = null;
+        remoteStreamRef.current = null;
+        setCallData(null);
+        setIsMuted(false);
+    };
+
+    const handleToggleMute = () => {
+        if (localStreamRef.current) {
+            localStreamRef.current.getAudioTracks().forEach(track => {
+                track.enabled = !track.enabled;
+            });
+            setIsMuted(prev => !prev);
+        }
+    };
+
+
+    if(loading) {
+        return (
+        <div className="flex flex-col h-full items-center justify-center bg-card">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground mt-2">در حال بارگذاری گفتگو...</p>
+        </div>
+        );
     }
-  };
 
-
-  if(loading) {
-     return (
-      <div className="flex flex-col h-full items-center justify-center bg-card">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground mt-2">در حال بارگذاری گفتگو...</p>
-      </div>
+    return (
+        <>
+            <div className="flex flex-col h-full bg-card">
+                <ChatHeader 
+                    conversation={conversation} 
+                    isCompanionTyping={isCompanionTyping}
+                    onBack={onBack}
+                    onStartCall={handleStartCall}
+                    isCallInProgress={!!callData && callData.status !== 'ended'}
+                />
+                <ChatMessagesList
+                    messages={messages}
+                    conversation={conversation}
+                    currentUser={currentUser}
+                    loading={loading && messages.length === 0}
+                    hasMore={hasMoreMessages}
+                    onLoadMore={loadMoreMessages}
+                />
+                <ChatInput
+                    onSendMessage={(text, replyTo) => handleSendMessage(text, replyTo, undefined)}
+                    onSelectFiles={handleSelectFiles}
+                    onTyping={handleTyping}
+                    replyTo={replyTo}
+                    onClearReply={() => setReplyTo(null)}
+                    uploads={uploads}
+                    onUploadComplete={handleUploadComplete}
+                    setUploads={setUploads}
+                />
+            </div>
+            <CallModal
+                callData={callData}
+                companion={conversation.companion}
+                onAnswer={handleAnswerCall}
+                onHangUp={handleHangUp}
+                isMuted={isMuted}
+                onToggleMute={handleToggleMute}
+                remoteStream={remoteStreamRef.current}
+            />
+        </>
     );
-  }
-
-  return (
-    <>
-      <div className="flex flex-col h-full bg-card">
-        <ChatHeader 
-          conversation={conversation} 
-          isCompanionTyping={isCompanionTyping}
-          onBack={onBack}
-          onStartCall={handleStartCall}
-          isCallInProgress={!!callData && callData.status !== 'ended'}
-        />
-        <ChatMessagesList
-          messages={messages}
-          conversation={conversation}
-          currentUser={currentUser}
-          loading={loading && messages.length === 0}
-          hasMore={hasMoreMessages}
-          onLoadMore={loadMoreMessages}
-        />
-        <ChatInput
-          onSendMessage={(text, replyTo) => handleSendMessage(text, replyTo, undefined)}
-          onSelectFiles={handleSelectFiles}
-          onTyping={handleTyping}
-          replyTo={replyTo}
-          onClearReply={() => setReplyTo(null)}
-          uploads={uploads}
-          onRemoveUpload={handleRemoveUpload}
-        />
-      </div>
-      <CallModal
-        callData={callData}
-        companion={conversation.companion}
-        onAnswer={handleAnswerCall}
-        onHangUp={handleHangUp}
-        isMuted={isMuted}
-        onToggleMute={handleToggleMute}
-        remoteStream={remoteStreamRef.current}
-      />
-    </>
-  );
 }

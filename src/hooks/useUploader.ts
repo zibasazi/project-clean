@@ -1,6 +1,7 @@
 
 'use client';
 
+import { useState } from 'react';
 import {
   ref,
   uploadBytesResumable,
@@ -12,114 +13,74 @@ import imageCompression from 'browser-image-compression';
 
 type UploaderOptions = {
   file: File;
-  convId: string;
-  msgId: string;
   onProgress: (progress: number) => void;
-  onComplete: (url: string, file: File) => void;
+  onComplete: (url: string) => void;
   onError: (error: string) => void;
 };
 
-export function startUpload({ file, convId, msgId, onProgress, onComplete, onError }: UploaderOptions): { cancel: () => void } {
-  let uploadTask: UploadTask | null = null;
+export function useUploader() {
+    const [uploadTask, setUploadTask] = useState<UploadTask | null>(null);
 
-  const processAndUpload = async () => {
-    try {
-      let fileToUpload = file;
+    const startUpload = async ({ file, onProgress, onComplete, onError }: UploaderOptions) => {
+        let fileToUpload = file;
 
-      // Safe, quick client-side compression for images
-      if (file.type.startsWith('image/')) {
-        try {
-          const options = {
-            maxSizeMB: 2, // Compress if larger than 2MB
-            maxWidthOrHeight: 1920,
-            useWebWorker: true,
-          };
-          fileToUpload = await imageCompression(file, options);
-        } catch (compressionError) {
-          console.warn("Could not compress image, uploading original.", compressionError);
-          fileToUpload = file;
+        // --- File Size Validation ---
+        const MAX_IMAGE_SIZE_MB = 20;
+        const MAX_VIDEO_SIZE_MB = 100;
+        const MAX_AUDIO_SIZE_MB = 10;
+        const MAX_OTHER_SIZE_MB = 25;
+        const fileSizeMB = file.size / 1024 / 1024;
+        const fileType = file.type.split('/')[0];
+
+        if (fileType === 'image' && fileSizeMB > MAX_IMAGE_SIZE_MB) return onError(`حجم عکس (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_IMAGE_SIZE_MB}MB) است.`);
+        if (fileType === 'video' && fileSizeMB > MAX_VIDEO_SIZE_MB) return onError(`حجم ویدیو (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_VIDEO_SIZE_MB}MB) است.`);
+        if (fileType === 'audio' && fileSizeMB > MAX_AUDIO_SIZE_MB) return onError(`حجم فایل صوتی (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_AUDIO_SIZE_MB}MB) است.`);
+        if (!['image', 'video', 'audio'].includes(fileType) && fileSizeMB > MAX_OTHER_SIZE_MB) return onError(`حجم فایل (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_OTHER_SIZE_MB}MB) است.`);
+
+        // --- Image Compression ---
+        if (file.type.startsWith('image/')) {
+            try {
+                const options = { maxSizeMB: 2, maxWidthOrHeight: 1920, useWebWorker: true };
+                fileToUpload = await imageCompression(file, options);
+            } catch (compressionError) {
+                console.warn("Could not compress image, uploading original.", compressionError);
+            }
         }
-      }
 
-      // Define size limits in MB
-      const MAX_IMAGE_SIZE_MB = 20;
-      const MAX_VIDEO_SIZE_MB = 100;
-      const MAX_AUDIO_SIZE_MB = 10;
-      const MAX_OTHER_SIZE_MB = 25;
+        const path = `chat_media/${Date.now()}-${fileToUpload.name}`;
+        const storageRef = ref(storage, path);
+        const task = uploadBytesResumable(storageRef, fileToUpload, { contentType: fileToUpload.type });
+        setUploadTask(task);
 
-      const fileSizeMB = fileToUpload.size / 1024 / 1024;
-      const fileType = fileToUpload.type.split('/')[0];
+        task.on(
+            'state_changed',
+            (snap) => onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100)),
+            (err) => {
+                console.error('Upload error in hook:', err);
+                let errorMessage = 'آپلود فایل با خطا مواجه شد.';
+                switch (err.code) {
+                    case 'storage/unauthorized': errorMessage = 'شما اجازه آپلود این فایل را ندارید.'; break;
+                    case 'storage/canceled': return; // Don't show error for intentional cancellations
+                    case 'storage/unknown': errorMessage = 'یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.'; break;
+                }
+                onError(errorMessage);
+            },
+            async () => {
+                try {
+                    const downloadURL = await getDownloadURL(task.snapshot.ref);
+                    onComplete(downloadURL);
+                } catch (e: any) {
+                    onError(e.message || 'خطا در دریافت لینک دانلود.');
+                }
+            }
+        );
+    };
 
-      // Validate file size before any upload attempt
-      if (fileType === 'image' && fileSizeMB > MAX_IMAGE_SIZE_MB) {
-        onError(`حجم عکس (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_IMAGE_SIZE_MB}MB) است.`);
-        return;
-      }
-      if (fileType === 'video' && fileSizeMB > MAX_VIDEO_SIZE_MB) {
-        onError(`حجم ویدیو (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_VIDEO_SIZE_MB}MB) است.`);
-        return;
-      }
-       if (fileType === 'audio' && fileSizeMB > MAX_AUDIO_SIZE_MB) {
-        onError(`حجم فایل صوتی (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_AUDIO_SIZE_MB}MB) است.`);
-        return;
-      }
-      if (!['image', 'video', 'audio'].includes(fileType) && fileSizeMB > MAX_OTHER_SIZE_MB) {
-         onError(`حجم فایل (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_OTHER_SIZE_MB}MB) است.`);
-         return;
-      }
-
-      const path = `chat_media/${convId}/${msgId}/${fileToUpload.name}`;
-      const storageRef = ref(storage, path);
-
-      uploadTask = uploadBytesResumable(storageRef, fileToUpload, { contentType: fileToUpload.type });
-
-      uploadTask.on(
-        'state_changed',
-        (snap) => {
-          const currentProgress = (snap.bytesTransferred / snap.totalBytes) * 100;
-          onProgress(Math.round(currentProgress));
-        },
-        (err) => {
-          console.error('Upload error in hook:', err);
-          let errorMessage = 'آپلود فایل با خطا مواجه شد.';
-          switch (err.code) {
-            case 'storage/unauthorized':
-              errorMessage = 'شما اجازه آپلود فایل در این گفتگو را ندارید.';
-              break;
-            case 'storage/canceled':
-              console.log('Upload canceled by user or system.');
-              // This is not necessarily an error to show the user, as it can be intentional.
-              // The UI state change (removing the upload) is sufficient.
-              return; 
-            case 'storage/unknown':
-              errorMessage = 'یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.';
-              break;
-          }
-          onError(errorMessage);
-        },
-        async () => {
-          try {
-            const downloadURL = await getDownloadURL(uploadTask!.snapshot.ref);
-            onComplete(downloadURL, file);
-          } catch (e: any) {
-            console.error("Error getting download URL", e);
-            onError(e.message || 'Failed to get download URL');
-          }
+    const cancel = () => {
+        if (uploadTask) {
+            uploadTask.cancel();
         }
-      );
-    } catch (e: any) {
-      console.error('Error starting upload:', e);
-      onError(e.message || 'Failed to prepare upload');
-    }
-  };
-
-  processAndUpload();
-
-  return {
-    cancel: () => {
-      if (uploadTask) {
-        uploadTask.cancel();
-      }
-    },
-  };
+    };
+    
+    return { startUpload, cancel };
 }

@@ -15,81 +15,8 @@ import EmojiPicker, { Theme as EmojiTheme, EmojiStyle } from 'emoji-picker-react
 import { useTheme } from 'next-themes';
 import { useDebounceCallback } from 'usehooks-ts';
 import { useToast } from '@/hooks/use-toast';
+import { UploadItem } from './upload-item';
 
-
-const truncateText = (text: string, length: number) => {
-    if (!text) return '';
-    if (text.length <= length) return text;
-    return text.substring(0, length) + '...';
-};
-
-const UploadPreview = ({ upload, onRemove }: { upload: Upload, onRemove: () => void }) => {
-    const fileType = upload.file.type.split('/')[0];
-    const objectUrl = React.useMemo(() => URL.createObjectURL(upload.file), [upload.file]);
-
-    React.useEffect(() => {
-        return () => URL.revokeObjectURL(objectUrl);
-    }, [objectUrl]);
-
-    const renderIcon = () => {
-        switch(fileType) {
-            case 'image': return <ImageIcon className="w-8 h-8 text-muted-foreground" />;
-            case 'video': return <VideoIcon className="w-8 h-8 text-muted-foreground" />;
-            case 'audio': return <Mic className="w-8 h-8 text-muted-foreground" />;
-            default: return <FileIcon className="w-8 h-8 text-muted-foreground" />;
-        }
-    }
-
-    return (
-        <div className="relative w-24 h-24 rounded-lg overflow-hidden border bg-background flex-shrink-0 group">
-            {fileType === 'image' && upload.status !== 'error' ? (
-                <Image src={objectUrl} alt={upload.file.name} fill className="object-cover" />
-            ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center gap-1 p-2 text-center">
-                    {renderIcon()}
-                    <p className="text-xs text-muted-foreground line-clamp-2">{upload.file.name}</p>
-                </div>
-            )}
-             
-             <AnimatePresence>
-             {upload.status === 'uploading' && (
-                <motion.div
-                    key="uploading"
-                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                    className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center text-white"
-                >
-                    <Progress value={upload.progress} className="h-1.5 w-20 bg-white/20" />
-                    <span className="text-xs mt-2 font-mono">{upload.progress}%</span>
-                </motion.div>
-             )}
-             {upload.status === 'error' && (
-                <motion.div
-                    key="error"
-                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                    className="absolute inset-0 bg-destructive/80 backdrop-blur-sm flex flex-col items-center justify-center text-destructive-foreground p-2 text-center"
-                >
-                    <AlertCircle className="w-6 h-6" />
-                    <p className="text-xs mt-1 line-clamp-2">{upload.error}</p>
-                </motion.div>
-             )}
-              {upload.status === 'completed' && (
-                 <motion.div
-                    key="completed"
-                    initial={{ opacity: 0, scale: 0.5 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="absolute inset-0 bg-green-500/80 flex items-center justify-center"
-                 >
-                    <Check className="w-8 h-8 text-white" style={{ strokeWidth: 3 }} />
-                 </motion.div>
-              )}
-             </AnimatePresence>
-
-             <Button size="icon" variant="destructive" className="absolute top-1 right-1 w-6 h-6 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-10" onClick={onRemove}>
-                <X className="w-4 h-4" />
-             </Button>
-        </div>
-    )
-}
 
 interface ChatInputProps {
   onSendMessage: (text: string, replyTo: Message | null) => Promise<void>;
@@ -98,10 +25,20 @@ interface ChatInputProps {
   replyTo: Message | null;
   onClearReply: () => void;
   uploads: Upload[];
-  onRemoveUpload: (id: string) => void;
+  onUploadComplete: (uploadId: string, downloadURL: string, file: File) => void;
+  setUploads: React.Dispatch<React.SetStateAction<Upload[]>>;
 }
 
-export function ChatInput({ onSendMessage, onSelectFiles, onTyping, replyTo, onClearReply, uploads, onRemoveUpload }: ChatInputProps) {
+export function ChatInput({ 
+    onSendMessage, 
+    onSelectFiles, 
+    onTyping, 
+    replyTo, 
+    onClearReply, 
+    uploads, 
+    onUploadComplete, 
+    setUploads 
+}: ChatInputProps) {
   const [value, setValue] = React.useState('');
   const [isRecording, setIsRecording] = React.useState(false); // This can be enhanced later.
   
@@ -172,7 +109,12 @@ export function ChatInput({ onSendMessage, onSelectFiles, onTyping, replyTo, onC
                         <ScrollArea className="w-full whitespace-nowrap">
                             <div className="flex gap-3 pb-2">
                                 {uploads.map((upload) => (
-                                    <UploadPreview key={upload.id} upload={upload} onRemove={() => onRemoveUpload(upload.id)} />
+                                    <UploadItem 
+                                        key={upload.id} 
+                                        upload={upload} 
+                                        setUploads={setUploads}
+                                        onUploadComplete={onUploadComplete}
+                                    />
                                 ))}
                             </div>
                         </ScrollArea>
@@ -189,7 +131,7 @@ export function ChatInput({ onSendMessage, onSelectFiles, onTyping, replyTo, onC
                 >
                     <div className="relative p-2 pl-3 rounded-lg bg-background border-l-4 border-primary overflow-hidden">
                         <p className="font-semibold text-primary text-sm">{replyTo.senderId}</p>
-                        <p className="text-muted-foreground text-sm mt-0.5">{truncateText(replyTo.text, 50)}</p>
+                        <p className="text-muted-foreground text-sm mt-0.5">{replyTo.text ? (replyTo.text.length > 50 ? `${replyTo.text.substring(0, 50)}...` : replyTo.text) : ''}</p>
                          <Button variant="ghost" size="icon" onClick={onClearReply} className="absolute h-7 w-7 top-1/2 -translate-y-1/2 left-1"><X className="h-4 w-4"/></Button>
                     </div>
                 </motion.div>
