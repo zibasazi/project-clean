@@ -1170,6 +1170,10 @@ export async function getLocations(): Promise<Province[]> {
     if (error.code === 'unavailable') {
         throw new Error("اتصال به سرور برای دریافت موقعیت‌ها برقرار نشد.");
     }
+    if (error.code === 'failed-precondition') {
+        console.error("Firebase index missing for getLocations query:", error.message);
+        throw new Error("برای بارگذاری موقعیت‌ها، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
+    }
     throw new Error("مشکلی در بارگذاری موقعیت‌ها پیش آمد. لطفاً صفحه را رفرش کنید.");
   }
 }
