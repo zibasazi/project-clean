@@ -28,7 +28,8 @@ const servers = {
     iceCandidatePoolSize: 10,
 };
 
-// Headless component to manage a single upload's lifecycle
+// This component manages the lifecycle of a single upload.
+// It's defined outside ChatPanel to prevent re-creation on every render.
 function UploadItem({
     upload,
     conversationId,
@@ -39,31 +40,33 @@ function UploadItem({
     upload: Upload;
     conversationId: string;
     onProgress: (uploadId: string, progress: number) => void;
-    onComplete: (uploadId: string, url: string) => void;
+    onComplete: (uploadId: string, url: string, file: File) => void;
     onError: (uploadId: string, error: string) => void;
 }) {
-    const { startUpload, cancelUpload, isUploading } = useUploader();
+    const { startUpload, cancelUpload } = useUploader();
     const hasStarted = React.useRef(false);
 
     React.useEffect(() => {
+        // Only start the upload if it's pending and hasn't been started.
         if (upload.status === 'pending' && !hasStarted.current) {
             hasStarted.current = true;
             startUpload(upload.file, conversationId, {
                 onProgress: (progress) => onProgress(upload.id, progress),
-                onComplete: (url) => onComplete(upload.id, url),
+                // Pass the original file back so the parent has full context
+                onComplete: (url) => onComplete(upload.id, url, upload.file),
                 onError: (error) => onError(upload.id, error),
             });
         }
-        
+
+        // Cleanup function to cancel the upload if the component unmounts while uploading.
         return () => {
-            if (isUploading) {
+            if (upload.status === 'uploading') {
                 cancelUpload();
             }
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [upload.status, upload.id]);
+    }, [upload, conversationId, startUpload, cancelUpload, onProgress, onComplete, onError]);
 
-    return null;
+    return null; // This is a headless component.
 }
 
 
@@ -198,7 +201,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             unsubscribe();
             unsubCandidates();
         };
-    }, [callData?.id, currentUser.uid, callData?.callerId]);
+    }, [callData?.id, currentUser.uid]);
 
     // Cleanup effect for completed/errored uploads
     React.useEffect(() => {
@@ -232,7 +235,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     setHasMoreMessages(querySnapshot.docs.length === MESSAGES_PER_PAGE);
   };
   
-  const handleSendMessage = async (text: string, currentReplyTo: Message | null, media?: { type: 'image' | 'video' | 'audio', url: string }) => {
+  const handleSendMessage = React.useCallback(async (text: string, currentReplyTo: Message | null, media?: { type: 'image' | 'video' | 'audio', url: string }) => {
     if ((!text || !text.trim()) && !media) return;
     setReplyTo(null);
     
@@ -285,9 +288,37 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m));
         }
     }
-  };
+  }, [currentUser.uid, conversation.id, conversation.companion, isOnline, toast]);
 
-  const handleSelectFiles = (files: File[]) => {
+
+  const handleUploadProgress = React.useCallback((uploadId: string, progress: number) => {
+    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, progress, status: 'uploading' } : u));
+  }, []);
+  
+  const handleUploadError = React.useCallback((uploadId: string, error: string) => {
+    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'error', error } : u));
+    toast({ title: "خطا در آپلود", description: error, variant: "destructive" });
+  }, [toast]);
+  
+  const handleUploadComplete = React.useCallback((uploadId: string, downloadURL: string, file: File) => {
+    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'completed' as const, downloadURL } : u));
+    
+    const fileType = file.type.split('/')[0] as 'image' | 'video' | 'audio';
+    const textForMedia =
+        fileType === 'image' ? `🖼️ تصویر` :
+        fileType === 'video' ? `📹 ویدیو` :
+        fileType === 'audio' ? `🎤 پیام صوتی` : `فایل: ${file.name}`;
+    
+    handleSendMessage(textForMedia, null, { type: fileType, url: downloadURL });
+  }, [handleSendMessage]);
+  
+  const handleRemoveUpload = React.useCallback((uploadId: string) => {
+    // Note: This doesn't cancel the upload if it's in progress.
+    // A more advanced implementation would require tracking the cancel function from useUploader.
+    setUploads(prev => prev.filter(u => u.id !== uploadId));
+  }, []);
+
+  const handleSelectFiles = React.useCallback((files: File[]) => {
     const newUploads = files.map(file => ({
       id: `upload-${file.name}-${Date.now()}-${Math.random()}`,
       file,
@@ -296,35 +327,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
       downloadURL: null,
     }));
     setUploads(prev => [...prev, ...newUploads]);
-  };
-  
-  const handleUploadProgress = (uploadId: string, progress: number) => {
-    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, progress, status: 'uploading' } : u));
-  };
-  
-  const handleUploadError = (uploadId: string, error: string) => {
-    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'error', error } : u));
-    toast({ title: "خطا در آپلود", description: error, variant: "destructive" });
-  };
-  
-  const handleUploadComplete = (uploadId: string, downloadURL: string) => {
-    const upload = uploads.find(u => u.id === uploadId);
-    if (!upload) return;
-    
-    setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'completed', downloadURL } : u));
-    
-    const fileType = upload.file.type.split('/')[0] as 'image' | 'video' | 'audio';
-    const textForMedia =
-        fileType === 'image' ? `🖼️ تصویر` :
-        fileType === 'video' ? `📹 ویدیو` :
-        fileType === 'audio' ? `🎤 پیام صوتی` : `فایل: ${upload.file.name}`;
-    
-    handleSendMessage(textForMedia, null, { type: fileType, url: downloadURL });
-  };
-  
-  const handleRemoveUpload = (uploadId: string) => {
-    setUploads(prev => prev.filter(u => u.id !== uploadId));
-  };
+  }, []);
 
   const handleTyping = (isTyping: boolean) => {
     if (conversation.id && currentUser.uid) {

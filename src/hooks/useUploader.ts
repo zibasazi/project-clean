@@ -19,12 +19,9 @@ type UploaderOptions = {
 
 export function useUploader() {
   const [task, setTask] = useState<UploadTask | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
 
   const startUpload = useCallback(
     async (file: File, convId: string, { onProgress, onComplete, onError }: UploaderOptions) => {
-      if (isUploading) return;
-      setIsUploading(true);
       
       let fileToUpload = file;
 
@@ -39,7 +36,7 @@ export function useUploader() {
           fileToUpload = await imageCompression(file, options);
         } catch (compressionError) {
           console.error("Could not compress image, uploading original.", compressionError);
-          // Fallback to original file if compression fails
+          // Fallback to original file if compression fails. The error is not critical.
           fileToUpload = file;
         }
       }
@@ -53,25 +50,21 @@ export function useUploader() {
       const fileSizeMB = fileToUpload.size / 1024 / 1024;
       const fileType = fileToUpload.type.split('/')[0];
 
-      // Validate file size
+      // Validate file size before any upload attempt
       if (fileType === 'image' && fileSizeMB > MAX_IMAGE_SIZE_MB) {
         onError(`حجم عکس (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_IMAGE_SIZE_MB}MB) است.`);
-        setIsUploading(false);
         return;
       }
       if (fileType === 'video' && fileSizeMB > MAX_VIDEO_SIZE_MB) {
         onError(`حجم ویدیو (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_VIDEO_SIZE_MB}MB) است.`);
-        setIsUploading(false);
         return;
       }
        if (fileType === 'audio' && fileSizeMB > MAX_AUDIO_SIZE_MB) {
         onError(`حجم فایل صوتی (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_AUDIO_SIZE_MB}MB) است.`);
-        setIsUploading(false);
         return;
       }
       if (!['image', 'video', 'audio'].includes(fileType) && fileSizeMB > MAX_OTHER_SIZE_MB) {
          onError(`حجم فایل (${fileSizeMB.toFixed(1)}MB) بیشتر از حد مجاز (${MAX_OTHER_SIZE_MB}MB) است.`);
-         setIsUploading(false);
          return;
       }
 
@@ -96,14 +89,14 @@ export function useUploader() {
                 errorMessage = 'شما اجازه آپلود فایل در این گفتگو را ندارید.';
                 break;
               case 'storage/canceled':
-                console.log('Upload canceled.');
+                // Don't show an error toast for user-initiated cancellation.
+                console.log('Upload canceled by user.');
                 return;
               case 'storage/unknown':
                 errorMessage = 'یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.';
                 break;
             }
             onError(errorMessage);
-            setIsUploading(false);
             setTask(null);
           },
           async () => {
@@ -113,7 +106,6 @@ export function useUploader() {
             } catch (e: any) {
               onError(e.message || 'Failed to get download URL');
             } finally {
-              setIsUploading(false);
               setTask(null);
             }
           }
@@ -121,18 +113,17 @@ export function useUploader() {
       } catch (e: any) {
         console.error('Error starting upload:', e);
         onError(e.message || 'Failed to prepare upload');
-        setIsUploading(false);
       }
     },
-    [isUploading]
+    []
   );
 
   const cancelUpload = useCallback(() => {
     if (task) {
       task.cancel();
-      setIsUploading(false);
+      setTask(null);
     }
   }, [task]);
 
-  return { startUpload, cancelUpload, isUploading };
+  return { startUpload, cancelUpload };
 }
