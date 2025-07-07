@@ -1144,16 +1144,10 @@ export async function getLocations(): Promise<Province[]> {
       }
     }
 
-    // Fetch all location documents without complex queries to avoid index errors
-    const allLocationsSnapshot = await getDocs(locationsCollection);
-    
-    // Filter and sort in memory to avoid needing a composite index
-    const provinceDocs = allLocationsSnapshot.docs
-        .filter(doc => doc.data().type === 'province')
-        .sort((a, b) => a.data().name.localeCompare(b.data().name, 'fa'));
+    const provinceDocs = await getDocs(query(locationsCollection, where('type', '==', 'province'), orderBy('name', 'asc')));
 
     const provinces: Province[] = await Promise.all(
-      provinceDocs.map(async (provinceDoc) => {
+      provinceDocs.docs.map(async (provinceDoc) => {
         const citiesQuery = query(collection(db, `locations/${provinceDoc.id}/cities`), orderBy('name', 'asc'));
         const citiesSnapshot = await getDocs(citiesQuery);
         const cities: City[] = citiesSnapshot.docs.map(cityDoc => ({
@@ -1180,94 +1174,83 @@ export async function getLocations(): Promise<Province[]> {
   }
 }
 
+const provinceSchema = z.string().min(2, 'نام استان باید حداقل ۲ کاراکتر باشد.');
 export async function addProvince(name: string): Promise<void> {
+    provinceSchema.parse(name);
     try {
         await addDoc(locationsCollection, { name, type: 'province' });
     } catch (error: any) {
         console.error("Error adding province:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
         throw new Error("مشکلی در افزودن استان پیش آمد.");
     }
 }
 
+const citySchema = z.string().min(2, 'نام شهر باید حداقل ۲ کاراکتر باشد.');
 export async function addCity(provinceId: string, name: string): Promise<void> {
+    citySchema.parse(name);
+    if (!provinceId) throw new Error("برای افزودن شهر، انتخاب استان الزامی است.");
     try {
         const citiesColRef = collection(db, `locations/${provinceId}/cities`);
-        await addDoc(citiesColRef, { name });
+        await addDoc(citiesColRef, { name, neighborhoods: [] });
     } catch (error: any) {
         console.error("Error adding city:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
         throw new Error("مشکلی در افزودن شهر پیش آمد.");
     }
 }
 
-export async function updateLocation(id: string, name: string): Promise<void> {
+export async function updateProvince(provinceId: string, name: string): Promise<void> {
+    provinceSchema.parse(name);
     try {
-        const provinceRef = doc(db, 'locations', id);
-        const provinceSnap = await getDoc(provinceRef);
-
-        if (provinceSnap.exists()) {
-            await updateDoc(provinceRef, { name });
-            return;
-        }
-        
-        const allProvincesSnap = await getDocs(query(locationsCollection, where('type', '==', 'province')));
-        for (const pDoc of allProvincesSnap.docs) {
-            const cityRef = doc(db, `locations/${pDoc.id}/cities`, id);
-            const citySnap = await getDoc(cityRef);
-            if (citySnap.exists()) {
-                await updateDoc(cityRef, { name });
-                return;
-            }
-        }
-    
-        throw new Error('موقعیت مورد نظر یافت نشد.');
-    } catch (error: any) {
-        console.error("Error updating location:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
-        throw new Error("مشکلی در به‌روزرسانی موقعیت پیش آمد.");
+        await updateDoc(doc(db, 'locations', provinceId), { name });
+    } catch (error) {
+         console.error("Error updating province:", error);
+         throw new Error("مشکلی در به‌روزرسانی استان پیش آمد.");
     }
 }
 
+const UpdateCitySchema = z.object({
+  provinceId: z.string(),
+  cityId: z.string(),
+  name: z.string().min(2, 'نام شهر باید حداقل ۲ کاراکتر باشد.'),
+  neighborhoods: z.array(z.object({ name: z.string().min(2, 'نام محله نمی‌تواند خالی باشد.') })),
+});
 
-export async function deleteLocation(id: string): Promise<void> {
+export async function updateCity(data: z.infer<typeof UpdateCitySchema>): Promise<void> {
+    const validation = UpdateCitySchema.parse(data);
+    const { provinceId, cityId, name, neighborhoods } = validation;
     try {
-        const provinceRef = doc(db, 'locations', id);
-        const provinceSnap = await getDoc(provinceRef);
+        const cityRef = doc(db, `locations/${provinceId}/cities`, cityId);
+        // Ensure neighborhoods are unique
+        const uniqueNeighborhoods = neighborhoods.filter((n, i, self) => i === self.findIndex(t => t.name === n.name));
+        await updateDoc(cityRef, { name, neighborhoods: uniqueNeighborhoods });
+    } catch (error) {
+        console.error("Error updating city:", error);
+        throw new Error("مشکلی در به‌روزرسانی شهر و محله‌های آن پیش آمد.");
+    }
+}
 
-        if (provinceSnap.exists()) {
-            const citiesColRef = collection(db, `locations/${id}/cities`);
-            const citiesSnap = await getDocs(query(citiesColRef, limit(1)));
-            if (!citiesSnap.empty) {
-                throw new Error('نمی‌توانید استانی که دارای شهر است را حذف کنید.');
-            }
-            await deleteDoc(provinceRef);
-            return;
+export async function deleteProvince(provinceId: string): Promise<void> {
+    try {
+        const citiesColRef = collection(db, `locations/${provinceId}/cities`);
+        const citiesSnap = await getDocs(query(citiesColRef, limit(1)));
+        if (!citiesSnap.empty) {
+            throw new Error('برای حذف استان، ابتدا باید تمام شهرهای آن را حذف کنید.');
         }
-
-        const allProvincesSnap = await getDocs(query(locationsCollection, where('type', '==', 'province')));
-        for (const pDoc of allProvincesSnap.docs) {
-            const cityRef = doc(db, `locations/${pDoc.id}/cities`, id);
-            const citySnap = await getDoc(cityRef);
-            if (citySnap.exists()) {
-                await deleteDoc(cityRef);
-                return;
-            }
-        }
-        
-        throw new Error('موقعیت مورد نظر یافت نشد.');
+        await deleteDoc(doc(db, 'locations', provinceId));
     } catch (error: any) {
-        console.error("Error deleting location:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
-        throw error;
+        console.error("Error deleting province:", error);
+        if (error instanceof Error) throw error;
+        throw new Error("مشکلی در حذف استان پیش آمد.");
+    }
+}
+
+export async function deleteCity(provinceId: string, cityId: string): Promise<void> {
+    try {
+        const cityRef = doc(db, `locations/${provinceId}/cities`, cityId);
+        await deleteDoc(cityRef);
+    } catch (error: any) {
+        console.error("Error deleting city:", error);
+        throw new Error('مشکلی در حذف شهر پیش آمد.');
     }
 }
 

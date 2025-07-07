@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit, Loader2, PlusCircle, Info } from 'lucide-react';
+import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit, Loader2, PlusCircle, Info, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -25,6 +25,15 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { 
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose
+} from '@/components/ui/dialog';
+import { 
   Form,
   FormControl,
   FormDescription,
@@ -41,12 +50,16 @@ import {
   getLocations,
   addProvince,
   addCity,
-  updateLocation,
-  deleteLocation,
+  updateProvince,
+  updateCity,
+  deleteProvince,
+  deleteCity,
   getThemeSettings,
   updateThemeSettings
 } from '@/app/actions';
 import type { Category, Province, City, ThemeSettings } from '@/lib/constants';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
 
 const categoryFormSchema = z.object({
   name: z.string().min(1, 'نام الزامی است.'),
@@ -274,19 +287,121 @@ const locationFormSchema = z.object({
 });
 type LocationFormValues = z.infer<typeof locationFormSchema>;
 
+
+function CityEditDialog({ city, onOpenChange, onSuccess }: {
+    city: City & { provinceName: string };
+    onOpenChange: (open: boolean) => void;
+    onSuccess: () => void;
+}) {
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [cityName, setCityName] = React.useState(city.name);
+    const [neighborhoods, setNeighborhoods] = React.useState(city.neighborhoods || []);
+    const [newNeighborhood, setNewNeighborhood] = React.useState('');
+
+    const handleAddNeighborhood = () => {
+        if (newNeighborhood && !neighborhoods.some(n => n.name === newNeighborhood)) {
+            setNeighborhoods([...neighborhoods, { name: newNeighborhood }]);
+            setNewNeighborhood('');
+        }
+    };
+
+    const handleRemoveNeighborhood = (name: string) => {
+        setNeighborhoods(neighborhoods.filter(n => n.name !== name));
+    };
+
+    const handleSubmit = async () => {
+        setIsSubmitting(true);
+        try {
+            await updateCity({
+                provinceId: city.provinceId,
+                cityId: city.id,
+                name: cityName,
+                neighborhoods,
+            });
+            toast({ title: "موفق", description: "شهر با موفقیت به‌روزرسانی شد." });
+            onSuccess();
+            onOpenChange(false);
+        } catch (err: any) {
+            toast({ title: "خطا", description: err.message, variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+    
+    return (
+        <Dialog open={true} onOpenChange={onOpenChange}>
+            <DialogContent dir="rtl">
+                <DialogHeader>
+                    <DialogTitle>ویرایش شهر: {city.name}</DialogTitle>
+                    <DialogDescription>
+                        نام شهر و محله‌های آن را در استان {city.provinceName} مدیریت کنید.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div>
+                        <Label htmlFor="cityName">نام شهر</Label>
+                        <Input id="cityName" value={cityName} onChange={(e) => setCityName(e.target.value)} />
+                    </div>
+                    <Separator />
+                    <div className="space-y-2">
+                        <Label>محله‌ها</Label>
+                        <div className="flex items-center gap-2">
+                           <Input 
+                             value={newNeighborhood} 
+                             onChange={(e) => setNewNeighborhood(e.target.value)}
+                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddNeighborhood(); }}}
+                             placeholder="نام محله جدید را وارد کنید"
+                           />
+                           <Button type="button" onClick={handleAddNeighborhood}>افزودن</Button>
+                        </div>
+                        <ScrollArea className="h-40 w-full rounded-md border p-2">
+                            {neighborhoods.length > 0 ? (
+                                <div className="flex flex-wrap gap-2">
+                                    {neighborhoods.map((n, i) => (
+                                        <Badge key={`${n.name}-${i}`} variant="secondary">
+                                            {n.name}
+                                            <button onClick={() => handleRemoveNeighborhood(n.name)} className="mr-2 rounded-full p-0.5 hover:bg-destructive/20 text-destructive">
+                                                <X className="h-3 w-3" />
+                                            </button>
+                                        </Badge>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-sm text-center text-muted-foreground py-4">هنوز محله‌ای اضافه نشده است.</p>
+                            )}
+                        </ScrollArea>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button" variant="outline">انصراف</Button>
+                    </DialogClose>
+                    <Button type="button" onClick={handleSubmit} disabled={isSubmitting}>
+                        {isSubmitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                        ذخیره تغییرات
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+
 function LocationManagement() {
     const { toast } = useToast();
     const [locations, setLocations] = React.useState<Province[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
-    const [editingLocation, setEditingLocation] = React.useState<Province | City | null>(null);
+    const [editingProvince, setEditingProvince] = React.useState<Province | null>(null);
+    const [editingCity, setEditingCity] = React.useState<(City & { provinceName: string }) | null>(null);
 
     const form = useForm<LocationFormValues>({
         resolver: zodResolver(locationFormSchema),
         defaultValues: { name: '', type: 'province', provinceId: '' },
     });
     
-    const fetchAndSetLocations = React.useCallback(async () => {
+    const fetchLocations = React.useCallback(async () => {
         setLoading(true);
         try {
             const fetchedLocations = await getLocations();
@@ -299,25 +414,25 @@ function LocationManagement() {
     }, [toast]);
     
     React.useEffect(() => {
-        fetchAndSetLocations();
-    }, [fetchAndSetLocations]);
+        fetchLocations();
+    }, [fetchLocations]);
 
-    const handleEditClick = (location: Province | City, type: 'province' | 'city', provinceId?: string) => {
-        setEditingLocation(location);
-        form.reset({ name: location.name, type, provinceId });
+    const handleEditProvince = (province: Province) => {
+        setEditingProvince(province);
+        form.reset({ name: province.name, type: 'province', provinceId: '' });
     };
 
     const handleCancelEdit = () => {
-        setEditingLocation(null);
+        setEditingProvince(null);
         form.reset({ name: '', type: 'province', provinceId: '' });
     };
 
     const onSubmit = async (data: LocationFormValues) => {
         setIsSubmitting(true);
         try {
-            if (editingLocation) {
-                await updateLocation(editingLocation.id, data.name);
-                toast({ title: "موفق", description: "موقعیت با موفقیت به‌روزرسانی شد." });
+            if (editingProvince) {
+                await updateProvince(editingProvince.id, data.name);
+                toast({ title: "موفق", description: "استان با موفقیت به‌روزرسانی شد." });
             } else {
                 if (data.type === 'province') {
                     await addProvince(data.name);
@@ -328,7 +443,7 @@ function LocationManagement() {
                 }
             }
             handleCancelEdit();
-            await fetchAndSetLocations();
+            await fetchLocations();
         } catch (err: any) {
             toast({ title: "خطا", description: err.message, variant: "destructive" });
         } finally {
@@ -336,24 +451,35 @@ function LocationManagement() {
         }
     };
 
-    const handleDelete = async (location: Province | City) => {
-        const type = 'cities' in location ? 'استان' : 'شهر';
-        if (!window.confirm(`آیا از حذف ${type} "${location.name}" اطمینان دارید؟`)) return;
+    const handleDeleteProvince = async (province: Province) => {
+        if (!window.confirm(`آیا از حذف استان "${province.name}" اطمینان دارید؟`)) return;
         try {
-            await deleteLocation(location.id);
-            toast({ title: "موفق", description: `${type} با موفقیت حذف شد.` });
-            await fetchAndSetLocations();
+            await deleteProvince(province.id);
+            toast({ title: "موفق", description: "استان با موفقیت حذف شد." });
+            await fetchLocations();
         } catch (err: any) {
             toast({ title: "خطا", description: err.message, variant: "destructive" });
         }
     };
     
+     const handleDeleteCity = async (city: City) => {
+         if (!window.confirm(`آیا از حذف شهر "${city.name}" اطمینان دارید؟`)) return;
+         try {
+             await deleteCity(city.provinceId, city.id);
+             toast({ title: "موفق", description: "شهر با موفقیت حذف شد." });
+             await fetchLocations();
+         } catch (err: any) {
+              toast({ title: "خطا", description: err.message, variant: "destructive" });
+         }
+    };
+    
     return (
+        <>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-1">
                 <Card>
                     <CardHeader>
-                        <CardTitle>{editingLocation ? 'ویرایش موقعیت' : 'افزودن موقعیت جدید'}</CardTitle>
+                        <CardTitle>{editingProvince ? 'ویرایش استان' : 'افزودن موقعیت جدید'}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <Form {...form}>
@@ -361,7 +487,7 @@ function LocationManagement() {
                                  <FormField control={form.control} name="type" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>نوع</FormLabel>
-                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value} disabled={!!editingLocation}>
+                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value} disabled={!!editingProvince}>
                                             <FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl>
                                             <SelectContent>
                                                 <SelectItem value="province">استان</SelectItem>
@@ -375,7 +501,7 @@ function LocationManagement() {
                                     <FormField control={form.control} name="provinceId" render={({ field }) => (
                                         <FormItem>
                                             <FormLabel>استان والد</FormLabel>
-                                            <Select dir="rtl" onValueChange={field.onChange} value={field.value} disabled={!!editingLocation}>
+                                            <Select dir="rtl" onValueChange={field.onChange} value={field.value} disabled={!!editingProvince}>
                                                 <FormControl><SelectTrigger><SelectValue placeholder="استان را انتخاب کنید..." /></SelectTrigger></FormControl>
                                                 <SelectContent>
                                                     {locations.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
@@ -388,15 +514,15 @@ function LocationManagement() {
                                 <FormField control={form.control} name="name" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>نام</FormLabel>
-                                        <FormControl><Input placeholder={form.watch('type') === 'province' ? 'مثلا: تهران' : 'مثلا: پردیس'} {...field}/></FormControl>
+                                        <FormControl><Input placeholder={form.watch('type') === 'province' ? 'مثلاً: تهران' : 'مثلاً: پردیس'} {...field}/></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )}/>
                                 <div className="flex flex-col gap-2 pt-4">
                                    <Button type="submit" className="w-full" disabled={isSubmitting}>
-                                      {isSubmitting ? <Loader2 className="animate-spin" /> : editingLocation ? "به‌روزرسانی" : "افزودن"}
+                                      {isSubmitting ? <Loader2 className="animate-spin" /> : editingProvince ? "به‌روزرسانی" : "افزودن"}
                                    </Button>
-                                   {editingLocation && <Button type="button" variant="outline" className="w-full" onClick={handleCancelEdit}>انصراف</Button>}
+                                   {editingProvince && <Button type="button" variant="outline" className="w-full" onClick={handleCancelEdit}>انصراف</Button>}
                                 </div>
                             </form>
                         </Form>
@@ -419,23 +545,26 @@ function LocationManagement() {
                                     <AccordionTrigger className="py-3 px-4 hover:no-underline bg-muted/50 rounded-md">
                                         <div className="flex items-center justify-between w-full">
                                             <div className="flex items-center gap-2">
-                                                <span>{province.name}</span>
+                                                <span className="font-semibold">{province.name}</span>
                                                 <Badge variant="secondary">{province.cities.length} شهر</Badge>
                                             </div>
                                             <div className="flex gap-1" onClick={e => e.stopPropagation()}>
-                                                <Button size="sm" variant="ghost" onClick={() => handleEditClick(province, 'province')}><Edit className="h-4 w-4"/></Button>
-                                                <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleDelete(province)}><Trash2 className="h-4 w-4"/></Button>
+                                                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEditProvince(province)}><Edit className="h-4 w-4"/></Button>
+                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDeleteProvince(province)}><Trash2 className="h-4 w-4"/></Button>
                                             </div>
                                         </div>
                                     </AccordionTrigger>
-                                    <AccordionContent>
-                                        <div className="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                                    <AccordionContent className="border-t">
+                                        <div className="p-2 space-y-1">
                                             {province.cities.map((city) => (
                                                 <div key={city.id} className="text-sm p-2 rounded-md bg-background flex justify-between items-center group">
-                                                    <span>{city.name}</span>
+                                                    <div>
+                                                        <span>{city.name}</span>
+                                                        <Badge variant="outline" className="mr-2">{city.neighborhoods?.length || 0} محله</Badge>
+                                                    </div>
                                                     <div className="opacity-0 group-hover:opacity-100 transition-opacity flex">
-                                                         <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleEditClick(city, 'city', city.provinceId)}><Edit className="h-4 w-4"/></Button>
-                                                         <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(city)}><Trash2 className="h-4 w-4"/></Button>
+                                                         <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setEditingCity({ ...city, provinceName: province.name })}><Edit className="h-4 w-4"/></Button>
+                                                         <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDeleteCity(city)}><Trash2 className="h-4 w-4"/></Button>
                                                     </div>
                                                 </div>
                                             ))}
@@ -450,6 +579,14 @@ function LocationManagement() {
                  </Card>
             </div>
         </div>
+        {editingCity && (
+            <CityEditDialog 
+                city={editingCity}
+                onOpenChange={() => setEditingCity(null)}
+                onSuccess={fetchLocations}
+            />
+        )}
+        </>
     );
 }
 
