@@ -6,7 +6,7 @@ import { MoreHorizontal, ShieldCheck, UserCheck, UserX, AlertCircle, Search } fr
 import dayjs from 'dayjs';
 import jalaliday from 'jalaliday';
 import type { UserProfile } from '@/lib/mock-requests';
-import { useDebounce } from 'usehooks-ts';
+import { useDebounceValue } from 'usehooks-ts';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -117,7 +117,7 @@ export default function AdminUsersPage() {
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [hasMore, setHasMore] = React.useState(true);
   const [searchTerm, setSearchTerm] = React.useState('');
-  const debouncedSearchTerm = useDebounce(searchTerm, 500);
+  const [debouncedSearchTerm] = useDebounceValue(searchTerm, 500);
 
   const fetchUsers = React.useCallback(async (cursor: string | null = null, isNewSearch = false) => {
     if (loading && cursor) return;

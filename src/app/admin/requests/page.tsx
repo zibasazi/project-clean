@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getAdminRequests, deleteRequest, updateRequestStatus } from '@/app/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useDebounce } from 'usehooks-ts';
+import { useDebounceValue } from 'usehooks-ts';
 import { Input } from '@/components/ui/input';
 
 dayjs.extend(jalaliday);
@@ -234,7 +234,7 @@ const RequestTable = ({ status, searchQuery }: {
 export default function AdminRequestsPage() {
   const [activeTab, setActiveTab] = React.useState('pending');
   const [searchTerm, setSearchTerm] = React.useState('');
-  const debouncedSearchTerm = useDebounce(searchTerm, 500);
+  const [debouncedSearchTerm] = useDebounceValue(searchTerm, 500);
 
   return (
     <div dir="rtl">
