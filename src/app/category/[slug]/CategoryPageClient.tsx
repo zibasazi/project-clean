@@ -362,22 +362,30 @@ export default function CategoryPageClient({
             </div>
         )}
         
-        {availableNeighborhoods.length > 0 && (
-            <div className="space-y-2">
-                <h4 className="font-semibold">محله</h4>
-                <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || 'all-neighborhoods'}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="انتخاب محله..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all-neighborhoods">همه محله‌ها</SelectItem>
-                        {availableNeighborhoods.map(n => (
-                          <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-        )}
+        <div className="space-y-2">
+            <h4 className="font-semibold">محله</h4>
+            <Select 
+                dir="rtl" 
+                onValueChange={(value) => handleFilterChange('neighborhood', value)} 
+                value={filters.neighborhood || 'all-neighborhoods'}
+                disabled={availableNeighborhoods.length === 0}
+            >
+                <SelectTrigger className="w-full">
+                    <SelectValue placeholder={
+                        filters.location.length !== 1 
+                            ? "ابتدا یک شهر را انتخاب کنید" 
+                            : "همه محله‌ها"
+                    } />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all-neighborhoods">همه محله‌ها</SelectItem>
+                    {availableNeighborhoods.map(n => (
+                      <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+             {filters.location.length !== 1 && <p className="text-xs text-muted-foreground pt-1">فیلتر محله فقط با انتخاب یک شهر فعال می‌شود.</p>}
+        </div>
 
         <div className="space-y-2">
             <h4 className="font-semibold">مرتب‌سازی</h4>
