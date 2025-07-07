@@ -44,27 +44,36 @@ function UploadItem({
     onError: (uploadId: string, error: string) => void;
 }) {
     const { startUpload, cancelUpload } = useUploader();
-    const hasStarted = React.useRef(false);
 
+    // Use useEffect to kick off the upload process when the component mounts.
+    // The dependencies are stable and won't change on re-renders from progress updates.
     React.useEffect(() => {
-        // Only start the upload if it's pending and hasn't been started.
-        if (upload.status === 'pending' && !hasStarted.current) {
-            hasStarted.current = true;
-            startUpload(upload.file, conversationId, {
-                onProgress: (progress) => onProgress(upload.id, progress),
-                // Pass the original file back so the parent has full context
-                onComplete: (url) => onComplete(upload.id, url, upload.file),
-                onError: (error) => onError(upload.id, error),
-            });
+        // This function is defined inside useEffect to capture the props correctly
+        // but the effect itself only runs once per unique upload.
+        const initiateUpload = async () => {
+          await startUpload(upload.file, conversationId, upload.id, {
+            onProgress: (progress) => onProgress(upload.id, progress),
+            onComplete: (url) => onComplete(upload.id, url, upload.file),
+            onError: (error) => onError(upload.id, error),
+          });
+        };
+
+        // We only start the upload if its status is 'pending'
+        if (upload.status === 'pending') {
+            initiateUpload();
         }
 
-        // Cleanup function to cancel the upload if the component unmounts while uploading.
+        // The cleanup function will be called ONLY when UploadItem is truly unmounted
+        // (e.g., the user clicks the 'X' button).
         return () => {
-            if (upload.status === 'uploading') {
-                cancelUpload();
-            }
+          cancelUpload();
         };
-    }, [upload, conversationId, startUpload, cancelUpload, onProgress, onComplete, onError]);
+        
+    // We disable the exhaustive-deps rule because we intentionally only want this
+    // effect to run when the upload ID or conversation ID changes, not when the
+    // memoized callback functions change. This prevents re-running the upload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [upload.id, conversationId]);
 
     return null; // This is a headless component.
 }
@@ -313,8 +322,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   }, [handleSendMessage]);
   
   const handleRemoveUpload = React.useCallback((uploadId: string) => {
-    // Note: This doesn't cancel the upload if it's in progress.
-    // A more advanced implementation would require tracking the cancel function from useUploader.
     setUploads(prev => prev.filter(u => u.id !== uploadId));
   }, []);
 

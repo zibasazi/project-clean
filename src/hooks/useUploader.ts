@@ -21,7 +21,7 @@ export function useUploader() {
   const [task, setTask] = useState<UploadTask | null>(null);
 
   const startUpload = useCallback(
-    async (file: File, convId: string, { onProgress, onComplete, onError }: UploaderOptions) => {
+    async (file: File, convId: string, msgId: string, { onProgress, onComplete, onError }: UploaderOptions) => {
       
       let fileToUpload = file;
 
@@ -35,7 +35,7 @@ export function useUploader() {
           };
           fileToUpload = await imageCompression(file, options);
         } catch (compressionError) {
-          console.error("Could not compress image, uploading original.", compressionError);
+          console.warn("Could not compress image, uploading original.", compressionError);
           // Fallback to original file if compression fails. The error is not critical.
           fileToUpload = file;
         }
@@ -68,7 +68,7 @@ export function useUploader() {
          return;
       }
 
-      const path = `chat_media/${convId}/${Date.now()}_${fileToUpload.name}`;
+      const path = `chat_media/${convId}/${msgId}/${fileToUpload.name}`;
       const storageRef = ref(storage, path);
 
       try {
@@ -90,7 +90,7 @@ export function useUploader() {
                 break;
               case 'storage/canceled':
                 // Don't show an error toast for user-initiated cancellation.
-                console.log('Upload canceled by user.');
+                console.log('Upload canceled.');
                 return;
               case 'storage/unknown':
                 errorMessage = 'یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.';
