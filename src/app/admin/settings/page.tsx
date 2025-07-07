@@ -543,17 +543,17 @@ function LocationManagement() {
                             <Accordion type="multiple" className="w-full">
                                 {locations.map((province) => (
                                     <AccordionItem value={province.id} key={province.id}>
-                                        <AccordionHeader className="flex items-center w-full p-0 rounded-md bg-muted/50 hover:bg-muted">
-                                            <AccordionTrigger className="flex-1 py-3 px-4 text-right hover:no-underline">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-semibold">{province.name}</span>
-                                                    <Badge variant="secondary">{province.cities.length} شهر</Badge>
-                                                </div>
-                                            </AccordionTrigger>
-                                            <div className="flex gap-1 pl-4">
-                                                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEditProvince(province)}><Edit className="h-4 w-4"/></Button>
-                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDeleteProvince(province)}><Trash2 className="h-4 w-4"/></Button>
+                                        <AccordionHeader className="flex">
+                                          <AccordionTrigger className="flex-1 py-3 px-4 text-right hover:no-underline rounded-md hover:bg-muted">
+                                            <div className="flex items-center gap-2">
+                                              <span className="font-semibold">{province.name}</span>
+                                              <Badge variant="secondary">{province.cities.length} شهر</Badge>
                                             </div>
+                                          </AccordionTrigger>
+                                          <div className="flex items-center gap-1 pl-4">
+                                            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEditProvince(province)}><Edit className="h-4 w-4"/></Button>
+                                            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDeleteProvince(province)}><Trash2 className="h-4 w-4"/></Button>
+                                          </div>
                                         </AccordionHeader>
                                     <AccordionContent className="border-t">
                                         <div className="p-2 space-y-1">

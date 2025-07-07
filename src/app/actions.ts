@@ -1144,7 +1144,6 @@ export async function getLocations(): Promise<Province[]> {
       }
     }
     
-    // Fetch without ordering to avoid composite index, then sort in memory.
     const provinceQuery = query(locationsCollection, where('type', '==', 'province'));
     const provinceDocsSnapshot = await getDocs(provinceQuery);
     
