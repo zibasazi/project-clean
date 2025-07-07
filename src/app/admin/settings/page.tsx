@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AccordionHeader } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -60,6 +60,7 @@ import {
 import type { Category, Province, City, ThemeSettings } from '@/lib/constants';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import { Label } from '@/components/ui/label';
 
 const categoryFormSchema = z.object({
   name: z.string().min(1, 'نام الزامی است.'),
@@ -542,18 +543,18 @@ function LocationManagement() {
                             <Accordion type="multiple" className="w-full">
                                 {locations.map((province) => (
                                     <AccordionItem value={province.id} key={province.id}>
-                                    <AccordionTrigger className="py-3 px-4 hover:no-underline bg-muted/50 rounded-md">
-                                        <div className="flex items-center justify-between w-full">
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-semibold">{province.name}</span>
-                                                <Badge variant="secondary">{province.cities.length} شهر</Badge>
-                                            </div>
-                                            <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                                        <AccordionHeader className="flex items-center w-full p-0 rounded-md bg-muted/50 hover:bg-muted">
+                                            <AccordionTrigger className="flex-1 py-3 px-4 text-right hover:no-underline">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-semibold">{province.name}</span>
+                                                    <Badge variant="secondary">{province.cities.length} شهر</Badge>
+                                                </div>
+                                            </AccordionTrigger>
+                                            <div className="flex gap-1 pl-4">
                                                 <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEditProvince(province)}><Edit className="h-4 w-4"/></Button>
                                                 <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDeleteProvince(province)}><Trash2 className="h-4 w-4"/></Button>
                                             </div>
-                                        </div>
-                                    </AccordionTrigger>
+                                        </AccordionHeader>
                                     <AccordionContent className="border-t">
                                         <div className="p-2 space-y-1">
                                             {province.cities.map((city) => (

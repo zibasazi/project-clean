@@ -16,6 +16,7 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
+  AccordionHeader,
 } from '@/components/ui/accordion';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -185,11 +186,13 @@ export function LocationSelector() {
                     <Accordion type="multiple" className="w-full">
                         {provinces.map((province) => (
                             <AccordionItem value={province.name} key={province.id}>
-                                <AccordionTrigger 
-                                    className="py-3 px-3 hover:no-underline rounded-md hover:bg-muted"
-                                >
-                                    {province.name}
-                                </AccordionTrigger>
+                                <AccordionHeader className="flex">
+                                    <AccordionTrigger 
+                                        className="py-3 px-3 hover:no-underline rounded-md hover:bg-muted"
+                                    >
+                                        {province.name}
+                                    </AccordionTrigger>
+                                </AccordionHeader>
                                 <AccordionContent>
                                     <div className="p-2 flex flex-col gap-1">
                                     {province.cities.map((city) => (
