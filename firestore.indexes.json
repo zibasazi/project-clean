@@ -1,3 +1,4 @@
+
 {
   "indexes": [
     {
@@ -39,14 +40,6 @@
         { "fieldPath": "calleeId", "order": "ASCENDING" },
         { "fieldPath": "conversationId", "order": "ASCENDING" },
         { "fieldPath": "status", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "locations",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "type", "order": "ASCENDING" },
-        { "fieldPath": "name", "order": "ASCENDING" }
       ]
     }
   ],

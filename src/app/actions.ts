@@ -1143,11 +1143,19 @@ export async function getLocations(): Promise<Province[]> {
         return []; // Gracefully return empty array
       }
     }
-
-    const provinceDocs = await getDocs(query(locationsCollection, where('type', '==', 'province'), orderBy('name', 'asc')));
+    
+    // Fetch without ordering to avoid composite index, then sort in memory.
+    const provinceQuery = query(locationsCollection, where('type', '==', 'province'));
+    const provinceDocsSnapshot = await getDocs(provinceQuery);
+    
+    const provinceDocs = provinceDocsSnapshot.docs.sort((a, b) => {
+        const nameA = a.data().name || '';
+        const nameB = b.data().name || '';
+        return nameA.localeCompare(nameB, 'fa');
+    });
 
     const provinces: Province[] = await Promise.all(
-      provinceDocs.docs.map(async (provinceDoc) => {
+      provinceDocs.map(async (provinceDoc) => {
         const citiesQuery = query(collection(db, `locations/${provinceDoc.id}/cities`), orderBy('name', 'asc'));
         const citiesSnapshot = await getDocs(citiesQuery);
         const cities: City[] = citiesSnapshot.docs.map(cityDoc => ({
