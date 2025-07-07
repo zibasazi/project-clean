@@ -7,22 +7,23 @@ import {
   getDownloadURL,
   type UploadTask,
 } from 'firebase/storage';
-import { useState, useCallback } from 'react';
 import { storage } from '@/lib/firebase';
 import imageCompression from 'browser-image-compression';
 
 type UploaderOptions = {
+  file: File;
+  convId: string;
+  msgId: string;
   onProgress: (progress: number) => void;
-  onComplete: (url: string) => void;
+  onComplete: (url: string, file: File) => void;
   onError: (error: string) => void;
 };
 
-export function useUploader() {
-  const [task, setTask] = useState<UploadTask | null>(null);
+export function startUpload({ file, convId, msgId, onProgress, onComplete, onError }: UploaderOptions): { cancel: () => void } {
+  let uploadTask: UploadTask | null = null;
 
-  const startUpload = useCallback(
-    async (file: File, convId: string, msgId: string, { onProgress, onComplete, onError }: UploaderOptions) => {
-      
+  const processAndUpload = async () => {
+    try {
       let fileToUpload = file;
 
       // Safe, quick client-side compression for images
@@ -36,11 +37,10 @@ export function useUploader() {
           fileToUpload = await imageCompression(file, options);
         } catch (compressionError) {
           console.warn("Could not compress image, uploading original.", compressionError);
-          // Fallback to original file if compression fails. The error is not critical.
           fileToUpload = file;
         }
       }
-      
+
       // Define size limits in MB
       const MAX_IMAGE_SIZE_MB = 20;
       const MAX_VIDEO_SIZE_MB = 100;
@@ -71,59 +71,55 @@ export function useUploader() {
       const path = `chat_media/${convId}/${msgId}/${fileToUpload.name}`;
       const storageRef = ref(storage, path);
 
-      try {
-        const uploadTask = uploadBytesResumable(storageRef, fileToUpload, { contentType: fileToUpload.type });
-        setTask(uploadTask);
+      uploadTask = uploadBytesResumable(storageRef, fileToUpload, { contentType: fileToUpload.type });
 
-        uploadTask.on(
-          'state_changed',
-          (snap) => {
-            const currentProgress = (snap.bytesTransferred / snap.totalBytes) * 100;
-            onProgress(Math.round(currentProgress));
-          },
-          (err) => {
-            console.error('Upload error in hook:', err);
-            let errorMessage = 'آپلود فایل با خطا مواجه شد.';
-            switch (err.code) {
-              case 'storage/unauthorized':
-                errorMessage = 'شما اجازه آپلود فایل در این گفتگو را ندارید.';
-                break;
-              case 'storage/canceled':
-                // Don't show an error toast for user-initiated cancellation.
-                console.log('Upload canceled.');
-                return;
-              case 'storage/unknown':
-                errorMessage = 'یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.';
-                break;
-            }
-            onError(errorMessage);
-            setTask(null);
-          },
-          async () => {
-            try {
-              const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-              onComplete(downloadURL);
-            } catch (e: any) {
-              onError(e.message || 'Failed to get download URL');
-            } finally {
-              setTask(null);
-            }
+      uploadTask.on(
+        'state_changed',
+        (snap) => {
+          const currentProgress = (snap.bytesTransferred / snap.totalBytes) * 100;
+          onProgress(Math.round(currentProgress));
+        },
+        (err) => {
+          console.error('Upload error in hook:', err);
+          let errorMessage = 'آپلود فایل با خطا مواجه شد.';
+          switch (err.code) {
+            case 'storage/unauthorized':
+              errorMessage = 'شما اجازه آپلود فایل در این گفتگو را ندارید.';
+              break;
+            case 'storage/canceled':
+              console.log('Upload canceled by user or system.');
+              // This is not necessarily an error to show the user, as it can be intentional.
+              // The UI state change (removing the upload) is sufficient.
+              return; 
+            case 'storage/unknown':
+              errorMessage = 'یک خطای ناشناخته رخ داد. اتصال اینترنت خود را بررسی کنید.';
+              break;
           }
-        );
-      } catch (e: any) {
-        console.error('Error starting upload:', e);
-        onError(e.message || 'Failed to prepare upload');
+          onError(errorMessage);
+        },
+        async () => {
+          try {
+            const downloadURL = await getDownloadURL(uploadTask!.snapshot.ref);
+            onComplete(downloadURL, file);
+          } catch (e: any) {
+            console.error("Error getting download URL", e);
+            onError(e.message || 'Failed to get download URL');
+          }
+        }
+      );
+    } catch (e: any) {
+      console.error('Error starting upload:', e);
+      onError(e.message || 'Failed to prepare upload');
+    }
+  };
+
+  processAndUpload();
+
+  return {
+    cancel: () => {
+      if (uploadTask) {
+        uploadTask.cancel();
       }
     },
-    []
-  );
-
-  const cancelUpload = useCallback(() => {
-    if (task) {
-      task.cancel();
-      setTask(null);
-    }
-  }, [task]);
-
-  return { startUpload, cancelUpload };
+  };
 }
