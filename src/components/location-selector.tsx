@@ -119,7 +119,7 @@ export function LocationSelector() {
                 aria-label="انتخاب شهر"
             >
                 <MapPin className="h-5 w-5 shrink-0 sm:h-4 sm:w-4" />
-                <span className="hidden sm:inline">{getButtonText()}</span>
+                <span className="hidden sm:inline max-w-[150px] truncate">{getButtonText()}</span>
             </Button>
         </SheetTrigger>
         <SheetContent side="bottom" className="p-0 h-[90vh] flex flex-col rounded-t-2xl" dir="rtl">

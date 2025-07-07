@@ -70,13 +70,18 @@ const RequestTableRow = ({ request, onMutate }: {
 
   return (
     <TableRow>
-      <TableCell className="font-medium">{getTruncatedText(request.title)}</TableCell>
-      <TableCell className="hidden sm:table-cell">{request.userName}</TableCell>
+      <TableCell className="font-medium">
+        <div className="font-semibold">{getTruncatedText(request.title, 35)}</div>
+        <div className="text-xs text-muted-foreground md:hidden">
+            {request.userName}
+        </div>
+      </TableCell>
+      <TableCell className="hidden md:table-cell">{request.userName}</TableCell>
       <TableCell>
         <Badge variant="outline">{getTruncatedText(request.categoryPath, 25)}</Badge>
       </TableCell>
-      <TableCell>{request.formattedDate}</TableCell>
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden sm:table-cell">{request.formattedDate}</TableCell>
+      <TableCell>
         {statusBadges[request.status] || <Badge variant="outline">نامشخص</Badge>}
       </TableCell>
       <TableCell>
@@ -184,10 +189,10 @@ const RequestTable = ({ status, searchQuery }: {
           <TableHeader>
             <TableRow>
               <TableHead scope="col">عنوان</TableHead>
-              <TableHead scope="col" className="hidden sm:table-cell">کاربر</TableHead>
+              <TableHead scope="col" className="hidden md:table-cell">کاربر</TableHead>
               <TableHead scope="col">دسته‌بندی</TableHead>
-              <TableHead scope="col">تاریخ</TableHead>
-              <TableHead scope="col" className="hidden md:table-cell">وضعیت</TableHead>
+              <TableHead scope="col" className="hidden sm:table-cell">تاریخ</TableHead>
+              <TableHead scope="col">وضعیت</TableHead>
               <TableHead scope="col" className="text-left"><span className="sr-only">عملیات</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -195,10 +200,10 @@ const RequestTable = ({ status, searchQuery }: {
             {tableIsLoading && Array.from({ length: 5 }).map((_, i) => (
               <TableRow key={i}>
                   <TableCell><Skeleton className="h-4 w-[250px]" /></TableCell>
-                  <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-[100px]" /></TableCell>
+                  <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-[100px]" /></TableCell>
                   <TableCell><Skeleton className="h-6 w-[120px] rounded-full" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
-                  <TableCell className="hidden md:table-cell"><Skeleton className="h-6 w-[70px] rounded-full" /></TableCell>
+                  <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-[80px]" /></TableCell>
+                  <TableCell><Skeleton className="h-6 w-[70px] rounded-full" /></TableCell>
                   <TableCell><Skeleton className="h-8 w-8" /></TableCell>
               </TableRow>
             ))}

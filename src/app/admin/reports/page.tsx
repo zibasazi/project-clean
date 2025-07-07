@@ -104,8 +104,8 @@ export default function AdminReportsPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>عنوان آگهی</TableHead>
-                                <TableHead>دلیل گزارش</TableHead>
-                                <TableHead>تاریخ</TableHead>
+                                <TableHead className="hidden sm:table-cell">دلیل گزارش</TableHead>
+                                <TableHead className="hidden md:table-cell">تاریخ</TableHead>
                                 <TableHead>وضعیت</TableHead>
                                 <TableHead className="text-left">عملیات</TableHead>
                             </TableRow>
@@ -114,17 +114,20 @@ export default function AdminReportsPage() {
                             {loading && Array.from({ length: 5 }).map((_, i) => (
                                 <TableRow key={i}>
                                     <TableCell><Skeleton className="h-4 w-[200px]" /></TableCell>
-                                    <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
-                                    <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>
+                                    <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-[100px]" /></TableCell>
+                                    <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-[80px]" /></TableCell>
                                     <TableCell><Skeleton className="h-6 w-[70px] rounded-full" /></TableCell>
                                     <TableCell className="text-left"><Skeleton className="h-8 w-20" /></TableCell>
                                 </TableRow>
                             ))}
                             {!loading && reports.map((report) => (
                                 <TableRow key={report.id} className={report.status === 'resolved' ? 'opacity-50' : ''}>
-                                    <TableCell className="font-medium">{report.requestTitle || 'نامشخص'}</TableCell>
-                                    <TableCell>{report.reason}</TableCell>
-                                    <TableCell>{dayjs(report.createdAt).format('YYYY/MM/DD')}</TableCell>
+                                    <TableCell className="font-medium">
+                                        <div>{report.requestTitle || 'نامشخص'}</div>
+                                        <div className="text-xs text-muted-foreground sm:hidden">{report.reason}</div>
+                                    </TableCell>
+                                    <TableCell className="hidden sm:table-cell">{report.reason}</TableCell>
+                                    <TableCell className="hidden md:table-cell">{dayjs(report.createdAt).format('YYYY/MM/DD')}</TableCell>
                                     <TableCell>
                                         {report.status === 'new' ? (
                                             <Badge variant="destructive">جدید</Badge>

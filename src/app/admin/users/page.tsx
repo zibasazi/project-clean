@@ -59,14 +59,16 @@ const UserTableRow = ({
 
   return (
     <TableRow>
-      <TableCell>
-          <Avatar className="h-9 w-9">
+      <TableCell className="font-medium flex items-center gap-3">
+        <Avatar className="h-9 w-9 hidden sm:flex">
             <AvatarImage src={user.photoURL || undefined} alt={user.displayName || ''} data-ai-hint={'person avatar'} />
             <AvatarFallback>{user.displayName?.charAt(0)}</AvatarFallback>
         </Avatar>
+        <div>
+            <div className="font-semibold">{user.displayName}</div>
+            <div className="text-xs text-muted-foreground">{user.email}</div>
+        </div>
       </TableCell>
-      <TableCell className="font-medium">{user.displayName}</TableCell>
-      <TableCell className="hidden md:table-cell">{user.email}</TableCell>
       <TableCell className="hidden lg:table-cell">{user.formattedDate || '...'}</TableCell>
       <TableCell>
         {roleBadges[user.role] || <Badge variant="secondary">{user.role}</Badge>}
@@ -226,9 +228,7 @@ export default function AdminUsersPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col" className="w-[80px]">آواتار</TableHead>
-                <TableHead scope="col">نام</TableHead>
-                <TableHead scope="col" className="hidden md:table-cell">ایمیل</TableHead>
+                <TableHead scope="col">کاربر</TableHead>
                 <TableHead scope="col" className="hidden lg:table-cell">تاریخ عضویت</TableHead>
                 <TableHead scope="col">نقش</TableHead>
                 <TableHead scope="col" className="text-left">
@@ -239,9 +239,15 @@ export default function AdminUsersPage() {
             <TableBody>
               {tableIsLoading && Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
-                    <TableCell><Skeleton className="h-9 w-9 rounded-full" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-[120px]" /></TableCell>
-                    <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-[180px]" /></TableCell>
+                    <TableCell>
+                        <div className="flex items-center gap-3">
+                            <Skeleton className="h-9 w-9 rounded-full" />
+                            <div className="space-y-1">
+                                <Skeleton className="h-4 w-[120px]" />
+                                <Skeleton className="h-3 w-[150px]" />
+                            </div>
+                        </div>
+                    </TableCell>
                     <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-[80px]" /></TableCell>
                     <TableCell><Skeleton className="h-6 w-[60px] rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-8 w-8" /></TableCell>
