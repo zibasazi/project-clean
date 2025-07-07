@@ -325,7 +325,7 @@ export default function HomePage() {
 
   const handleFilterChange = (key: 'sort' | 'neighborhood', value: string | null) => {
     if (key === 'neighborhood') {
-      setFilters(prev => ({ ...prev, neighborhood: value }));
+      setFilters(prev => ({ ...prev, neighborhood: value === 'all-neighborhoods' ? null : value }));
     } else {
       setFilters(prev => ({ ...prev, [key]: value as 'newest' | 'oldest' }));
     }
@@ -406,7 +406,7 @@ export default function HomePage() {
         {availableNeighborhoods.length > 0 && (
             <div className="space-y-2">
                 <h4 className="font-semibold">محله</h4>
-                <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || ''}>
+                <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || 'all-neighborhoods'}>
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="انتخاب محله..." />
                     </SelectTrigger>
@@ -469,7 +469,7 @@ export default function HomePage() {
 
             {availableNeighborhoods.length > 0 && (
               <>
-              <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || ''}>
+              <Select dir="rtl" onValueChange={(value) => handleFilterChange('neighborhood', value)} value={filters.neighborhood || 'all-neighborhoods'}>
                 <SelectTrigger className="rounded-full h-9 text-xs w-auto min-w-[150px]">
                   <SelectValue placeholder="انتخاب محله..." />
                 </SelectTrigger>
