@@ -108,7 +108,11 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     async function fetchInitialData() {
       setIsLoading(true);
       try {
-        const fetchedCategories = await getCategories();
+        const [fetchedCategories, fetchedLocations] = await Promise.all([
+            getCategories(),
+            getLocations()
+        ]);
+        
         setCategories(fetchedCategories);
         const flattened: Category[] = [];
         const flatten = (cats: Category[]) => {
@@ -121,18 +125,14 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
         };
         flatten(fetchedCategories);
         setFlatCategories(flattened);
-      } catch (error: any) {
-        toast({ title: 'خطا در بارگذاری دسته‌بندی‌ها', description: error.message, variant: 'destructive' });
-      }
-      
-      try {
-        const fetchedLocations = await getLocations()
+        
         setLocations(fetchedLocations);
+
       } catch (error: any) {
-         toast({ title: 'خطا در بارگذاری موقعیت‌ها', description: error.message, variant: 'destructive' });
+        toast({ title: 'خطا در بارگذاری اطلاعات اولیه', description: error.message, variant: 'destructive' });
+      } finally {
+        setIsLoading(false);
       }
-      
-      setIsLoading(false);
     }
     if (open) {
       fetchInitialData();
@@ -174,7 +174,8 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     'real-estate-real-estate-services-agency': Handshake, 'real-estate-real-estate-services-construction-partnership': HardHat, 'real-estate-real-estate-services-pre-sale': BadgePercent, 'jobs-admin-management': Briefcase, 'jobs-it': Laptop, 'jobs-finance-legal': Landmark, 'jobs-marketing-sales': TrendingUp, 'jobs-engineering': HardHat, 'jobs-art-media': Palette, 'jobs-health-beauty': HeartPulse, 'vehicles-car': Car, 'vehicles-motorcycle': Bike, 'vehicles-spare-parts': Wrench, 'vehicles-boat': Ship,
     'vehicles-car-car-ride': Car, 'vehicles-car-car-heavy': Truck, 'vehicles-car-car-classic': Car, 'vehicles-car-car-rental': KeyRound, 'electronics-mobile-tablet': Smartphone, 'electronics-computer': Laptop, 'electronics-game-console': Gamepad2, 'electronics-audio-video': Clapperboard, 'electronics-camera': Camera,
     'electronics-mobile-tablet-mobile-phone': Smartphone, 'electronics-mobile-tablet-tablet': Tablet, 'electronics-mobile-tablet-mobile-accessories': Headphones, 'electronics-computer-desktop-computer': Monitor, 'electronics-computer-laptop': Laptop, 'electronics-computer-computer-parts': Cpu,
-    'home-appliances-kitchen-appliances': CookingPot, 'home-appliances-furniture-decor': Armchair, 'home-appliances-rugs': Layers, 'home-appliances-building-industrial': HardHat, 'home-appliances-kitchen-appliances-refrigerator': Refrigerator, 'home-appliances-kitchen-appliances-washing-machine': WashingMachine, 'home-appliances-kitchen-appliances-stove-microwave': Microwave, 'home-appliances-kitchen-appliances-cooking-utensils': CookingPot,
+    'home-appliances-kitchen-appliances': CookingPot, 'home-appliances-furniture-decor': Armchair, 'home-appliances-rugs': Layers, 'home-appliances-building-industrial': HardHat, 'home-appliances-kitchen-appliances-refrigerator': Refrigerator,
+    'home-appliances-kitchen-appliances-washing-machine': WashingMachine, 'home-appliances-kitchen-appliances-stove-microwave': Microwave, 'home-appliances-kitchen-appliances-cooking-utensils': CookingPot,
     'home-appliances-furniture-decor-sofa-chair': Sofa, 'home-appliances-furniture-decor-table-closet': Table, 'home-appliances-furniture-decor-lighting': Lamp, 'home-appliances-furniture-decor-decorative-art': Image, 'services-cleaning': Sparkles, 'services-repairs': Wrench, 'services-transportation': Truck, 'services-beauty-health': HeartPulse, 'services-events-catering': PartyPopper, 'services-education': GraduationCap, 'personal-items-clothing': Shirt, 'personal-items-jewelry-watches': Watch, 'personal-items-cosmetics-health': SprayCan, 'personal-items-kids-baby': Baby, 'entertainment-books': BookOpen,
     'entertainment-tickets': Ticket, 'entertainment-tours': Plane, 'entertainment-sports-fitness': Dumbbell, 'entertainment-pets': Dog, 'entertainment-musical-instruments': Music, 'social-events': CalendarDays, 'social-volunteering': HeartHandshake, 'social-lost-found': Search,
     'social-events-cultural-artistic': Palette, 'social-events-conference': Presentation, 'social-events-sporting': Trophy,
@@ -600,3 +601,4 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
 }
 
     
+ 
