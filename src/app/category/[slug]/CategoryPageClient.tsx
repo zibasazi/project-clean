@@ -302,9 +302,17 @@ export default function CategoryPageClient({
     }
   };
 
+  const handleAddRequestClick = () => {
+    if (userProfile) {
+      setIsAddRequestDialogOpen(true);
+    } else {
+      openAuthModal();
+    }
+  };
+
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, href: '/' },
-    { label: 'افزودن', icon: PlusCircle, onClick: () => setIsAddRequestDialogOpen(true) },
+    { label: 'افزودن', icon: PlusCircle, onClick: handleAddRequestClick },
     { label: 'چت', icon: MessageSquare, href: '/chat' },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
