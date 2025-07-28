@@ -5,12 +5,13 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/chat-types';
 import { format } from 'date-fns';
-import { Check, CheckCheck, Clock, Reply, Loader2, Play, Pause, AlertCircle } from 'lucide-react';
+import { Check, CheckCheck, Clock, Reply, Loader2, Play, Pause, AlertCircle, MoreHorizontal, Edit, Trash } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import { Progress } from '../ui/progress';
 import VideoPlayer from '@/components/video-player';
 import { Button } from '../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 interface MessageBubbleProps {
   message: Message;
@@ -18,6 +19,8 @@ interface MessageBubbleProps {
   isFirstInGroup: boolean;
   isLastInGroup: boolean;
   isRead: boolean;
+  onStartEdit: (message: Message) => void;
+  onStartReply: (message: Message) => void;
 }
 
 const truncateText = (text: string | undefined, length: number) => {
@@ -120,11 +123,13 @@ export function MessageBubble({
   isOwnMessage,
   isFirstInGroup,
   isLastInGroup,
-  isRead
+  isRead,
+  onStartEdit,
+  onStartReply,
 }: MessageBubbleProps) {
   
   const bubbleClasses = cn(
-    'relative w-fit max-w-xs sm:max-w-sm shadow-sm group flex items-end gap-2',
+    'relative w-fit max-w-xs sm:max-w-sm shadow-sm flex items-end gap-2',
     isOwnMessage ? 'flex-row-reverse' : 'flex-row',
     'rounded-xl',
     message.type === 'text' || message.type === 'audio' ? 'p-2' : 'p-0 overflow-hidden',
@@ -192,31 +197,67 @@ export function MessageBubble({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, layout: true }}
       className={cn(
-        'flex flex-col max-w-full group',
+        'flex flex-col max-w-full group/bubble',
         isOwnMessage ? 'items-end' : 'items-start'
       )}
     >
-      <div className={bubbleClasses}>
-          <div className="flex flex-col">
-            {message.replyTo && (
-                <div className={cn(
-                    "border-r-2 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer",
-                    isOwnMessage ? "border-primary-foreground/50" : "border-primary"
-                )}>
-                <p className={cn("font-semibold", isOwnMessage ? "text-primary-foreground" : "text-primary")}>{message.replyTo.senderName}</p>
-                <p>{truncateText(message.replyTo.text, 40)}</p>
-                </div>
-            )}
-            
-            {renderMessageContent()}
-          </div>
-          
-          { (message.type === 'text' || message.type === 'audio') && isLastInGroup && (
-            <div className={cn("px-1 text-xs self-end shrink-0 select-none", isOwnMessage ? "text-primary-foreground/70" : "text-muted-foreground/70", "flex items-center gap-1")}>
-                <span>{format(new Date(message.timestamp), 'HH:mm')}</span>
-                {isOwnMessage && getStatusIcon()}
+      <div className={cn('flex items-center', isOwnMessage ? 'flex-row-reverse' : 'flex-row')}>
+        <div className={bubbleClasses}>
+            <div className="flex flex-col">
+              {message.replyTo && (
+                  <div className={cn(
+                      "border-r-2 pr-2 mb-1.5 text-xs opacity-90 cursor-pointer",
+                      isOwnMessage ? "border-primary-foreground/50" : "border-primary"
+                  )}>
+                  <p className={cn("font-semibold", isOwnMessage ? "text-primary-foreground" : "text-primary")}>{message.replyTo.senderName}</p>
+                  <p>{truncateText(message.replyTo.text, 40)}</p>
+                  </div>
+              )}
+              
+              {renderMessageContent()}
             </div>
-          )}
+            
+            { (message.type === 'text' || message.type === 'audio') && isLastInGroup && (
+              <div className={cn("px-1 text-xs self-end shrink-0 select-none", isOwnMessage ? "text-primary-foreground/70" : "text-muted-foreground/70", "flex items-center gap-1")}>
+                  {message.editedAt && <span className="opacity-70">(ویرایش شده)</span>}
+                  <span>{format(new Date(message.timestamp), 'HH:mm')}</span>
+                  {isOwnMessage && getStatusIcon()}
+              </div>
+            )}
+        </div>
+        <div className="flex flex-col">
+            {!isOwnMessage && (
+                 <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full opacity-0 group-hover/bubble:opacity-100 transition-opacity" onClick={() => onStartReply(message)}>
+                    <Reply className="w-4 h-4" />
+                </Button>
+            )}
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full opacity-0 group-hover/bubble:opacity-100 transition-opacity">
+                        <MoreHorizontal className="w-4 h-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align={isOwnMessage ? "start" : "end"}>
+                    {isOwnMessage && message.type === 'text' && (
+                        <DropdownMenuItem onClick={() => onStartEdit(message)}>
+                            <Edit className="w-4 h-4 ml-2" />
+                            ویرایش
+                        </DropdownMenuItem>
+                    )}
+                    {isOwnMessage && (
+                        <DropdownMenuItem className="text-destructive focus:text-destructive">
+                            <Trash className="w-4 h-4 ml-2" />
+                            حذف
+                        </DropdownMenuItem>
+                    )}
+                     {!isOwnMessage && (
+                        <DropdownMenuItem disabled>
+                            <span className="text-muted-foreground text-xs">گزینه‌ای برای این پیام وجود ندارد</span>
+                        </DropdownMenuItem>
+                     )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
       </div>
     </motion.div>
   );

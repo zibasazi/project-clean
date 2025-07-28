@@ -26,7 +26,9 @@ export function ChatMessagesList({
     currentUser, 
     loading, 
     hasMore, 
-    onLoadMore 
+    onLoadMore,
+    onStartEdit,
+    onStartReply,
 }: {
     messages: Message[],
     conversation: Conversation,
@@ -34,6 +36,8 @@ export function ChatMessagesList({
     loading: boolean,
     hasMore: boolean,
     onLoadMore: () => void,
+    onStartEdit: (message: Message) => void,
+    onStartReply: (message: Message) => void,
 }) {
     const { ref: loadMoreRef, inView } = useInView({ threshold: 0.5 });
     const viewportRef = React.useRef<HTMLDivElement>(null);
@@ -174,6 +178,8 @@ export function ChatMessagesList({
                                     isFirstInGroup={messageIndex === 0}
                                     isLastInGroup={messageIndex === group.messages.length - 1}
                                     isRead={isRead}
+                                    onStartEdit={onStartEdit}
+                                    onStartReply={onStartReply}
                                 />
                             )
                          })}

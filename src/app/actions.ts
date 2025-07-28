@@ -30,6 +30,7 @@ import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
 import { z } from 'zod';
 import type { Category, Province, City, ThemeSettings, Call } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
+import type { Message } from '@/lib/chat-types';
 
 const PAGE_SIZE = 15;
 const FILTER_RESULT_LIMIT = 50; // When filtering, get a larger, single batch of results.
@@ -82,7 +83,8 @@ export async function getRequests(params: GetRequestsParams): Promise<{
       if (isFilteringByLocation && location.length > 0) {
         // Firestore 'in' queries are limited to 30 items.
         // If more are needed, multiple queries must be run.
-        filterConstraints.push(where('city', 'in', location));
+        const locationsToFilter = location.map(loc => loc.replace(/\s+/g, ''));
+        filterConstraints.push(where('city', 'in', locationsToFilter));
       }
       if (isFilteringByNeighborhood) {
         filterConstraints.push(where('neighborhood', '==', neighborhood));
@@ -148,9 +150,6 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     if(error.code === 'failed-precondition') {
         console.error("Firebase index missing for query:", error.message);
         throw new Error("برای اجرای این فیلتر، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
-    }
-    if (error.code === 'permission-denied') {
-        throw new Error("شما دسترسی لازم برای مشاهده این اطلاعات را ندارید. لطفاً قوانین امنیتی پایگاه داده خود را بررسی کنید.");
     }
     throw new Error("یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.");
   }
@@ -533,6 +532,10 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
         
         const { user, ...requestData } = validatedData.data;
         const displayName = user.userName || 'کاربر';
+        const avatarFallback = displayName.match(/[a-zA-Z]/) 
+            ? displayName.replace(/[^a-zA-Z]/g, '').charAt(0).toUpperCase() 
+            : 'ک';
+
 
         await addDoc(collection(db, 'requests'), {
             ...requestData,
@@ -540,7 +543,7 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
             userName: displayName,
             username: user.username,
             avatarImage: user.avatarImage || null,
-            avatarFallback: displayName.charAt(0) || 'ک',
+            avatarFallback: avatarFallback,
             email: user.email || null,
             timestamp: serverTimestamp(),
             status: 'pending', // New requests need approval
@@ -1407,6 +1410,50 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
             throw new Error("اتصال به سرور برقرار نشد. پیام شما ارسال نشد.");
         }
         throw new Error("مشکلی در ارسال پیام پیش آمد.");
+    }
+}
+
+const EditMessageSchema = z.object({
+    conversationId: z.string(),
+    messageId: z.string(),
+    newText: z.string().min(1, "متن پیام نمی‌تواند خالی باشد."),
+});
+type EditMessageData = z.infer<typeof EditMessageSchema>;
+
+export async function editMessage(data: EditMessageData): Promise<void> {
+    try {
+        const validation = EditMessageSchema.parse(data);
+        const { conversationId, messageId, newText } = validation;
+
+        const messageDocRef = doc(db, `conversations/${conversationId}/messages`, messageId);
+        
+        // Check if message exists (optional but good practice)
+        const messageSnap = await getDoc(messageDocRef);
+        if (!messageSnap.exists()) {
+            throw new Error("پیام مورد نظر یافت نشد.");
+        }
+        
+        // Update the message
+        await updateDoc(messageDocRef, {
+            text: newText,
+            editedAt: serverTimestamp(),
+        });
+
+        // Optionally, update the lastMessage in the conversation if this is the last message
+        const conversationDocRef = doc(db, "conversations", conversationId);
+        const conversationSnap = await getDoc(conversationDocRef);
+        if (conversationSnap.exists() && conversationSnap.data().lastMessage?.id === messageId) {
+            await updateDoc(conversationDocRef, {
+                "lastMessage.text": newText
+            });
+        }
+
+    } catch (error: any) {
+        console.error("Error editing message:", error);
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد. پیام شما ویرایش نشد.");
+        }
+        throw new Error("مشکلی در ویرایش پیام پیش آمد.");
     }
 }
 

@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
-import { Paperclip, Mic, Send, X, File as FileIcon, Image as ImageIcon, Video as VideoIcon, Loader2, AlertCircle, Smile, Check } from 'lucide-react';
+import { Paperclip, Mic, Send, X, Loader2, Smile, Edit } from 'lucide-react';
 import type { Message, Upload } from '@/lib/chat-types';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Textarea } from '../ui/textarea';
@@ -13,32 +13,38 @@ import EmojiPicker, { Theme as EmojiTheme, EmojiStyle } from 'emoji-picker-react
 import { useTheme } from 'next-themes';
 import { useDebounceCallback } from 'usehooks-ts';
 import { UploadItem } from './upload-item';
+import { cn } from '@/lib/utils';
 
 interface ChatInputProps {
   onSendMessage: (text: string, replyTo: Message | null) => Promise<void>;
+  onEditMessage: (message: Message, newText: string) => Promise<void>;
   onSelectFiles: (files: File[]) => void;
   onTyping: (isTyping: boolean) => void;
   replyTo: Message | null;
   onClearReply: () => void;
+  editingMessage: Message | null;
+  onClearEditing: () => void;
   uploads: Upload[];
   onUploadComplete: (uploadId: string, downloadURL: string, file: File) => void;
   conversationId: string;
 }
 
 export function ChatInput({ 
-    onSendMessage, 
+    onSendMessage,
+    onEditMessage,
     onSelectFiles, 
     onTyping, 
     replyTo, 
-    onClearReply, 
+    onClearReply,
+    editingMessage,
+    onClearEditing,
     uploads, 
     onUploadComplete,
     conversationId
 }: ChatInputProps) {
   const [value, setValue] = React.useState('');
-  const [isRecording, setIsRecording] = React.useState(false); // This can be enhanced later.
-  const [uploadsState, setUploadsState] = React.useState<Upload[]>([]);
-  
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   
@@ -47,32 +53,49 @@ export function ChatInput({
   const debouncedSetTyping = useDebounceCallback(onTyping, 2000);
   
   React.useEffect(() => {
-    setUploadsState(uploads);
-  }, [uploads]);
+    if (editingMessage) {
+        setValue(editingMessage.text || '');
+        textareaRef.current?.focus();
+        onClearReply(); // Cannot edit and reply at the same time
+    } else {
+        setValue('');
+    }
+  }, [editingMessage, onClearReply]);
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setValue(e.target.value);
-    onTyping(true);
-    debouncedSetTyping(false);
+    if (!editingMessage) {
+        onTyping(true);
+        debouncedSetTyping(false);
+    }
   };
   
-  const handleSend = async (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     onTyping(false);
     debouncedSetTyping.cancel();
     
     if (value.trim()) {
-      await onSendMessage(value, replyTo);
+      setIsSubmitting(true);
+      if (editingMessage) {
+        await onEditMessage(editingMessage, value);
+        onClearEditing();
+      } else {
+        await onSendMessage(value, replyTo);
+        onClearReply();
+      }
+      setIsSubmitting(false);
     }
-
     setValue('');
-    onClearReply();
   };
   
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      handleSubmit();
+    }
+    if (e.key === 'Escape' && editingMessage) {
+      onClearEditing();
     }
   };
 
@@ -80,6 +103,7 @@ export function ChatInput({
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
         onClearReply(); // Clear reply when attaching new files
+        onClearEditing(); // Clear edit when attaching new files
         onSelectFiles(files);
     }
     if (e.target) e.target.value = ''; // Reset file input
@@ -89,14 +113,14 @@ export function ChatInput({
     setValue(prev => prev + emojiObject.emoji);
     textareaRef.current?.focus();
   }
-
-  const isSending = uploads.some(u => u.status === 'uploading');
-  const isSendDisabled = value.trim() === '' || isSending;
+  
+  const isUploading = uploads.some(u => u.status === 'uploading');
+  const isSendDisabled = value.trim() === '' || isSubmitting || isUploading;
 
   return (
     <div className="flex flex-col border-t bg-muted/30 text-card-foreground">
         <AnimatePresence>
-            {uploadsState.length > 0 && (
+            {uploads.length > 0 && (
                 <motion.div 
                     key="attachment-view"
                     className="flex flex-col border-b"
@@ -108,17 +132,34 @@ export function ChatInput({
                     <div className="p-3">
                         <ScrollArea className="w-full whitespace-nowrap">
                             <div className="flex gap-3 pb-2">
-                                {uploadsState.map((upload) => (
+                                {uploads.map((upload) => (
                                     <UploadItem 
                                         key={upload.id} 
                                         upload={upload} 
-                                        setUploads={setUploadsState}
+                                        setUploads={() => {}} // This should be managed in the parent
                                         onUploadComplete={onUploadComplete}
                                         conversationId={conversationId}
                                     />
                                 ))}
                             </div>
                         </ScrollArea>
+                    </div>
+                </motion.div>
+            )}
+            {editingMessage && (
+                 <motion.div
+                    className="p-2 border-b bg-background/50"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                >
+                    <div className="flex items-center justify-between text-sm">
+                        <div className="flex items-center gap-2 text-primary">
+                            <Edit className="w-4 h-4" />
+                            <span className="font-semibold">ویرایش پیام</span>
+                        </div>
+                        <Button variant="ghost" size="icon" onClick={onClearEditing} className="h-7 w-7"><X className="h-4 w-4"/></Button>
                     </div>
                 </motion.div>
             )}
@@ -139,12 +180,7 @@ export function ChatInput({
             )}
         </AnimatePresence>
         <div className="p-3">
-        {isRecording ? (
-             <div className="flex w-full items-center gap-2">
-                {/* Voice recording UI can be enhanced here */}
-             </div>
-        ) : (
-            <form onSubmit={handleSend} className="flex items-end gap-2" aria-label="فرم ارسال پیام">
+            <form onSubmit={handleSubmit} className="flex items-end gap-2" aria-label="فرم ارسال پیام">
                  <div className="flex-1 relative">
                     <Textarea
                         ref={textareaRef}
@@ -152,32 +188,38 @@ export function ChatInput({
                         onKeyDown={handleKeyDown}
                         onChange={handleTextChange}
                         placeholder={"پیام..."}
-                        className="min-h-0 h-10 resize-none border-0 bg-background p-2 pr-10 shadow-none focus-visible:ring-1 focus-visible:ring-ring rounded-full"
+                        className={cn("min-h-0 h-10 resize-none border-0 bg-background p-2 shadow-none focus-visible:ring-1 focus-visible:ring-ring rounded-lg", editingMessage ? 'pr-2' : 'pr-10')}
                         aria-label="کادر نوشتن پیام"
                         rows={1}
                     />
-                     <Popover>
-                        <PopoverTrigger asChild>
-                             <Button variant="ghost" size="icon" type="button" className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground h-8 w-8" aria-label="انتخاب ایموجی"><Smile className="size-5" /></Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0 border-0" side="top" align="end">
-                            <EmojiPicker 
-                                onEmojiClick={handleEmojiClick}
-                                theme={resolvedTheme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT}
-                                emojiStyle={EmojiStyle.NATIVE}
-                                lazyLoadEmojis={true}
-                             />
-                        </PopoverContent>
-                    </Popover>
+                     {!editingMessage && (
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="ghost" size="icon" type="button" className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground h-8 w-8" aria-label="انتخاب ایموجی"><Smile className="size-5" /></Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0 border-0" side="top" align="end">
+                                <EmojiPicker 
+                                    onEmojiClick={handleEmojiClick}
+                                    theme={resolvedTheme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT}
+                                    emojiStyle={EmojiStyle.NATIVE}
+                                    lazyLoadEmojis={true}
+                                />
+                            </PopoverContent>
+                        </Popover>
+                     )}
                  </div>
+                
+                {!editingMessage && (
+                    <>
+                    <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,video/*,audio/*" multiple />
+                    <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل"><Paperclip className="size-5" /></Button>
+                    </>
+                )}
 
-                <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,video/*,audio/*" multiple />
-                <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل"><Paperclip className="size-5" /></Button>
-                <Button type="submit" size="icon" className="rounded-full w-10 h-10 shrink-0" disabled={isSendDisabled} aria-label="ارسال پیام">
-                    {isSending ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-5" />}
+                <Button type="submit" size="icon" className="rounded-lg w-10 h-10 shrink-0" disabled={isSendDisabled} aria-label={editingMessage ? 'ویرایش پیام' : 'ارسال پیام'}>
+                    {isSubmitting ? <Loader2 className="size-5 animate-spin" /> : editingMessage ? <Edit className="size-5" /> : <Send className="size-5" />}
                 </Button>
             </form>
-        )}
         </div>
     </div>
   );

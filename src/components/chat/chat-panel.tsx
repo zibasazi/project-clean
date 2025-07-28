@@ -4,7 +4,7 @@
 import * as React from 'react';
 import type { Conversation, Message, Upload } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
-import { sendMessage, setTypingStatus, createCallOffer, answerCall, addIceCandidate, hangUp } from '@/app/actions';
+import { sendMessage, setTypingStatus, createCallOffer, answerCall, addIceCandidate, hangUp, editMessage } from '@/app/actions';
 import { ChatHeader } from './chat-header';
 import { ChatMessagesList } from './chat-messages-list';
 import { ChatInput } from './chat-input';
@@ -39,6 +39,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const [messages, setMessages] = React.useState<Message[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [replyTo, setReplyTo] = React.useState<Message | null>(null);
+  const [editingMessage, setEditingMessage] = React.useState<Message | null>(null);
   const { toast } = useToast();
   const isOnline = useIsOnline();
   
@@ -77,6 +78,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                 id: docSnap.id,
                 ...data,
                 timestamp: (data.timestamp as Timestamp)?.toDate() || new Date(),
+                editedAt: (data.editedAt as Timestamp)?.toDate(),
             } as Message;
         }).reverse(); // Reverse to have oldest first
 
@@ -216,6 +218,30 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   }, [currentUser.uid, conversation.id, conversation.companion, isOnline, toast]);
 
 
+  const handleEditMessage = React.useCallback(async (message: Message, newText: string) => {
+        if (!message || message.text === newText) {
+            setEditingMessage(null);
+            return;
+        }
+
+        try {
+            await editMessage({
+                conversationId: conversation.id,
+                messageId: message.id,
+                newText,
+            });
+            // The optimistic update is handled by the onSnapshot listener
+        } catch (error: any) {
+            toast({
+                title: 'خطا در ویرایش پیام',
+                description: error.message,
+                variant: 'destructive',
+            });
+        } finally {
+            setEditingMessage(null);
+        }
+    }, [conversation.id, toast]);
+
     const handleUploadComplete = React.useCallback((uploadId: string, downloadURL: string, file: File) => {
         setUploads(prev => prev.map(u => u.id === uploadId ? { ...u, status: 'completed' as const, downloadURL } : u));
         
@@ -277,6 +303,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             setTypingStatus(conversation.id, currentUser.uid, isTyping);
         }
     };
+    
+    const handleStartReply = (message: Message) => {
+        setReplyTo(message);
+    }
 
     // --- Call Handlers ---
     const initializePeerConnection = async () => {
@@ -391,13 +421,18 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                     loading={loading && messages.length === 0}
                     hasMore={hasMoreMessages}
                     onLoadMore={loadMoreMessages}
+                    onStartEdit={setEditingMessage}
+                    onStartReply={handleStartReply}
                 />
                 <ChatInput
                     onSendMessage={(text, replyTo) => handleSendMessage(text, replyTo, undefined)}
+                    onEditMessage={handleEditMessage}
                     onSelectFiles={handleSelectFiles}
                     onTyping={handleTyping}
                     replyTo={replyTo}
                     onClearReply={() => setReplyTo(null)}
+                    editingMessage={editingMessage}
+                    onClearEditing={() => setEditingMessage(null)}
                     uploads={uploads}
                     conversationId={conversation.id}
                     onUploadComplete={handleUploadComplete}

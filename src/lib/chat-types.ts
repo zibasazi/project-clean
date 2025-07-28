@@ -6,6 +6,7 @@ export interface Message {
   senderId: string;
   text?: string;
   timestamp: Date;
+  editedAt?: Date;
   type: 'text' | 'image' | 'audio' | 'video';
   replyTo?: {
     messageId: string;
