@@ -24,12 +24,13 @@ let authInstance: Auth | null = null;
 
 function getFirebaseAuth() {
     if (typeof window === 'undefined') {
-        // On the server, we don't initialize auth.
+        // On the server, we don't need a full auth instance.
+        // Return null to avoid errors. The client-side logic will handle the real auth.
         return null;
     }
 
     if (!authInstance) {
-        // On the client, initialize auth with persistence
+        // On the client, initialize auth with persistence. This will run only once.
         authInstance = initializeAuth(app, {
             persistence: browserLocalPersistence
         });
@@ -38,6 +39,8 @@ function getFirebaseAuth() {
     return authInstance;
 }
 
+// Export a single auth instance. It will be null on the server and a valid Auth object on the client.
+// Components that use it must be client components.
 const auth = getFirebaseAuth();
 
 // Conditionally get messaging instance only on the client

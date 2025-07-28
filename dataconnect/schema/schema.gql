@@ -1,0 +1,46 @@
+type User @table {
+  authId: String!
+  displayName: String!
+  createdAt: Timestamp!
+  email: String
+  profilePictureUrl: String
+  bio: String
+  locationString: String
+  latitude: Float
+  longitude: Float
+}
+
+type Category @table {
+  name: String!
+  createdAt: Timestamp!
+  description: String
+}
+
+type Post @table {
+  title: String!
+  description: String!
+  type: String! # Represents 'NEED' or 'OFFER'
+  status: String! # Represents 'OPEN', 'FULFILLED', 'CLOSED'
+  createdAt: Timestamp!
+  userId: UUID! # Foreign key for the User who posted
+  categoryId: UUID! # Foreign key for the Category of the post
+  locationDetails: String
+  targetDate: Date
+}
+
+type Engagement @table {
+  status: String! # Represents 'PENDING', 'ACCEPTED', 'REJECTED', 'COMPLETED'
+  createdAt: Timestamp!
+  engagingUserId: UUID! # Foreign key for the User expressing interest
+  postId: UUID! # Foreign key for the Post being engaged with
+  message: String
+}
+
+type Feedback @table {
+  rating: Int! # e.g., 1-5 stars
+  comment: String!
+  createdAt: Timestamp!
+  giverUserId: UUID! # Foreign key for the User who gave the feedback
+  receiverUserId: UUID! # Foreign key for the User who received the feedback
+  engagementId: UUID! # Foreign key for the Engagement associated with the feedback
+}
