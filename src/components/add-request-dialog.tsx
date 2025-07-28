@@ -11,15 +11,16 @@ import {
     Loader2, 
     ChevronsUpDown,
     HomeIcon, Car, Laptop, Armchair, Wrench, Shirt, Ticket, Users as UsersIcon, Briefcase, Building2, House, Store, Handshake, LandPlot, Bike, Smartphone, Gamepad2, Clapperboard, Camera, Sparkles, GraduationCap, BookOpen, Dog, Music,
-    BadgePercent, Landmark, TrendingUp, Palette, HeartPulse, Truck, KeyRound, Ship, Tablet, Headphones, Monitor, Cpu, CookingPot, Refrigerator, WashingMachine, Microwave, Sofa, Table, Lamp, Image, Layers, PartyPopper, Watch, SprayCan, Baby, Plane, Dumbbell, CalendarDays, Presentation, Trophy, HeartHandshake, HardHat, Search, Dices
+    BadgePercent, Landmark, TrendingUp, Palette, HeartPulse, Truck, KeyRound, Ship, Tablet, Headphones, Monitor, Cpu, CookingPot, Refrigerator, WashingMachine, Microwave, Sofa, Table, Lamp, Image, Layers, PartyPopper, Watch, SprayCan, Baby, Plane, Dumbbell, CalendarDays, Presentation, Trophy, HeartHandshake, HardHat, Search, Dices, Check
 } from 'lucide-react';
 
-import type { Category, FormFieldDefinition, Province } from '@/lib/constants';
+import type { Category, FormFieldDefinition, Province, City } from '@/lib/constants';
 import { getCategories, createRequest, getLocations } from '@/app/actions';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,7 @@ import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
 import { CategorySelector } from './category-selector';
 import { useFilters } from '@/contexts/FilterContext';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 const step1Schema = z.object({
   categoryValue: z.string().min(1, 'انتخاب دسته‌بندی الزامی است.'),
@@ -105,37 +107,34 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   }, [open, form]);
 
   React.useEffect(() => {
-    async function fetchInitialData() {
-      setIsLoading(true);
-      try {
-        const [fetchedCategories, fetchedLocations] = await Promise.all([
-            getCategories(),
-            getLocations()
-        ]);
-        
-        setCategories(fetchedCategories);
-        const flattened: Category[] = [];
-        const flatten = (cats: Category[]) => {
-            for (const cat of cats) {
-                flattened.push(cat);
-                if (cat.subCategories && cat.subCategories.length > 0) {
-                    flatten(cat.subCategories);
-                }
-            }
-        };
-        flatten(fetchedCategories);
-        setFlatCategories(flattened);
-        
-        setLocations(fetchedLocations);
-
-      } catch (error: any) {
-        toast({ title: 'خطا در بارگذاری اطلاعات اولیه', description: error.message, variant: 'destructive' });
-      } finally {
-        setIsLoading(false);
-      }
-    }
     if (open) {
-      fetchInitialData();
+      setIsLoading(true);
+      Promise.all([getCategories(), getLocations()])
+        .then(([fetchedCategories, fetchedLocations]) => {
+          setCategories(fetchedCategories);
+          const flattened: Category[] = [];
+          const flatten = (cats: Category[]) => {
+            for (const cat of cats) {
+              flattened.push(cat);
+              if (cat.subCategories && cat.subCategories.length > 0) {
+                flatten(cat.subCategories);
+              }
+            }
+          };
+          flatten(fetchedCategories);
+          setFlatCategories(flattened);
+          setLocations(fetchedLocations);
+        })
+        .catch((error: any) => {
+          toast({
+            title: 'خطا در بارگذاری اطلاعات اولیه',
+            description: error.message,
+            variant: 'destructive',
+          });
+        })
+        .finally(() => {
+          setIsLoading(false);
+        });
     }
   }, [open, toast]);
 
@@ -190,11 +189,10 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   };
   
   const onSubmit = async (data: AddRequestFormValues) => {
-    // The check is now performed before opening the dialog, so this check is a safeguard.
     if (!userProfile) {
       toast({
-        title: 'خطای غیرمنتظره',
-        description: 'کاربر شناسایی نشد. لطفاً دوباره وارد شوید.',
+        title: 'خطا: عدم ورود به سیستم',
+        description: 'برای ثبت آگهی، ابتدا باید وارد حساب کاربری خود شوید.',
         variant: 'destructive',
       });
       onOpenChange(false);
@@ -230,7 +228,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
               userName: userProfile.displayName || 'کاربر',
               username: userProfile.username,
               avatarImage: userProfile.photoURL,
-              avatarFallback: userProfile.displayName?.charAt(0) || 'ک',
+              avatarFallback: userProfile.displayName?.charAt(0).toUpperCase() || 'ک',
               email: userProfile.email || null,
             },
         });
@@ -355,7 +353,6 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   }, [watchedCity, citiesForSelectedProvince]);
 
   React.useEffect(() => {
-    // Do not clear city if it was preset from global filters
     if (form.getValues('province') !== watchedProvince) {
         form.setValue('city', '');
         form.setValue('neighborhood', '');
@@ -363,11 +360,79 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
   }, [watchedProvince, form]);
 
   React.useEffect(() => {
-    // Do not clear neighborhood if it was preset
     if (form.getValues('city') !== watchedCity) {
         form.setValue('neighborhood', '');
     }
   }, [watchedCity, form]);
+
+
+  const LocationCombobox = ({
+      field,
+      data,
+      placeholder,
+      emptyText
+  }: {
+      field: any;
+      data: { value: string; label: string }[];
+      placeholder: string;
+      emptyText: string;
+  }) => {
+      const [open, setOpen] = React.useState(false);
+
+      return (
+          <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                  <FormControl>
+                      <Button
+                          variant="outline"
+                          role="combobox"
+                          className={cn(
+                              "w-full justify-between",
+                              !field.value && "text-muted-foreground"
+                          )}
+                      >
+                          {field.value
+                              ? data.find(
+                                  (item) => item.value === field.value
+                              )?.label
+                              : placeholder}
+                          <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                  </FormControl>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" dir="rtl">
+                  <Command>
+                      <CommandInput placeholder={`${placeholder}...`} />
+                      <CommandList>
+                          <CommandEmpty>{emptyText}</CommandEmpty>
+                          <CommandGroup>
+                              {data.map((item) => (
+                                  <CommandItem
+                                      value={item.label}
+                                      key={item.value}
+                                      onSelect={() => {
+                                          form.setValue(field.name, item.value, { shouldValidate: true });
+                                          setOpen(false);
+                                      }}
+                                  >
+                                      <Check
+                                          className={cn(
+                                              "me-2 h-4 w-4",
+                                              item.value === field.value
+                                                  ? "opacity-100"
+                                                  : "opacity-0"
+                                          )}
+                                      />
+                                      {item.label}
+                                  </CommandItem>
+                              ))}
+                          </CommandGroup>
+                      </CommandList>
+                  </Command>
+              </PopoverContent>
+          </Popover>
+      );
+  }
 
 
   return (
@@ -470,30 +535,38 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
                                     </div>
                                 ) : (
                                     <>
-                                        <FormField control={form.control} name="province" render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>استان</FormLabel>
-                                                <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''}>
-                                                    <FormControl><SelectTrigger><SelectValue placeholder="انتخاب کنید..." /></SelectTrigger></FormControl>
-                                                    <SelectContent>
-                                                        {locations.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
-                                                    </SelectContent>
-                                                </Select>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}/>
-                                        <FormField control={form.control} name="city" render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>شهر</FormLabel>
-                                                <Select dir="rtl" onValueChange={field.onChange} value={field.value || ''} disabled={!watchedProvince}>
-                                                    <FormControl><SelectTrigger><SelectValue placeholder={watchedProvince ? "انتخاب کنید..." : "ابتدا استان را انتخاب کنید"} /></SelectTrigger></FormControl>
-                                                    <SelectContent>
-                                                        {citiesForSelectedProvince.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
-                                                    </SelectContent>
-                                                </Select>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}/>
+                                        <FormField
+                                            control={form.control}
+                                            name="province"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>استان</FormLabel>
+                                                    <LocationCombobox
+                                                        field={field}
+                                                        data={locations.map(p => ({ value: p.name, label: p.name }))}
+                                                        placeholder="استان را انتخاب کنید"
+                                                        emptyText="استان یافت نشد"
+                                                    />
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                        <FormField
+                                            control={form.control}
+                                            name="city"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>شهر</FormLabel>
+                                                     <LocationCombobox
+                                                        field={field}
+                                                        data={citiesForSelectedProvince.map(c => ({ value: c.name, label: c.name }))}
+                                                        placeholder={watchedProvince ? "شهر را انتخاب کنید" : "ابتدا استان را انتخاب کنید"}
+                                                        emptyText="شهر یافت نشد"
+                                                    />
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
                                     </>
                                 )}
                                  <div className="sm:col-span-2">

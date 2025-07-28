@@ -65,7 +65,7 @@ export function LocationSelector() {
 
 
   const handleConfirm = () => {
-    setFilters(prev => ({ ...prev, location: tempLocations }));
+    setFilters(prev => ({ ...prev, location: tempLocations, neighborhood: null }));
     setIsOpen(false);
   };
 
