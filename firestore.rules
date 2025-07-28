@@ -4,87 +4,96 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
+    // Helper Functions for reusability and readability
     function isSignedIn() {
       return request.auth != null;
     }
-    
+
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
-
+    
     function isAdmin() {
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super-admin'];
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super-admin'];
     }
 
-    // --- Collections ---
+    // Requests can be read by anyone, but only created/modified by authenticated users.
     match /requests/{requestId} {
       allow read: if true;
       allow create: if isSignedIn() && isOwner(request.resource.data.userId);
       allow update, delete: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
     }
 
+    // User profiles can be read by anyone.
+    // Users can create their own profile, and only edit their own profile. Admins can edit any.
     match /users/{userId} {
-      allow read: if true;
       allow create: if isSignedIn() && isOwner(userId);
+      allow read: if true;
       allow update: if isSignedIn() && (isOwner(userId) || isAdmin());
       
-      // Bookmarks subcollection
-      match /bookmarks/{requestId} {
-        allow read, write, delete: if isOwner(userId);
+      // Users can only manage their own bookmarks.
+      match /bookmarks/{bookmarkId} {
+        allow read, write: if isSignedIn() && isOwner(userId);
+      }
+
+      // Push notification tokens can only be managed by the user themselves.
+      match /pushTokens/{tokenDocId} {
+        allow read, write: if isSignedIn() && isOwner(userId);
       }
     }
-
+    
+    // Categories can be read by anyone, but only managed by admins.
     match /categories/{categoryId} {
-      allow read: if true;
-      allow write: if isAdmin();
+        allow read: if true;
+        allow write: if isSignedIn() && isAdmin();
     }
     
-    match /locations/{locationId}/{subcollection}/{docId} {
+    // Locations can be read by anyone, but only managed by admins.
+    match /locations/{locationId}/{document=**} {
         allow read: if true;
-        allow write: if isAdmin();
     }
     match /locations/{locationId} {
-        allow read: if true;
-        allow write: if isAdmin();
+        allow write: if isSignedIn() && isAdmin();
     }
 
+    // Conversations can only be accessed by participants.
     match /conversations/{conversationId} {
-      // A user can create a conversation if they are one of the participants.
-      allow create: if isSignedIn() && request.auth.uid in request.resource.data.participantIds;
-      // A user can read or update a conversation (e.g., lastMessage, unreadCount) if they are a participant.
-      allow read, update: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+        allow read, update: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+        allow create: if isSignedIn() && request.auth.uid in request.resource.data.participantIds;
 
-      // Messages subcollection
-      match /messages/{messageId} {
-        // A user can read/write messages in a conversation they are part of.
-        allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
-      }
+        // Messages can only be read/written by conversation participants.
+        match /messages/{messageId} {
+            allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        }
+
+        // Call documents are managed by conversation participants.
+        match /calls/{callId} {
+          allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+          
+          match /callerCandidates/{candidateId} {
+             allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+          }
+          match /calleeCandidates/{candidateId} {
+             allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+          }
+        }
+    }
+
+    // Reports can be created by any signed-in user, but only read/managed by admins.
+    match /reports/{reportId} {
+        allow read, update, delete: if isSignedIn() && isAdmin();
+        allow create: if isSignedIn();
     }
     
-    match /calls/{callId} {
-      allow read, write: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-
-      match /callerCandidates/{candidateId} {
-        allow write: if isSignedIn();
-      }
-      match /calleeCandidates/{candidateId} {
-        allow write: if isSignedIn();
-      }
-    }
-
-    match /reports/{reportId} {
-      allow create: if isSignedIn();
-      allow read, update, delete: if isAdmin();
-    }
-
+    // General settings can be read by anyone, but only managed by admins.
     match /settings/{settingId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isSignedIn() && isAdmin();
     }
-    
-    match /pushTokens/{userId} {
-      allow read, write: if isOwner(userId);
+
+    // Default deny all other collections/documents
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
