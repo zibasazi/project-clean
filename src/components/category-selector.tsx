@@ -10,7 +10,6 @@ import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
 import { Separator } from './ui/separator';
 import { SheetTitle } from './ui/sheet';
-import Link from 'next/link';
 
 interface CategorySelectorProps {
   isDesktop: boolean;
@@ -53,8 +52,9 @@ const DesktopView = ({
         const Icon = categoryIcons[category.slug] || Dot;
         
         return (
-            <Link 
-                href={`/category/${category.slug}`}
+            <div
+                role="button"
+                tabIndex={0}
                 onClick={() => onClick(category)}
                 onMouseEnter={onHover}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick(category)}
@@ -68,7 +68,7 @@ const DesktopView = ({
                     <span className="truncate">{category.name}</span>
                 </div>
                 {hasSub && <ChevronLeft className="h-4 w-4 flex-shrink-0" />}
-            </Link>
+            </div>
         );
     };
 
@@ -77,13 +77,15 @@ const DesktopView = ({
             {/* Column 1 */}
             <div className="w-1/3 border-l">
                 <ScrollArea className="h-full p-2">
-                     <Link
-                        href="/"
+                     <div
+                        role="button"
+                        tabIndex={0}
                         onClick={() => handleItemClick(null)}
+                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleItemClick(null)}
                         className="flex w-full items-center justify-start text-right h-10 px-3 text-base font-bold rounded-md cursor-pointer hover:bg-muted/50"
                     >
                         همه دسته‌بندی‌ها
-                    </Link>
+                    </div>
 
                     <Separator className="my-1" />
                     {nestedCategories.map(cat => (
@@ -112,13 +114,15 @@ const DesktopView = ({
                         className="h-full"
                     >
                          <ScrollArea className="h-full p-2">
-                             <Link
-                                href={`/category/${activeCol1.slug}`}
+                             <div
+                                role="button"
+                                tabIndex={0}
                                 onClick={() => handleItemClick(activeCol1)}
+                                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleItemClick(activeCol1)}
                                 className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
                             >
                                 همه موارد {activeCol1.name}
-                            </Link>
+                            </div>
                             <Separator className="my-1" />
                              {col2Categories.map(cat => (
                                 <MenuItem
@@ -146,13 +150,15 @@ const DesktopView = ({
                             className="h-full"
                         >
                              <ScrollArea className="h-full p-2">
-                                <Link
-                                    href={`/category/${activeCol2.slug}`}
+                                <div
+                                    role="button"
+                                    tabIndex={0}
                                     onClick={() => handleItemClick(activeCol2)}
+                                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleItemClick(activeCol2)}
                                     className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
                                 >
                                     همه موارد {activeCol2.name}
-                                </Link>
+                                </div>
                                 <Separator className="my-1" />
                                 {col3Categories.map(cat => (
                                     <MenuItem
