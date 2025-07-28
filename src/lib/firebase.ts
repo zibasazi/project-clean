@@ -1,6 +1,6 @@
 
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, initializeAuth, browserLocalPersistence, type Auth } from 'firebase/auth';
+import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getMessaging } from 'firebase/messaging';
@@ -15,33 +15,16 @@ const firebaseConfig = {
   appId: "1:412651770070:web:c1cac28218cf4372c17977"
 };
 
-const app: FirebaseApp = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+
 const db = getFirestore(app);
 const storage = getStorage(app);
 
-// Use a function to get auth instance to ensure it's initialized only once on the client
-let authInstance: Auth | null = null;
-
-function getFirebaseAuth() {
-    if (typeof window === 'undefined') {
-        // On the server, we don't need a full auth instance.
-        // Return null to avoid errors. The client-side logic will handle the real auth.
-        return null;
-    }
-
-    if (!authInstance) {
-        // On the client, initialize auth with persistence. This will run only once.
-        authInstance = initializeAuth(app, {
-            persistence: browserLocalPersistence
-        });
-    }
-
-    return authInstance;
-}
-
-// Export a single auth instance. It will be null on the server and a valid Auth object on the client.
-// Components that use it must be client components.
-const auth = getFirebaseAuth();
+// getAuth() ensures that Auth is only initialized once and that it's a singleton.
+// It is safe to call this multiple times.
+// On the server, it will return a limited-functionality instance.
+// On the client, it will return the fully-functional instance.
+const auth: Auth = getAuth(app);
 
 // Conditionally get messaging instance only on the client
 const messaging = typeof window !== 'undefined' ? getMessaging(app) : null;
