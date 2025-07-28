@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/chat-types';
 import { format } from 'date-fns';
 import { Check, CheckCheck, Clock, Reply, Loader2, Play, Pause, AlertCircle, MoreHorizontal, Edit, Trash } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { Progress } from '../ui/progress';
 import VideoPlayer from '@/components/video-player';
@@ -19,6 +19,8 @@ interface MessageBubbleProps {
   isFirstInGroup: boolean;
   isLastInGroup: boolean;
   isRead: boolean;
+  isActive: boolean;
+  onActivate: () => void;
   onStartEdit: (message: Message) => void;
   onStartReply: (message: Message) => void;
 }
@@ -124,6 +126,8 @@ export function MessageBubble({
   isFirstInGroup,
   isLastInGroup,
   isRead,
+  isActive,
+  onActivate,
   onStartEdit,
   onStartReply,
 }: MessageBubbleProps) {
@@ -131,7 +135,7 @@ export function MessageBubble({
   const bubbleClasses = cn(
     'relative w-fit max-w-xs sm:max-w-sm shadow-sm flex items-end gap-2',
     isOwnMessage ? 'flex-row-reverse' : 'flex-row',
-    'rounded-xl',
+    'rounded-xl cursor-pointer',
     message.type === 'text' || message.type === 'audio' ? 'p-2' : 'p-0 overflow-hidden',
     isOwnMessage
       ? 'bg-primary text-primary-foreground'
@@ -201,8 +205,8 @@ export function MessageBubble({
         isOwnMessage ? 'items-end' : 'items-start'
       )}
     >
-      <div className={cn('flex items-center', isOwnMessage ? 'flex-row-reverse' : 'flex-row')}>
-        <div className={bubbleClasses}>
+      <div className={cn('flex items-center gap-1 transition-all', isOwnMessage ? 'flex-row-reverse' : 'flex-row')}>
+        <div className={bubbleClasses} onClick={onActivate}>
             <div className="flex flex-col">
               {message.replyTo && (
                   <div className={cn(
@@ -225,39 +229,45 @@ export function MessageBubble({
               </div>
             )}
         </div>
-        <div className="flex flex-col">
-            {!isOwnMessage && (
-                 <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full opacity-0 group-hover/bubble:opacity-100 transition-opacity" onClick={() => onStartReply(message)}>
-                    <Reply className="w-4 h-4" />
-                </Button>
-            )}
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full opacity-0 group-hover/bubble:opacity-100 transition-opacity">
-                        <MoreHorizontal className="w-4 h-4" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align={isOwnMessage ? "start" : "end"}>
-                    {isOwnMessage && message.type === 'text' && (
-                        <DropdownMenuItem onClick={() => onStartEdit(message)}>
-                            <Edit className="w-4 h-4 ml-2" />
-                            ویرایش
-                        </DropdownMenuItem>
-                    )}
-                    {isOwnMessage && (
+
+        {/* Action Buttons */}
+        <AnimatePresence>
+        {isActive && (
+            <motion.div
+                className="flex flex-col"
+                initial={{ width: 0, opacity: 0 }}
+                animate={{ width: 'auto', opacity: 1 }}
+                exit={{ width: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+            >
+            {isOwnMessage ? (
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full">
+                            <MoreHorizontal className="w-4 h-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                        {message.type === 'text' && (
+                            <DropdownMenuItem onClick={() => onStartEdit(message)}>
+                                <Edit className="w-4 h-4 ml-2" />
+                                ویرایش
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem className="text-destructive focus:text-destructive">
                             <Trash className="w-4 h-4 ml-2" />
                             حذف
                         </DropdownMenuItem>
-                    )}
-                     {!isOwnMessage && (
-                        <DropdownMenuItem disabled>
-                            <span className="text-muted-foreground text-xs">گزینه‌ای برای این پیام وجود ندارد</span>
-                        </DropdownMenuItem>
-                     )}
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            ) : (
+                <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full" onClick={() => onStartReply(message)}>
+                    <Reply className="w-4 h-4" />
+                </Button>
+            )}
+           </motion.div>
+        )}
+        </AnimatePresence>
       </div>
     </motion.div>
   );

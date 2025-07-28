@@ -29,6 +29,8 @@ export function ChatMessagesList({
     onLoadMore,
     onStartEdit,
     onStartReply,
+    activeMessageId,
+    setActiveMessageId,
 }: {
     messages: Message[],
     conversation: Conversation,
@@ -38,6 +40,8 @@ export function ChatMessagesList({
     onLoadMore: () => void,
     onStartEdit: (message: Message) => void,
     onStartReply: (message: Message) => void,
+    activeMessageId: string | null;
+    setActiveMessageId: (id: string | null) => void;
 }) {
     const { ref: loadMoreRef, inView } = useInView({ threshold: 0.5 });
     const viewportRef = React.useRef<HTMLDivElement>(null);
@@ -140,7 +144,7 @@ export function ChatMessagesList({
   const groupedMessages = getGroupedMessages();
 
   return (
-    <ScrollArea className="flex-1 bg-card" viewportRef={viewportRef}>
+    <ScrollArea className="flex-1 bg-card" viewportRef={viewportRef} onClick={() => setActiveMessageId(null)}>
         <div className="p-4 space-y-1">
              {hasMore && (
                 <div ref={loadMoreRef} className="flex justify-center py-4">
@@ -167,7 +171,7 @@ export function ChatMessagesList({
                 }
                 const { group } = item;
                 return (
-                    <div key={`group-${index}-${group.messages[0].id}`} className={cn("flex flex-col gap-0.5", group.isOwnMessage ? 'items-end' : 'items-start')}>
+                    <div key={`group-${index}-${group.messages[0].id}`} className={cn("flex flex-col gap-0.5", group.isOwnMessage ? 'items-end' : 'items-start')} onClick={(e) => e.stopPropagation()}>
                          {group.messages.map((message, messageIndex) => {
                             const isRead = companion ? (message.readBy || []).includes(companion) : false;
                             return (
@@ -178,6 +182,8 @@ export function ChatMessagesList({
                                     isFirstInGroup={messageIndex === 0}
                                     isLastInGroup={messageIndex === group.messages.length - 1}
                                     isRead={isRead}
+                                    isActive={activeMessageId === message.id}
+                                    onActivate={() => setActiveMessageId(message.id)}
                                     onStartEdit={onStartEdit}
                                     onStartReply={onStartReply}
                                 />

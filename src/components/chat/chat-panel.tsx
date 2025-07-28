@@ -46,6 +46,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const [hasMoreMessages, setHasMoreMessages] = React.useState(true);
   const [lastMessageDoc, setLastMessageDoc] = React.useState<any>(null);
   const [isCompanionTyping, setIsCompanionTyping] = React.useState(false);
+  const [activeMessageId, setActiveMessageId] = React.useState<string | null>(null);
   const companionId = conversation.participants.find(p => p !== currentUser.uid);
 
   const [uploads, setUploads] = React.useState<Upload[]>([]);
@@ -165,6 +166,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const handleSendMessage = React.useCallback(async (text: string, currentReplyTo: Message | null, media?: { type: 'image' | 'video' | 'audio', url: string }) => {
     if ((!text || !text.trim()) && !media) return;
     setReplyTo(null);
+    setActiveMessageId(null);
     
     const tempId = `temp_${Date.now()}`;
     const optimisticMessage: Message = {
@@ -239,6 +241,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             });
         } finally {
             setEditingMessage(null);
+            setActiveMessageId(null);
         }
     }, [conversation.id, toast]);
 
@@ -306,7 +309,14 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     
     const handleStartReply = (message: Message) => {
         setReplyTo(message);
+        setActiveMessageId(null);
     }
+    
+    const handleStartEdit = (message: Message) => {
+        setEditingMessage(message);
+        setActiveMessageId(null);
+    }
+
 
     // --- Call Handlers ---
     const initializePeerConnection = async () => {
@@ -421,8 +431,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                     loading={loading && messages.length === 0}
                     hasMore={hasMoreMessages}
                     onLoadMore={loadMoreMessages}
-                    onStartEdit={setEditingMessage}
+                    onStartEdit={handleStartEdit}
                     onStartReply={handleStartReply}
+                    activeMessageId={activeMessageId}
+                    setActiveMessageId={setActiveMessageId}
                 />
                 <ChatInput
                     onSendMessage={(text, replyTo) => handleSendMessage(text, replyTo, undefined)}
@@ -432,7 +444,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                     replyTo={replyTo}
                     onClearReply={() => setReplyTo(null)}
                     editingMessage={editingMessage}
-                    onClearEditing={() => setEditingMessage(null)}
+                    onClearEditing={() => {
+                        setEditingMessage(null);
+                        setActiveMessageId(null);
+                    }}
                     uploads={uploads}
                     conversationId={conversation.id}
                     onUploadComplete={handleUploadComplete}
