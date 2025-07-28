@@ -1,6 +1,6 @@
 
-import { getApp, getApps, initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, initializeAuth, browserLocalPersistence, type Auth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getMessaging } from 'firebase/messaging';
@@ -15,10 +15,30 @@ const firebaseConfig = {
   appId: "1:412651770070:web:c1cac28218cf4372c17977"
 };
 
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
+const app: FirebaseApp = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const db = getFirestore(app);
 const storage = getStorage(app);
+
+// Use a function to get auth instance to ensure it's initialized only once on the client
+let authInstance: Auth | null = null;
+
+function getFirebaseAuth() {
+    if (typeof window === 'undefined') {
+        // On the server, we don't initialize auth.
+        return null;
+    }
+
+    if (!authInstance) {
+        // On the client, initialize auth with persistence
+        authInstance = initializeAuth(app, {
+            persistence: browserLocalPersistence
+        });
+    }
+
+    return authInstance;
+}
+
+const auth = getFirebaseAuth();
 
 // Conditionally get messaging instance only on the client
 const messaging = typeof window !== 'undefined' ? getMessaging(app) : null;

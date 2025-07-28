@@ -150,6 +150,9 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         console.error("Firebase index missing for query:", error.message);
         throw new Error("برای اجرای این فیلتر، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
     }
+    if (error.code === 'permission-denied') {
+        throw new Error("شما دسترسی لازم برای مشاهده این اطلاعات را ندارید. لطفاً قوانین امنیتی پایگاه داده خود را بررسی کنید.");
+    }
     throw new Error("یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.");
   }
 }
@@ -530,14 +533,15 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
         }
         
         const { user, ...requestData } = validatedData.data;
+        const displayName = user.userName || 'کاربر';
 
         await addDoc(collection(db, 'requests'), {
             ...requestData,
             userId: user.userId,
-            userName: user.userName,
+            userName: displayName,
             username: user.username,
             avatarImage: user.avatarImage || null,
-            avatarFallback: user.avatarFallback,
+            avatarFallback: displayName.charAt(0) || 'ک',
             email: user.email || null,
             timestamp: serverTimestamp(),
             status: 'pending', // New requests need approval
@@ -1274,26 +1278,21 @@ export async function getOrCreateConversation(
   adContext?: { requestId: string; requestTitle: string }
 ): Promise<string> {
   const participants = [currentUserId, companionId].sort();
-  const conversationsRef = collection(db, 'conversations');
-  
-  // Create a query to find an existing conversation
-  let q = query(conversationsRef, where('participants', '==', participants));
-  if (adContext?.requestId) {
-    q = query(q, where('requestId', '==', adContext.requestId));
-  } else {
-    q = query(q, where('requestId', '==', null));
-  }
+  const conversationId = adContext?.requestId 
+    ? `${participants[0]}_${participants[1]}_${adContext.requestId}`
+    : `${participants[0]}_${participants[1]}`;
 
+  const conversationRef = doc(db, 'conversations', conversationId);
+  
   try {
-    const querySnapshot = await getDocs(q);
+    const docSnap = await getDoc(conversationRef);
     
-    if (!querySnapshot.empty) {
-      // Conversation already exists
-      return querySnapshot.docs[0].id;
+    if (docSnap.exists()) {
+      return conversationId;
     } else {
       // Create a new conversation
       const conversationPayload: any = {
-        participants: participants,
+        participantIds: participants,
         participantsInfo: {}, // Will be populated below
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1317,8 +1316,8 @@ export async function getOrCreateConversation(
         }
       });
 
-      const newConversationRef = await addDoc(conversationsRef, conversationPayload);
-      return newConversationRef.id;
+      await setDoc(conversationRef, conversationPayload);
+      return conversationId;
     }
   } catch (error: any) {
     console.error("Error getting or creating conversation:", error);
@@ -1360,7 +1359,7 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
             throw new Error("مکالمه مورد نظر یافت نشد.");
         }
         const conversationData = conversationSnap.data();
-        const recipientId = conversationData.participants.find((p: string) => p !== senderId);
+        const recipientId = conversationData.participantIds.find((p: string) => p !== senderId);
 
         if (!recipientId) {
              throw new Error("دریافت کننده پیام یافت نشد.");
@@ -1388,7 +1387,7 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
 
         const lastMessagePayload = {
             text: lastMessageText,
-            senderId: messageData.senderId,
+            senderId: senderId,
             timestamp,
         };
         
