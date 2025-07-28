@@ -206,11 +206,15 @@ export default function HomePage() {
   
   React.useEffect(() => {
     setIsClient(true);
-  }, []);
-
-  React.useEffect(() => {
-    setFilters(prev => ({...prev, category: 'all', specificFilters: {}, neighborhood: null}));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Reset all filters when user lands on the homepage
+    setFilters({
+      location: [],
+      category: 'all',
+      sort: 'newest',
+      specificFilters: {},
+      neighborhood: null,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleCategorySelect = (category: Category | null) => {
@@ -261,7 +265,7 @@ export default function HomePage() {
             const [categoriesResult, locationsResult, initialRequestsResult] = await Promise.allSettled([
                 getCategories(),
                 getLocations(),
-                getRequests({ lastDocId: null, sort: filters.sort, location: null, category: null, specificFilters: {} })
+                getRequests({ lastDocId: null, sort: 'newest', location: null, category: null, specificFilters: {} })
             ]);
 
             if (categoriesResult.status === 'fulfilled') {
@@ -296,12 +300,14 @@ export default function HomePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only run on initial mount
 
+  // This effect refetches data ONLY when location or sort order changes.
+  // It specifically ignores changes to 'category' on the homepage.
   React.useEffect(() => {
     if (!isInitialMount.current) {
         fetchRequests(null, true);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.location, filters.sort, filters.neighborhood, fetchRequests]);
+  }, [filters.location, filters.sort, filters.neighborhood]);
 
   React.useEffect(() => {
     if (inView && !loading && hasMore) {

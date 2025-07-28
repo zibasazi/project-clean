@@ -66,16 +66,22 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     const isFiltering = isFilteringByCategory || isFilteringByLocation || hasSpecificFilters || isFilteringByNeighborhood;
     
     let dbQuery: Query;
+    let filterConstraints: QueryConstraint[] = [];
+
+    // --- Base constraint: only approved requests ---
+    // NOTE: This was moved from in-memory filter to query constraint.
+    // Ensure you have a composite index for any queries that also include ordering.
+    // For this app, `(status, timestamp)` is the main one.
+    filterConstraints.push(where('status', '==', 'approved'));
 
     if (isFiltering) {
       // --- Filtering Logic ---
-      // This path is designed to avoid composite indexes that include ordering.
-      // It fetches a larger batch and we sort in memory. Pagination is disabled.
-      let filterConstraints: QueryConstraint[] = [];
       if (isFilteringByCategory) {
         filterConstraints.push(where('category', '==', category));
       }
-      if (isFilteringByLocation) {
+      if (isFilteringByLocation && location.length > 0) {
+        // Firestore 'in' queries are limited to 30 items.
+        // If more are needed, multiple queries must be run.
         filterConstraints.push(where('city', 'in', location));
       }
       if (isFilteringByNeighborhood) {
@@ -90,17 +96,19 @@ export async function getRequests(params: GetRequestsParams): Promise<{
           }
       }
       
+      // When filtering, we must also order by timestamp for consistent results.
+      filterConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
+      
+      // Pagination is disabled for simplicity when filtering.
+      // This path is designed to avoid composite indexes that include ordering.
+      // It fetches a larger batch and we sort in memory. Pagination is disabled.
       dbQuery = query(requestsCollection, ...filterConstraints, limit(FILTER_RESULT_LIMIT));
 
     } else {
       // --- Default Feed Logic (with pagination) ---
-      // To avoid composite index on (status, timestamp), we ONLY order by timestamp
-      // and filter status in-memory. This keeps infinite scroll working without errors.
-      let queryConstraints: QueryConstraint[] = [
-        orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc')
-      ];
+      filterConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
       
-      let paginatedQuery = query(requestsCollection, ...queryConstraints);
+      let paginatedQuery = query(requestsCollection, ...filterConstraints);
       
       if (lastDocId) {
         const lastDocRef = doc(db, 'requests', lastDocId);
@@ -114,7 +122,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     const querySnapshot = await getDocs(dbQuery);
 
-    const allFetchedRequests = querySnapshot.docs.map((docSnapshot) => {
+    const requests = querySnapshot.docs.map((docSnapshot) => {
       const data = docSnapshot.data();
       return {
         ...data,
@@ -123,15 +131,6 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         specifics: data.specifics || {},
       } as RequestData;
     });
-    
-    // Since we're not always filtering by status in the query anymore,
-    // we must filter for 'approved' status in memory for ALL cases.
-    let requests = allFetchedRequests.filter((req) => req.status === 'approved');
-
-    if (isFiltering) {
-      // When filtering, we also need to sort in memory because we couldn't do it in the query.
-      requests.sort((a, b) => sort === 'newest' ? b.timestamp - a.timestamp : a.timestamp - b.timestamp);
-    }
 
     // Pagination is disabled when filtering.
     const hasMore = isFiltering ? false : querySnapshot.docs.length === PAGE_SIZE;
