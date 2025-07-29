@@ -85,11 +85,11 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                 { requestId: request.id, requestTitle: request.title }
             );
             router.push(`/chat?convId=${conversationId}`);
-        } catch (error) {
+        } catch (error: any) {
             console.error("Failed to start chat:", error);
             toast({
-                title: "خطا",
-                description: "مشکلی در شروع گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
+                title: "خطا در شروع گفتگو",
+                description: error.message || "مشکلی در شروع گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
                 variant: "destructive"
             });
         } finally {

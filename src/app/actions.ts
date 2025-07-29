@@ -63,26 +63,20 @@ export async function getRequests(params: GetRequestsParams): Promise<{
 
     let filterConstraints: QueryConstraint[] = [where('status', '==', 'approved')];
 
-    // Category filtering
     if (category && category !== 'all') {
-        // This finds all categories that start with the selected category slug,
-        // effectively including all sub-categories in the results.
         filterConstraints.push(where('category', '>=', category));
         filterConstraints.push(where('category', '<=', category + '\uf8ff'));
     }
     
-    // Location filtering
     if (location && location.length > 0) {
       const locationsToFilter = location.map(loc => loc.replace(/\s+/g, ''));
       filterConstraints.push(where('city', 'in', locationsToFilter));
     }
     
-    // Neighborhood filtering
     if (neighborhood) {
         filterConstraints.push(where('neighborhood', '==', neighborhood));
     }
     
-    // Specific fields filtering
     if (specificFilters && Object.keys(specificFilters).length > 0) {
         for (const [key, value] of Object.entries(specificFilters)) {
             if (value) {
@@ -480,15 +474,14 @@ const CreateRequestSchema = z.object({
     user: z.object({
         userId: z.string(),
         userName: z.string(),
-        username: z.string(), // The @username
+        username: z.string(),
         avatarImage: z.string().url().optional().nullable(),
-        avatarFallback: z.string(),
         email: z.string().email().optional().nullable(),
     }),
 });
 
 
-export async function createRequest(data: z.infer<typeof CreateRequestSchema>): Promise<void> {
+export async function createRequest(data: z.infer<typeof CreateRequestSchema>): Promise<{ id: string }> {
     try {
         const validatedData = CreateRequestSchema.safeParse(data);
         if (!validatedData.success) {
@@ -499,10 +492,10 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
         const displayName = user.userName || 'کاربر';
         const avatarFallback = displayName.match(/[a-zA-Z]/) 
             ? displayName.replace(/[^a-zA-Z]/g, '').charAt(0).toUpperCase() 
-            : 'ک';
+            : displayName.trim().charAt(0) || 'ک';
 
 
-        await addDoc(collection(db, 'requests'), {
+        const docRef = await addDoc(collection(db, 'requests'), {
             ...requestData,
             userId: user.userId,
             userName: displayName,
@@ -513,6 +506,7 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
             timestamp: serverTimestamp(),
             status: 'pending', // New requests need approval
         });
+        return { id: docRef.id };
     } catch (error: any) {
         console.error("Error creating request:", error);
         if (error.code === 'unavailable') {
@@ -1184,7 +1178,7 @@ export async function updateProvince(provinceId: string, name: string): Promise<
     provinceSchema.parse(name);
     try {
         await updateDoc(doc(db, 'locations', provinceId), { name });
-    } catch (error) {
+    } catch (error: any) {
          console.error("Error updating province:", error);
          throw new Error("مشکلی در به‌روزرسانی استان پیش آمد.");
     }
@@ -1245,6 +1239,7 @@ export async function getOrCreateConversation(
   adContext?: { requestId: string; requestTitle: string }
 ): Promise<string> {
   const participants = [currentUserId, companionId].sort();
+  // Use a predictable ID to avoid duplicate conversations
   const conversationId = adContext?.requestId 
     ? `${participants[0]}_${participants[1]}_${adContext.requestId}`
     : `${participants[0]}_${participants[1]}`;
@@ -1270,7 +1265,6 @@ export async function getOrCreateConversation(
         typing: { [currentUserId]: false, [companionId]: false },
       };
       
-      // Fetch participant info to store denormalized data for easier access
       const userDocs = await Promise.all(participants.map(uid => getDoc(doc(db, 'users', uid))));
       userDocs.forEach(userDoc => {
         if (userDoc.exists()) {
@@ -1290,10 +1284,6 @@ export async function getOrCreateConversation(
     console.error("Error getting or creating conversation:", error);
     if (error.code === 'unavailable') {
       throw new Error("اتصال به سرور برقرار نشد.");
-    }
-     if (error.code === 'failed-precondition') {
-        console.error("Firebase index missing for getOrCreateConversation:", error.message);
-        throw new Error("برای اجرای این کوئری، نیاز به ساخت یک ایندکس در پایگاه داده است.");
     }
     throw new Error("مشکلی در شروع گفتگو پیش آمد.");
   }
@@ -1340,7 +1330,7 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
             ...messageData, 
             senderId, 
             timestamp,
-            readBy: [senderId] // Sender has implicitly "read" it
+            readBy: [senderId]
         });
 
         const lastMessageText =
@@ -1353,17 +1343,17 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
                 : '🎤 پیام صوتی';
 
         const lastMessagePayload = {
+            id: newMessageRef.id,
             text: lastMessageText,
             senderId: senderId,
             timestamp,
         };
         
-        // Atomically update last message and increment unread count for the recipient
         batch.update(conversationDocRef, { 
             lastMessage: lastMessagePayload,
             updatedAt: timestamp,
             [`unreadCount.${recipientId}`]: increment(1),
-            [`typing.${senderId}`]: false, // Stop typing indicator on send
+            [`typing.${senderId}`]: false,
         });
         
         await batch.commit();
@@ -1903,5 +1893,3 @@ export async function savePushSubscription(userId: string, token: string): Promi
         throw new Error("مشکلی در ذخیره اطلاعات نوتیفیکیشن پیش آمد.");
     }
 }
-
-    

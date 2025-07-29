@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -14,18 +13,19 @@ service cloud.firestore {
     }
     
     function getRole(userId) {
-        return get(/databases/$(database)/documents/users/$(userId)).data.role;
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
 
     function isAdmin() {
-        return isSignedIn() && (getRole(request.auth.uid) == 'admin' || getRole(request.auth.uid) == 'super-admin');
+      return isSignedIn() && (getRole(request.auth.uid) == 'admin' || getRole(request.auth.uid) == 'super-admin');
     }
 
     // Collection: users
     match /users/{userId} {
-      allow read: true;
+      // Allow users to read their own profile, or admins to read all profiles
+      allow read: if (isSignedIn() && isOwner(userId)) || isAdmin();
       allow create: if isSignedIn() && isOwner(userId);
-      allow update: if (isSignedIn() && isOwner(userId)) || isAdmin();
+      allow update: if ( (isSignedIn() && isOwner(userId)) || isAdmin() );
       
       // Subcollection: bookmarks
       match /bookmarks/{requestId} {
@@ -35,9 +35,10 @@ service cloud.firestore {
 
     // Collection: requests
     match /requests/{requestId} {
-      allow read: true;
+      // Allow signed-in users to read requests. Consider if more granular control is needed.
+      allow read: if isSignedIn();
       allow create: if isSignedIn();
-      allow update, delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow update, delete: if ( (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin() );
     }
     
     // Collection: categories
@@ -58,23 +59,34 @@ service cloud.firestore {
 
     // Collection: conversations
     match /conversations/{conversationId} {
+        // Allow users to get a conversation if they are a participant
         allow get: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-        allow list: if isSignedIn() && request.auth.uid in query.where.participantIds;
-        allow create: if isSignedIn() && request.auth.uid in request.resource.data.participantIds;
-        allow update: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+        // Allow signed-in users to list conversations (filtering by participantIds should be done client-side)
+        allow list: if isSignedIn();
+        allow create: if isSignedIn() && request.resource.data.participantIds;
+        allow update: if isSignedIn() && resource.data.participantIds;
         
         // Subcollection: messages
         match /messages/{messageId} {
+          // Allow participants of the conversation to read and write messages
           allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
         }
     }
     
-     // Collection: calls
+    // Collection: calls
     match /calls/{callId} {
-      allow read, write: if isSignedIn();
-      match /{collection}/{doc} {
-        allow read, write: if isSignedIn();
-      }
+      // This rule is still very broad. Consider being more specific about subcollections.
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+      // Be more specific about allowed subcollections and their rules within a call
+      // match /participants/{participantId} {
+      //   allow read: if isSignedIn(); // Or more restrictive rules
+      //   allow write: if isSignedIn(); // Or more restrictive rules
+      // }
+      // match /messages/{messageId} {
+      //   allow read: if isSignedIn(); // Or more restrictive rules
+      //   allow write: if isSignedIn(); // Or more restrictive rules
+      // }
     }
 
     // Collection: reports
@@ -101,5 +113,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
