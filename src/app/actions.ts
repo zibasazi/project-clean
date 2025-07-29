@@ -1239,10 +1239,8 @@ export async function getOrCreateConversation(
   adContext?: { requestId: string; requestTitle: string }
 ): Promise<string> {
   const participants = [currentUserId, companionId].sort();
-  // Use a predictable ID to avoid duplicate conversations
-  const conversationId = adContext?.requestId 
-    ? `${participants[0]}_${participants[1]}_${adContext.requestId}`
-    : `${participants[0]}_${participants[1]}`;
+  // A conversation is ONLY between two users. It's not tied to an ad.
+  const conversationId = `${participants[0]}_${participants[1]}`;
 
   const conversationRef = doc(db, 'conversations', conversationId);
   
@@ -1250,41 +1248,46 @@ export async function getOrCreateConversation(
     const docSnap = await getDoc(conversationRef);
     
     if (docSnap.exists()) {
-      return conversationId;
-    } else {
-      // Create a new conversation
-      const conversationPayload: any = {
-        participantIds: participants,
-        participantsInfo: {}, // Will be populated below
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        lastMessage: null,
-        requestId: adContext?.requestId || null,
-        requestTitle: adContext?.requestTitle || null,
-        unreadCount: { [currentUserId]: 0, [companionId]: 0 },
-        typing: { [currentUserId]: false, [companionId]: false },
-      };
+      return conversationId; // Conversation already exists
+    } 
       
-      const userDocs = await Promise.all(participants.map(uid => getDoc(doc(db, 'users', uid))));
-      userDocs.forEach(userDoc => {
-        if (userDoc.exists()) {
-          const userData = userDoc.data();
-          conversationPayload.participantsInfo[userDoc.id] = {
-            displayName: userData.displayName,
-            photoURL: userData.photoURL || null,
-            username: userData.username,
-          };
-        }
-      });
+    // Create a new conversation if it doesn't exist
+    const conversationPayload: any = {
+      participantIds: participants,
+      participantsInfo: {}, // Will be populated below
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      lastMessage: null,
+      // We don't store ad context on the conversation itself to keep it generic
+      // Ad context can be passed with the first message if needed.
+      requestId: adContext?.requestId || null,
+      requestTitle: adContext?.requestTitle || null,
+      unreadCount: { [currentUserId]: 0, [companionId]: 0 },
+      typing: { [currentUserId]: false, [companionId]: false },
+    };
+    
+    // Fetch and embed participants' public info
+    const userDocs = await Promise.all(participants.map(uid => getDoc(doc(db, 'users', uid))));
+    userDocs.forEach(userDoc => {
+      if (userDoc.exists()) {
+        const userData = userDoc.data();
+        conversationPayload.participantsInfo[userDoc.id] = {
+          displayName: userData.displayName,
+          photoURL: userData.photoURL || null,
+          username: userData.username,
+        };
+      }
+    });
 
-      await setDoc(conversationRef, conversationPayload);
-      return conversationId;
-    }
+    await setDoc(conversationRef, conversationPayload);
+    return conversationId;
+    
   } catch (error: any) {
-    console.error("Error getting or creating conversation:", error);
+    console.error("Error in getOrCreateConversation:", error);
     if (error.code === 'unavailable') {
       throw new Error("اتصال به سرور برقرار نشد.");
     }
+    // Re-throw a generic error to be caught by the client
     throw new Error("مشکلی در شروع گفتگو پیش آمد.");
   }
 }
@@ -1427,7 +1430,7 @@ export async function setTypingStatus(conversationId: string, userId: string, is
         await updateDoc(conversationRef, {
             [`typing.${userId}`]: isTyping
         });
-    } catch (error) {
+    } catch (error: any) {
         console.warn("Could not set typing status:", error);
     }
 }
