@@ -1239,7 +1239,6 @@ export async function getOrCreateConversation(
   adContext?: { requestId: string; requestTitle: string }
 ): Promise<string> {
   const participants = [currentUserId, companionId].sort();
-  // A conversation is ONLY between two users. It's not tied to an ad.
   const conversationId = `${participants[0]}_${participants[1]}`;
 
   const conversationRef = doc(db, 'conversations', conversationId);
@@ -1251,34 +1250,21 @@ export async function getOrCreateConversation(
       return conversationId; // Conversation already exists
     } 
       
-    // Create a new conversation if it doesn't exist
-    const conversationPayload: any = {
+    // Create a new conversation if it doesn't exist.
+    // We no longer fetch user info here to simplify the action and avoid permission issues.
+    // The client will be responsible for fetching and displaying user info.
+    const conversationPayload = {
       participantIds: participants,
-      participantsInfo: {}, // Will be populated below
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       lastMessage: null,
-      // We don't store ad context on the conversation itself to keep it generic
-      // Ad context can be passed with the first message if needed.
       requestId: adContext?.requestId || null,
       requestTitle: adContext?.requestTitle || null,
       unreadCount: { [currentUserId]: 0, [companionId]: 0 },
       typing: { [currentUserId]: false, [companionId]: false },
+      // participantsInfo is removed from creation. The client will handle this.
     };
     
-    // Fetch and embed participants' public info
-    const userDocs = await Promise.all(participants.map(uid => getDoc(doc(db, 'users', uid))));
-    userDocs.forEach(userDoc => {
-      if (userDoc.exists()) {
-        const userData = userDoc.data();
-        conversationPayload.participantsInfo[userDoc.id] = {
-          displayName: userData.displayName,
-          photoURL: userData.photoURL || null,
-          username: userData.username,
-        };
-      }
-    });
-
     await setDoc(conversationRef, conversationPayload);
     return conversationId;
     
