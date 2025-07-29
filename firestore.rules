@@ -1,9 +1,9 @@
-
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions for common checks
+    
+    // Helper Functions
     function isSignedIn() {
       return request.auth != null;
     }
@@ -11,91 +11,83 @@ service cloud.firestore {
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
-
+    
     function isAdmin() {
+      // Check if user is signed in and has an admin role in their user document
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super-admin'];
     }
 
-    // Rules for requests collection
-    match /requests/{requestId} {
-      // Anyone can read approved requests
-      allow read: if resource.data.status == 'approved' || (isSignedIn() && isOwner(resource.data.userId)) || isAdmin();
-      
-      // Only signed-in users can create requests
-      allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+    // -- Collections Rules --
 
-      // Only the owner or an admin can update or delete a request
-      allow update, delete: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
-    }
-
-    // Rules for users collection
     match /users/{userId} {
-      // Anyone can view a user's public profile
       allow read: if true;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isOwner(userId) || isAdmin();
       
-      // A user can only be created if the UID matches the authenticated user
-      allow create: if isOwner(userId);
-      
-      // Only the user themselves or an admin can update their profile
-      allow update: if isSignedIn() && (isOwner(userId) || isAdmin());
-
-      // Bookmarks are private to the user
+      // Bookmarks sub-collection
       match /bookmarks/{requestId} {
-        allow read, write: if isOwner(userId);
+        allow read, write, delete: if isOwner(userId);
       }
     }
-    
-    // Rules for categories, locations, and settings
-    // Everyone can read, only admins can write
-    match /categories/{categoryId} {
+
+    match /requests/{requestId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create: if isSignedIn();
+      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
     }
     
+    match /categories/{categoryId} {
+        allow read: if true;
+        allow write: if isAdmin();
+    }
+
     match /locations/{locationId} {
         allow read: if true;
         allow write: if isAdmin();
-        
+
         match /cities/{cityId} {
             allow read: if true;
             allow write: if isAdmin();
         }
     }
-    
+
+    match /reports/{reportId} {
+        allow read: if isAdmin();
+        allow create: if isSignedIn();
+        allow update: if isAdmin();
+    }
+
     match /settings/{settingId} {
         allow read: if true;
         allow write: if isAdmin();
     }
-
-    // Rules for chat functionality
+    
     match /conversations/{conversationId} {
-      // Members of a conversation can read or update it (e.g., for typing status, last message)
-      allow read, update: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-      
-      // A signed-in user can create a conversation if they are one of the participants
+      // Allow creation if the user is signed in and is one of the participants.
       allow create: if isSignedIn() && request.auth.uid in request.resource.data.participantIds;
+      
+      // Allow reading a single document (get) and updating it if the user is a participant.
+      allow get, update: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+      
+      // Allow listing conversations only if the query is filtering by the user's own UID.
+      allow list: if isSignedIn() && request.query.where.array_contains[0] == request.auth.uid;
 
-      // Rules for messages sub-collection
+      // Messages sub-collection
       match /messages/{messageId} {
-        // Members of the conversation can read and write messages
-        allow read, create, update: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
-        allow delete: if isSignedIn() && isOwner(resource.data.senderId);
+        // Allow users to read/write messages only in conversations they are part of.
+        allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
       }
     }
-    
-     match /calls/{callId} {
-        allow read, write: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+
+    match /calls/{callId} {
+        allow create, update: if isSignedIn() && (request.auth.uid == request.resource.data.callerId || request.auth.uid == request.resource.data.calleeId);
+        allow read, delete: if isSignedIn() && (request.auth.uid == resource.data.callerId || request.auth.uid == resource.data.calleeId);
+
+        match /{candidatesCollection}/{candidateId} {
+            allow create: if isSignedIn();
+        }
     }
 
-    // Rules for reports
-    match /reports/{reportId} {
-      // Only admins can read reports
-      allow read, update: if isAdmin();
-      
-      // Any signed-in user can create a report
-      allow create: if isSignedIn() && isOwner(request.resource.data.reporterId);
-    }
-    
     match /pushTokens/{userId} {
         allow read, write: if isOwner(userId);
     }
