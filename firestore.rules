@@ -4,7 +4,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper Functions for reusability and readability
+    // Helper Functions
     function isSignedIn() {
       return request.auth != null;
     }
@@ -13,87 +13,93 @@ service cloud.firestore {
       return request.auth.uid == userId;
     }
     
+    function getRole(userId) {
+        return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    }
+
     function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super-admin'];
+        return isSignedIn() && (getRole(request.auth.uid) == 'admin' || getRole(request.auth.uid) == 'super-admin');
     }
 
-    // Requests can be read by anyone, but only created/modified by authenticated users.
-    match /requests/{requestId} {
-      allow read: if true;
-      allow create: if isSignedIn() && isOwner(request.resource.data.userId);
-      allow update, delete: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
-    }
-
-    // User profiles can be read by anyone.
-    // Users can create their own profile, and only edit their own profile. Admins can edit any.
+    // Collection: users
     match /users/{userId} {
+      allow read: true;
       allow create: if isSignedIn() && isOwner(userId);
-      allow read: if true;
-      allow update: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow update: if (isSignedIn() && isOwner(userId)) || isAdmin();
       
-      // Users can only manage their own bookmarks.
-      match /bookmarks/{bookmarkId} {
-        allow read, write: if isSignedIn() && isOwner(userId);
-      }
-
-      // Push notification tokens can only be managed by the user themselves.
-      match /pushTokens/{tokenDocId} {
-        allow read, write: if isSignedIn() && isOwner(userId);
+      // Subcollection: bookmarks
+      match /bookmarks/{requestId} {
+          allow read, write, delete: if isSignedIn() && isOwner(userId);
       }
     }
+
+    // Collection: requests
+    match /requests/{requestId} {
+      allow read: true;
+      allow create: if isSignedIn();
+      allow update, delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+    }
     
-    // Categories can be read by anyone, but only managed by admins.
+    // Collection: categories
     match /categories/{categoryId} {
-        allow read: if true;
-        allow write: if isSignedIn() && isAdmin();
+        allow read: true;
+        allow write: if isAdmin();
     }
     
-    // Locations can be read by anyone, but only managed by admins.
-    match /locations/{locationId}/{document=**} {
-        allow read: if true;
-    }
+    // Collection: locations
     match /locations/{locationId} {
-        allow write: if isSignedIn() && isAdmin();
+        allow read: true;
+        allow write: if isAdmin();
+        match /cities/{cityId} {
+            allow read: true;
+            allow write: if isAdmin();
+        }
     }
 
-    // Conversations can only be accessed by participants.
+    // Collection: conversations
     match /conversations/{conversationId} {
-        allow read, update: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+        allow get: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+        allow list: if isSignedIn() && request.auth.uid in query.where.participantIds;
         allow create: if isSignedIn() && request.auth.uid in request.resource.data.participantIds;
-
-        // Messages can only be read/written by conversation participants.
+        allow update: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+        
+        // Subcollection: messages
         match /messages/{messageId} {
-            allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
-        }
-
-        // Call documents are managed by conversation participants.
-        match /calls/{callId} {
           allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
-          
-          match /callerCandidates/{candidateId} {
-             allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
-          }
-          match /calleeCandidates/{candidateId} {
-             allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
-          }
         }
-    }
-
-    // Reports can be created by any signed-in user, but only read/managed by admins.
-    match /reports/{reportId} {
-        allow read, update, delete: if isSignedIn() && isAdmin();
-        allow create: if isSignedIn();
     }
     
-    // General settings can be read by anyone, but only managed by admins.
-    match /settings/{settingId} {
-      allow read: if true;
-      allow write: if isSignedIn() && isAdmin();
+     // Collection: calls
+    match /calls/{callId} {
+      allow read, write: if isSignedIn();
+      match /{collection}/{doc} {
+        allow read, write: if isSignedIn();
+      }
     }
 
-    // Default deny all other collections/documents
-    match /{document=**} {
-      allow read, write: if false;
+    // Collection: reports
+    match /reports/{reportId} {
+        allow create: if isSignedIn();
+        allow read, update, delete: if isAdmin();
+    }
+
+    // Collection: settings
+    match /settings/{docId} {
+        allow read: true;
+        allow write: if isAdmin();
+    }
+    
+    // Collection: pushTokens
+    match /pushTokens/{userId} {
+        allow write: if isSignedIn() && isOwner(userId);
+    }
+    
+    // Collection: notification_subscriptions
+    match /notification_subscriptions/{subscriptionId} {
+        allow write: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
   }
 }
+
+    

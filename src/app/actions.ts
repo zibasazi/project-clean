@@ -24,16 +24,17 @@ import {
   type QueryConstraint,
   increment,
   arrayUnion,
+  or,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
 import { z } from 'zod';
-import type { Category, Province, City, ThemeSettings, Call } from '@/lib/constants';
+import type { Category, Province, City } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
 import type { Message } from '@/lib/chat-types';
 
 const PAGE_SIZE = 15;
-const FILTER_RESULT_LIMIT = 50; // When filtering, get a larger, single batch of results.
+const FILTER_RESULT_LIMIT = 50; 
 
 const FilterSchema = z.object({
   lastDocId: z.string().optional().nullable(),
@@ -60,69 +61,51 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     }
     const { lastDocId, category, location, neighborhood, sort, specificFilters } = validatedParams.data;
 
-    const isFilteringByCategory = category && category !== 'all';
-    const isFilteringByLocation = location && location.length > 0;
-    const isFilteringByNeighborhood = !!neighborhood;
-    const hasSpecificFilters = specificFilters && Object.keys(specificFilters).length > 0;
-    const isFiltering = isFilteringByCategory || isFilteringByLocation || hasSpecificFilters || isFilteringByNeighborhood;
+    let filterConstraints: QueryConstraint[] = [where('status', '==', 'approved')];
+
+    // Category filtering
+    if (category && category !== 'all') {
+        // This finds all categories that start with the selected category slug,
+        // effectively including all sub-categories in the results.
+        filterConstraints.push(where('category', '>=', category));
+        filterConstraints.push(where('category', '<=', category + '\uf8ff'));
+    }
     
-    let dbQuery: Query;
-    let filterConstraints: QueryConstraint[] = [];
-
-    // --- Base constraint: only approved requests ---
-    // NOTE: This was moved from in-memory filter to query constraint.
-    // Ensure you have a composite index for any queries that also include ordering.
-    // For this app, `(status, timestamp)` is the main one.
-    filterConstraints.push(where('status', '==', 'approved'));
-
-    if (isFiltering) {
-      // --- Filtering Logic ---
-      if (isFilteringByCategory) {
-        filterConstraints.push(where('category', '==', category));
-      }
-      if (isFilteringByLocation && location.length > 0) {
-        // Firestore 'in' queries are limited to 30 items.
-        // If more are needed, multiple queries must be run.
-        const locationsToFilter = location.map(loc => loc.replace(/\s+/g, ''));
-        filterConstraints.push(where('city', 'in', locationsToFilter));
-      }
-      if (isFilteringByNeighborhood) {
+    // Location filtering
+    if (location && location.length > 0) {
+      const locationsToFilter = location.map(loc => loc.replace(/\s+/g, ''));
+      filterConstraints.push(where('city', 'in', locationsToFilter));
+    }
+    
+    // Neighborhood filtering
+    if (neighborhood) {
         filterConstraints.push(where('neighborhood', '==', neighborhood));
-      }
-      
-      if (hasSpecificFilters) {
-          for (const [key, value] of Object.entries(specificFilters!)) {
-              if (value) {
-                  filterConstraints.push(where(`specifics.${key}`, '==', value));
-              }
-          }
-      }
-      
-      // When filtering, we must also order by timestamp for consistent results.
-      filterConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
-      
-      // Pagination is disabled for simplicity when filtering.
-      // This path is designed to avoid composite indexes that include ordering.
-      // It fetches a larger batch and we sort in memory. Pagination is disabled.
-      dbQuery = query(requestsCollection, ...filterConstraints, limit(FILTER_RESULT_LIMIT));
-
-    } else {
-      // --- Default Feed Logic (with pagination) ---
-      filterConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
-      
-      let paginatedQuery = query(requestsCollection, ...filterConstraints);
-      
-      if (lastDocId) {
-        const lastDocRef = doc(db, 'requests', lastDocId);
-        const lastDocSnapshot = await getDoc(lastDocRef);
-        if (lastDocSnapshot.exists()) {
-          paginatedQuery = query(paginatedQuery, startAfter(lastDocSnapshot));
+    }
+    
+    // Specific fields filtering
+    if (specificFilters && Object.keys(specificFilters).length > 0) {
+        for (const [key, value] of Object.entries(specificFilters)) {
+            if (value) {
+                filterConstraints.push(where(`specifics.${key}`, '==', value));
+            }
         }
+    }
+    
+    filterConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
+    
+    let paginatedQuery = query(requestsCollection, ...filterConstraints);
+    
+    if (lastDocId) {
+      const lastDocRef = doc(db, 'requests', lastDocId);
+      const lastDocSnapshot = await getDoc(lastDocRef);
+      if (lastDocSnapshot.exists()) {
+        paginatedQuery = query(paginatedQuery, startAfter(lastDocSnapshot));
       }
-      dbQuery = query(paginatedQuery, limit(PAGE_SIZE));
     }
 
-    const querySnapshot = await getDocs(dbQuery);
+    const finalQuery = query(paginatedQuery, limit(PAGE_SIZE));
+
+    const querySnapshot = await getDocs(finalQuery);
 
     const requests = querySnapshot.docs.map((docSnapshot) => {
       const data = docSnapshot.data();
@@ -133,12 +116,9 @@ export async function getRequests(params: GetRequestsParams): Promise<{
         specifics: data.specifics || {},
       } as RequestData;
     });
-
-    // Pagination is disabled when filtering.
-    const hasMore = isFiltering ? false : querySnapshot.docs.length === PAGE_SIZE;
-    const nextCursor = !hasMore || querySnapshot.docs.length === 0 
-        ? null 
-        : querySnapshot.docs[querySnapshot.docs.length - 1].id;
+    
+    const hasMore = requests.length === PAGE_SIZE;
+    const nextCursor = hasMore && requests.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null;
     
     return { requests, nextCursor, hasMore };
 
@@ -147,7 +127,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     if (error.code === 'unavailable') {
         throw new Error("خطا در اتصال به شبکه. لطفاً اینترنت خود را بررسی کنید.");
     }
-    if(error.code === 'failed-precondition') {
+    if (error.code === 'failed-precondition') {
         console.error("Firebase index missing for query:", error.message);
         throw new Error("برای اجرای این فیلتر، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
     }
@@ -169,13 +149,13 @@ export async function searchRequests(params: z.infer<typeof SearchRequestSchema>
 
   try {
     const requestsCollection = collection(db, 'requests');
-    // Query without status to prevent index errors. We'll filter status in memory.
     const dbQuery: Query = query(
       requestsCollection,
+      where('status', '==', 'approved'),
       where('title', '>=', searchQuery),
       where('title', '<=', searchQuery + '\uf8ff'),
       orderBy('title'),
-      limit(20) // Fetch a bit more to have enough approved items
+      limit(10)
     );
 
     const querySnapshot = await getDocs(dbQuery);
@@ -189,9 +169,7 @@ export async function searchRequests(params: z.infer<typeof SearchRequestSchema>
           timestamp: data.timestamp.toMillis(),
           specifics: data.specifics || {},
         } as RequestData;
-      })
-      .filter(req => req.status === 'approved') // Filter for approved status in memory
-      .slice(0, 10); // Limit to final 10 results
+      });
 
     return requests;
   } catch (error: any) {
@@ -210,10 +188,10 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
     }
     try {
         const requestsCollection = collection(db, 'requests');
-        // Query without orderBy to prevent needing a composite index.
         const q = query(
           requestsCollection, 
-          where('userId', '==', userId)
+          where('userId', '==', userId),
+          orderBy('timestamp', 'desc')
         );
 
         const querySnapshot = await getDocs(q);
@@ -227,9 +205,6 @@ export async function getUserRequests(userId: string): Promise<RequestData[]> {
                 specifics: data.specifics || {},
             } as RequestData;
         });
-        
-        // Sort in memory after fetching.
-        requests.sort((a, b) => b.timestamp - a.timestamp);
         
         return requests;
     } catch (error: any) {
@@ -266,18 +241,13 @@ export async function getAdminDashboardStats(): Promise<{
     const pendingRequestsQuery = query(requestsCollection, where('status', '==', 'pending'));
     const pendingRequestsCountSnapshot = await getCountFromServer(pendingRequestsQuery);
 
-    // Fetch without ordering to prevent index errors, then sort in memory.
-    const recentPendingUnorderedQuery = query(requestsCollection, where('status', '==', 'pending'));
-    const recentPendingSnapshot = await getDocs(recentPendingUnorderedQuery);
-    let recentPendingRequests = recentPendingSnapshot.docs.map(doc => ({
+    const recentPendingQuery = query(requestsCollection, where('status', '==', 'pending'), orderBy('timestamp', 'desc'), limit(5));
+    const recentPendingSnapshot = await getDocs(recentPendingQuery);
+    const recentPendingRequests = recentPendingSnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data(),
       timestamp: doc.data().timestamp.toMillis()
     } as RequestData));
-
-    // Sort in-memory and take the top 5
-    recentPendingRequests.sort((a, b) => b.timestamp - a.timestamp);
-    recentPendingRequests = recentPendingRequests.slice(0, 5);
 
     return {
       totalRequests: requestsCountSnapshot.data().count,
@@ -326,13 +296,13 @@ export async function getUsers(params: GetUsersParams): Promise<{
         const isSearching = !!(searchQuery && searchQuery.trim());
 
         if (isSearching) {
-            // Must order by the search field. We'll sort by createdAt in memory later.
             const sq = searchQuery.trim();
-            constraints.push(where('displayName', '>=', sq), where('displayName', '<=', sq + '\uf8ff'));
-            constraints.push(orderBy('displayName'));
-            constraints.push(limit(100)); // Fetch more to sort, assuming not too many users with same name.
+            constraints.push(or(
+                where('displayName', '>=', sq), where('displayName', '<=', sq + '\uf8ff'),
+                where('email', '==', sq)
+            ));
+            constraints.push(limit(100)); 
         } else {
-            // Default paginated view
             constraints.push(orderBy('createdAt', 'desc'));
             if (lastDocId) {
                 const lastDoc = await getDocumentById('users', lastDocId);
@@ -355,8 +325,10 @@ export async function getUsers(params: GetUsersParams): Promise<{
             } as UserProfile;
         });
 
-        // If searching, re-sort by creation date
-        if (isSearching) {
+        if (!isSearching) {
+            // Sorting is already handled by the query for non-search cases
+        } else {
+            // Sort in memory for search results to maintain consistency
             users.sort((a, b) => b.createdAt - a.createdAt);
         }
 
@@ -414,15 +386,15 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         
         const isSearching = !!(searchQuery && searchQuery.trim());
 
+        if (status !== 'all') {
+            constraints.push(where('status', '==', status));
+        }
+
         if (isSearching) {
-            // If searching, we must order by the search field.
-            // We'll sort by timestamp and filter by status in-memory later.
             const sq = searchQuery.trim();
             constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
-            constraints.push(orderBy('title'));
             constraints.push(limit(FILTER_RESULT_LIMIT));
         } else {
-            // Default, paginated view. Order by timestamp for a consistent feed.
             constraints.push(orderBy('timestamp', 'desc'));
             if (lastDocId) {
                 const lastDoc = await getDocumentById('requests', lastDocId);
@@ -436,7 +408,7 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         const finalQuery = query(requestsCollection, ...constraints);
         const querySnapshot = await getDocs(finalQuery);
 
-        const allFetchedRequests = querySnapshot.docs.map((docSnapshot) => {
+        let requests = querySnapshot.docs.map((docSnapshot) => {
             const data = docSnapshot.data();
             return {
                 ...data,
@@ -444,16 +416,9 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
                 timestamp: data.timestamp.toMillis(),
             } as RequestData;
         });
-
-        // Always filter by status in-memory to avoid composite index errors.
-        let requests = status === 'all' 
-            ? allFetchedRequests
-            : allFetchedRequests.filter(req => req.status === status);
         
-        // If we were searching, results are ordered by title from DB,
-        // so we must re-sort by timestamp in-memory.
         if (isSearching) {
-            requests.sort((a, b) => b.timestamp - a.timestamp); // Sort newest first
+            requests.sort((a, b) => b.timestamp - a.timestamp);
         }
         
         const hasMore = isSearching ? false : querySnapshot.docs.length === pageSize;
@@ -1427,19 +1392,16 @@ export async function editMessage(data: EditMessageData): Promise<void> {
 
         const messageDocRef = doc(db, `conversations/${conversationId}/messages`, messageId);
         
-        // Check if message exists (optional but good practice)
         const messageSnap = await getDoc(messageDocRef);
         if (!messageSnap.exists()) {
             throw new Error("پیام مورد نظر یافت نشد.");
         }
         
-        // Update the message
         await updateDoc(messageDocRef, {
             text: newText,
             editedAt: serverTimestamp(),
         });
 
-        // Optionally, update the lastMessage in the conversation if this is the last message
         const conversationDocRef = doc(db, "conversations", conversationId);
         const conversationSnap = await getDoc(conversationDocRef);
         if (conversationSnap.exists() && conversationSnap.data().lastMessage?.id === messageId) {
@@ -1466,7 +1428,6 @@ export async function markConversationAsRead(conversationId: string, userId: str
         });
     } catch (error: any) {
         console.error("Error marking conversation as read:", error);
-        // This is a background task, so we don't throw an error to the user
     }
 }
 
@@ -1477,8 +1438,6 @@ export async function setTypingStatus(conversationId: string, userId: string, is
             [`typing.${userId}`]: isTyping
         });
     } catch (error) {
-        // This is a non-critical, fire-and-forget operation.
-        // We don't want to show errors to the user for this.
         console.warn("Could not set typing status:", error);
     }
 }
@@ -1944,3 +1903,5 @@ export async function savePushSubscription(userId: string, token: string): Promi
         throw new Error("مشکلی در ذخیره اطلاعات نوتیفیکیشن پیش آمد.");
     }
 }
+
+    

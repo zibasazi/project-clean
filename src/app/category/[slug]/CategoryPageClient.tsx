@@ -399,7 +399,7 @@ export default function CategoryPageClient({
 
         <div className="space-y-2">
             <h4 className="font-semibold">مرتب‌سازی</h4>
-            <Select dir="rtl" onValueChange={(value) => handleFilterChange('sort', value)} value={filters.sort}>
+            <Select dir="rtl" onValueChange={(value) => handleFilterChange('sort', value as 'newest' | 'oldest')} value={filters.sort}>
                 <SelectTrigger className="w-full">
                     <SelectValue />
                 </SelectTrigger>
@@ -577,3 +577,5 @@ export default function CategoryPageClient({
     </div>
   );
 }
+
+    

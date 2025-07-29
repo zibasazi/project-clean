@@ -332,7 +332,7 @@ export default function HomePage() {
   const handleFilterChange = (key: 'sort' | 'neighborhood', value: string | null) => {
     if (key === 'neighborhood') {
       setFilters(prev => ({ ...prev, neighborhood: value === 'all-neighborhoods' ? null : value }));
-    } else {
+    } else if (value) {
       setFilters(prev => ({ ...prev, [key]: value as 'newest' | 'oldest' }));
     }
   };
@@ -362,9 +362,8 @@ export default function HomePage() {
     'real-estate-residential-sale-land-sale': LandPlot, 'real-estate-residential-rent-apartment-rent': Building2,
     'real-estate-residential-rent-villa-rent': House, 'real-estate-commercial-sale-office-sale': Briefcase,
     'real-estate-commercial-sale-shop-sale': Store, 'real-estate-commercial-sale-industrial-sale': HardHat,
-    'real-estate-commercial-rent-office-rent': Briefcase, 'real-estate-commercial-rent-shop-rent': Store,
-    'real-estate-commercial-rent-industrial-rent': HardHat, 'real-estate-real-estate-services-agency': Handshake,
-    'real-estate-real-estate-services-construction-partnership': HardHat, 'real-estate-real-estate-services-pre-sale': BadgePercent,
+    'real-estate-commercial-rent-office-rent': Briefcase, 'real-estate-commercial-rent-shop-rent': Store, 'real-estate-commercial-rent-industrial-rent': HardHat,
+    'real-estate-real-estate-services-agency': Handshake, 'real-estate-real-estate-services-construction-partnership': HardHat, 'real-estate-real-estate-services-pre-sale': BadgePercent,
     'jobs-admin-management': Briefcase, 'jobs-it': Laptop, 'jobs-finance-legal': Landmark,
     'jobs-marketing-sales': TrendingUp, 'jobs-engineering': HardHat, 'jobs-art-media': Palette,
     'jobs-health-beauty': HeartPulse, 'vehicles-car': Car, 'vehicles-motorcycle': Bike,
@@ -443,7 +442,7 @@ export default function HomePage() {
         </div>
         <div className="space-y-2">
             <h4 className="font-semibold">مرتب‌سازی</h4>
-            <Select dir="rtl" onValueChange={(value) => handleFilterChange('sort', value)} value={filters.sort}>
+            <Select dir="rtl" onValueChange={(value) => handleFilterChange('sort', value as 'newest' | 'oldest')} value={filters.sort}>
                 <SelectTrigger className="w-full">
                     <SelectValue />
                 </SelectTrigger>
@@ -618,3 +617,5 @@ export default function HomePage() {
     </div>
   );
 }
+
+    
