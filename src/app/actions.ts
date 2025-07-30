@@ -1303,63 +1303,83 @@ const SendMessageSchema = z.object({
 });
 type SendMessageData = z.infer<typeof SendMessageSchema>;
 
-export async function sendMessage(data: SendMessageData): Promise<{ messageId: string }> {
-    try {
-        const validation = SendMessageSchema.parse(data);
-        const { conversationId, senderId, ...messageData } = validation;
+export async function sendMessage(data: SendMessageData): Promise<{ success: boolean; error?: string; messageId?: string }> {
+  try {
+    const validation = SendMessageSchema.parse(data);
+    const { conversationId, senderId, ...messageData } = validation;
 
-        const messagesColRef = collection(db, `conversations/${conversationId}/messages`);
-        const conversationDocRef = doc(db, 'conversations', conversationId);
-        
-        const conversationSnap = await getDoc(conversationDocRef);
-        if(!conversationSnap.exists()) {
-            throw new Error("مکالمه مورد نظر یافت نشد.");
-        }
-        const conversationData = conversationSnap.data();
-        const recipientId = conversationData.participantIds.find((p: string) => p !== senderId);
-
-        if (!recipientId) {
-             throw new Error("دریافت کننده پیام یافت نشد.");
-        }
-
-        // Create the message first
-        const newMessageRef = await addDoc(messagesColRef, { 
-            ...messageData, 
-            senderId, 
-            timestamp: serverTimestamp(),
-            readBy: [senderId]
-        });
-
-        // Then, update the conversation document
-        const lastMessageText =
-            messageData.type === 'text'
-                ? messageData.text
-                : messageData.type === 'image'
-                ? '🖼️ تصویر'
-                : messageData.type === 'video'
-                ? '📹 ویدیو'
-                : '🎤 پیام صوتی';
-
-        await updateDoc(conversationDocRef, { 
-            lastMessage: {
-                id: newMessageRef.id,
-                text: lastMessageText,
-                senderId: senderId,
-                timestamp: serverTimestamp(),
-            },
-            updatedAt: serverTimestamp(),
-            [`unreadCount.${recipientId}`]: increment(1),
-            [`typing.${senderId}`]: false,
-        });
-
-        return { messageId: newMessageRef.id };
-    } catch (error: any) {
-        console.error("Error sending message:", error);
-         if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد. پیام شما ارسال نشد.");
-        }
-        throw new Error("مشکلی در ارسال پیام پیش آمد.");
+    // 1. Input validation
+    if (!messageData.text.trim() && !messageData.mediaUrl) {
+      return { success: false, error: "پیام نمی‌تواند خالی باشد." };
     }
+
+    // 2. Get a new write batch instance for atomic operations
+    const batch = writeBatch(db);
+
+    // 3. Define the reference for the new message document (ID is auto-generated)
+    const messageRef = doc(collection(db, `conversations/${conversationId}/messages`));
+
+    // 4. Add the "create message" operation to the batch
+    batch.set(messageRef, {
+      ...messageData,
+      senderId,
+      timestamp: serverTimestamp(),
+      readBy: [senderId]
+    });
+
+    // 5. Define the reference for the parent conversation document
+    const conversationDocRef = doc(db, 'conversations', conversationId);
+    
+    // 6. Determine the text for the last message preview
+    const lastMessageText =
+        messageData.type === 'text'
+            ? messageData.text
+            : messageData.type === 'image'
+            ? '🖼️ تصویر'
+            : messageData.type === 'video'
+            ? '📹 ویدیو'
+            : '🎤 پیام صوتی';
+
+    // 7. Add the "update conversation" operation to the batch
+    const conversationSnap = await getDoc(conversationDocRef);
+    if (!conversationSnap.exists()) {
+        throw new Error("مکالمه مورد نظر یافت نشد.");
+    }
+    const conversationData = conversationSnap.data();
+    const recipientId = conversationData.participantIds.find((p: string) => p !== senderId);
+
+    if (!recipientId) {
+        throw new Error("دریافت کننده پیام یافت نشد.");
+    }
+
+    batch.update(conversationDocRef, {
+      lastMessage: {
+        id: messageRef.id,
+        text: lastMessageText,
+        senderId: senderId,
+        timestamp: serverTimestamp(),
+      },
+      updatedAt: serverTimestamp(),
+      [`unreadCount.${recipientId}`]: increment(1),
+      [`typing.${senderId}`]: false,
+    });
+
+    // 8. Commit the batch to execute all operations at once
+    await batch.commit();
+
+    // 9. Revalidate paths to update the UI
+    revalidatePath(`/chat/${conversationId}`);
+    revalidatePath('/chat');
+
+    return { success: true, messageId: messageRef.id };
+
+  } catch (error: any) {
+    console.error("Error sending message:", error);
+    if (error.code === 'unavailable') {
+      return { success: false, error: "اتصال به سرور برقرار نشد. پیام شما ارسال نشد." };
+    }
+    return { success: false, error: error.message || "مشکلی در ارسال پیام پیش آمد." };
+  }
 }
 
 const EditMessageSchema = z.object({
