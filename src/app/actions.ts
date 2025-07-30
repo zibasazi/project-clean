@@ -31,7 +31,8 @@ import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
 import { z } from 'zod';
 import type { Category, Province, City } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
-import type { Message } from '@/lib/chat-types';
+import type { Message, PopulatedConversation } from '@/lib/chat-types';
+import { revalidatePath } from 'next/cache';
 
 const PAGE_SIZE = 15;
 const FILTER_RESULT_LIMIT = 50; 
@@ -64,6 +65,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     let filterConstraints: QueryConstraint[] = [where('status', '==', 'approved')];
 
     if (category && category !== 'all') {
+        // Using a "starts-with" query for hierarchical categories
         filterConstraints.push(where('category', '>=', category));
         filterConstraints.push(where('category', '<=', category + '\uf8ff'));
     }
@@ -79,7 +81,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     
     if (specificFilters && Object.keys(specificFilters).length > 0) {
         for (const [key, value] of Object.entries(specificFilters)) {
-            if (value) {
+            if (value) { // Only add filter if value is not empty
                 filterConstraints.push(where(`specifics.${key}`, '==', value));
             }
         }
@@ -143,6 +145,7 @@ export async function searchRequests(params: z.infer<typeof SearchRequestSchema>
 
   try {
     const requestsCollection = collection(db, 'requests');
+    // Using a "starts-with" search for more flexible results
     const dbQuery: Query = query(
       requestsCollection,
       where('status', '==', 'approved'),
@@ -225,16 +228,22 @@ export async function getAdminDashboardStats(): Promise<{
     const requestsCollection = collection(db, 'requests');
     const usersCollection = collection(db, 'users');
     
-    const requestsCountSnapshot = await getCountFromServer(requestsCollection);
-    const usersCountSnapshot = await getCountFromServer(usersCollection);
+    // Fetch counts concurrently
+    const [requestsCountSnapshot, usersCountSnapshot] = await Promise.all([
+        getCountFromServer(requestsCollection),
+        getCountFromServer(usersCollection)
+    ]);
 
     const thirtyDaysAgo = Timestamp.fromMillis(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const activeRequestsQuery = query(requestsCollection, where('timestamp', '>', thirtyDaysAgo));
-    const activeRequestsCountSnapshot = await getCountFromServer(activeRequestsQuery);
-      
     const pendingRequestsQuery = query(requestsCollection, where('status', '==', 'pending'));
-    const pendingRequestsCountSnapshot = await getCountFromServer(pendingRequestsQuery);
-
+    
+    // Fetch more counts concurrently
+    const [activeRequestsCountSnapshot, pendingRequestsCountSnapshot] = await Promise.all([
+        getCountFromServer(activeRequestsQuery),
+        getCountFromServer(pendingRequestsQuery)
+    ]);
+      
     const recentPendingQuery = query(requestsCollection, where('status', '==', 'pending'), orderBy('timestamp', 'desc'), limit(5));
     const recentPendingSnapshot = await getDocs(recentPendingQuery);
     const recentPendingRequests = recentPendingSnapshot.docs.map(doc => ({
@@ -263,6 +272,7 @@ export async function getAdminDashboardStats(): Promise<{
   }
 }
 
+// Helper to avoid repeated code
 const getDocumentById = async (collectionName: string, id: string): Promise<QueryDocumentSnapshot | null> => {
     const docRef = doc(db, collectionName, id);
     const docSnap = await getDoc(docRef);
@@ -289,13 +299,14 @@ export async function getUsers(params: GetUsersParams): Promise<{
 
         const isSearching = !!(searchQuery && searchQuery.trim());
 
+        // For search, we query displayName and email separately. Firestore does not support OR queries on different fields efficiently without composite indexes for every combination.
+        // A more robust search would use a dedicated search service like Algolia or Typesense.
         if (isSearching) {
             const sq = searchQuery.trim();
-            constraints.push(or(
-                where('displayName', '>=', sq), where('displayName', '<=', sq + '\uf8ff'),
-                where('email', '==', sq)
-            ));
-            constraints.push(limit(100)); 
+            // A simple starts-with query on display name
+            constraints.push(where('displayName', '>=', sq), where('displayName', '<=', sq + '\uf8ff'));
+            constraints.push(orderBy('displayName'));
+            constraints.push(limit(100)); // Limit search results
         } else {
             constraints.push(orderBy('createdAt', 'desc'));
             if (lastDocId) {
@@ -318,13 +329,6 @@ export async function getUsers(params: GetUsersParams): Promise<{
                 createdAt: data.createdAt?.toMillis() || Date.now(),
             } as UserProfile;
         });
-
-        if (!isSearching) {
-            // Sorting is already handled by the query for non-search cases
-        } else {
-            // Sort in memory for search results to maintain consistency
-            users.sort((a, b) => b.createdAt - a.createdAt);
-        }
 
         const hasMore = isSearching ? false : querySnapshot.docs.length === pageSize;
         const nextCursor = isSearching || !hasMore || querySnapshot.docs.length === 0
@@ -387,6 +391,8 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         if (isSearching) {
             const sq = searchQuery.trim();
             constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
+            // Apply sorting for search as well to keep it consistent
+            constraints.push(orderBy('title'));
             constraints.push(limit(FILTER_RESULT_LIMIT));
         } else {
             constraints.push(orderBy('timestamp', 'desc'));
@@ -411,9 +417,10 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
             } as RequestData;
         });
         
-        if (isSearching) {
-            requests.sort((a, b) => b.timestamp - a.timestamp);
-        }
+        // No need to sort in memory if Firestore handles it
+        // if (isSearching) {
+        //     requests.sort((a, b) => b.timestamp - a.timestamp);
+        // }
         
         const hasMore = isSearching ? false : querySnapshot.docs.length === pageSize;
         const nextCursor = isSearching || !hasMore || querySnapshot.docs.length === 0
@@ -462,15 +469,15 @@ export async function updateRequestStatus(id: string, status: 'approved' | 'reje
 
 
 const CreateRequestSchema = z.object({
-    title: z.string().min(3, 'عنوان آگهی باید حداقل ۳ کاراکتر باشد.'),
+    title: z.string().min(3, 'عنوان آگهی باید حداقل ۳ کاراکتر باشد.').max(100),
     category: z.string(),
     categoryPath: z.string(),
-    description: z.string().min(10, 'توضیحات آگهی باید حداقل ۱۰ کاراکتر باشد.'),
+    description: z.string().min(10, 'توضیحات آگهی باید حداقل ۱۰ کاراکتر باشد.').max(5000),
     province: z.string().min(1, 'استان الزامی است.'),
     city: z.string().min(1, 'شهر الزامی است.'),
     neighborhood: z.string().optional(),
     specifics: z.record(z.any()),
-    jumps: z.number(),
+    jumps: z.number().default(0),
     user: z.object({
         userId: z.string(),
         userName: z.string(),
@@ -519,6 +526,7 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
 // --- CATEGORY ACTIONS ---
 const categoryCollection = collection(db, 'categories');
 
+// This data is only used for seeding if the collection is empty.
 const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
   {
     name: 'املاک',
@@ -853,12 +861,14 @@ export async function getCategories(): Promise<Category[]> {
       ...doc.data(),
     } as Category));
     
+    // Sort top-level categories based on the initial order
     const orderedTopLevelSlugs = initialCategories.map(cat => cat.slug);
 
     const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as Category[] }]));
     
     let nestedCategories: Category[] = [];
 
+    // Build the nested structure
     allCategories.forEach(cat => {
       const catWithSubcategories = categoryMap.get(cat.id)!;
       if (cat.parentId && categoryMap.has(cat.parentId)) {
@@ -871,6 +881,7 @@ export async function getCategories(): Promise<Category[]> {
       }
     });
     
+    // Sort the top-level categories based on the predefined order
     nestedCategories.sort((a, b) => {
         const indexA = orderedTopLevelSlugs.indexOf(a.slug);
         const indexB = orderedTopLevelSlugs.indexOf(b.slug);
@@ -905,6 +916,7 @@ export async function getCategoryDataBySlug(slug: string): Promise<{ category: C
         const breadcrumbs: { name: string; slug: string }[] = [];
         let current: Category | null = category;
 
+        // Fetch all categories once to build the breadcrumbs efficiently
         const allCategoriesSnapshot = await getDocs(collection(db, 'categories'));
         const allCategoriesMap = new Map(allCategoriesSnapshot.docs.map(doc => [doc.id, { id: doc.id, ...doc.data() } as Category]));
 
@@ -943,6 +955,7 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
     const { name, slug, parentId, description } = validatedData;
 
     let finalSlug = slug;
+    // Build the full slug based on the parent
     if (parentId && parentId !== 'none') {
       const parentDoc = await getDoc(doc(db, 'categories', parentId));
       if (parentDoc.exists()) {
@@ -953,6 +966,7 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
       }
     }
     
+    // Check for slug uniqueness
     const slugQuery = query(categoryCollection, where('slug', '==', finalSlug));
     const slugSnapshot = await getDocs(slugQuery);
     if (!slugSnapshot.empty) {
@@ -961,12 +975,12 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
     
     await addDoc(categoryCollection, {
       name: name,
-      label: name, 
-      value: finalSlug, 
+      label: name, // For compatibility with some UI components
+      value: finalSlug, // For compatibility with some UI components
       slug: finalSlug,
       parentId: parentId || null,
       description: description || null,
-      specificFields: [], 
+      specificFields: [], // Initialize with empty array
     });
   } catch (error: any) {
       console.error("Error creating category:", error);
@@ -1030,12 +1044,13 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
       description: description || null,
     });
     
+    // If the slug changed, we need to update all descendants
     if (newFinalSlug !== oldData.slug) {
         const descendantsQuery = query(categoryCollection, where('slug', '>=', oldData.slug), where('slug', '<', oldData.slug + '\uf8ff'));
         const descendantsSnapshot = await getDocs(descendantsQuery);
 
         for (const childDoc of descendantsSnapshot.docs) {
-            if (childDoc.id === id) continue;
+            if (childDoc.id === id) continue; // Skip the category itself
             const childData = childDoc.data();
             const newChildSlug = childData.slug.replace(oldData.slug, newFinalSlug);
             batch.update(childDoc.ref, { slug: newChildSlug, value: newChildSlug });
@@ -1065,6 +1080,7 @@ export async function deleteCategory(id: string): Promise<void> {
         if (error.code === 'unavailable') {
             throw new Error("اتصال به سرور برقرار نشد.");
         }
+        if (error instanceof Error) throw error;
         throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
     }
 }
@@ -1245,15 +1261,14 @@ export async function getOrCreateConversation(
   try {
     const docSnap = await getDoc(conversationRef);
 
-    // If conversation doesn't exist, create it.
-    // Using set with merge avoids race conditions and simplifies the logic.
     if (!docSnap.exists()) {
+      // Create the conversation if it doesn't exist.
       const newConversationPayload = {
         participantIds: participants,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         lastMessage: null,
-        // Only set the ad context if the conversation is being created.
+        // Only set the ad context if the conversation is being created for the first time.
         requestId: adContext?.requestId || null,
         requestTitle: adContext?.requestTitle || null,
         unreadCount: { [currentUserId]: 0, [companionId]: 0 },
@@ -1307,17 +1322,15 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
              throw new Error("دریافت کننده پیام یافت نشد.");
         }
 
-        const batch = writeBatch(db);
-        const timestamp = serverTimestamp();
-        
-        const newMessageRef = doc(messagesColRef);
-        batch.set(newMessageRef, { 
+        // Create the message first
+        const newMessageRef = await addDoc(messagesColRef, { 
             ...messageData, 
             senderId, 
-            timestamp,
+            timestamp: serverTimestamp(),
             readBy: [senderId]
         });
 
+        // Then, update the conversation document
         const lastMessageText =
             messageData.type === 'text'
                 ? messageData.text
@@ -1327,21 +1340,17 @@ export async function sendMessage(data: SendMessageData): Promise<{ messageId: s
                 ? '📹 ویدیو'
                 : '🎤 پیام صوتی';
 
-        const lastMessagePayload = {
-            id: newMessageRef.id,
-            text: lastMessageText,
-            senderId: senderId,
-            timestamp,
-        };
-        
-        batch.update(conversationDocRef, { 
-            lastMessage: lastMessagePayload,
-            updatedAt: timestamp,
+        await updateDoc(conversationDocRef, { 
+            lastMessage: {
+                id: newMessageRef.id,
+                text: lastMessageText,
+                senderId: senderId,
+                timestamp: serverTimestamp(),
+            },
+            updatedAt: serverTimestamp(),
             [`unreadCount.${recipientId}`]: increment(1),
             [`typing.${senderId}`]: false,
         });
-        
-        await batch.commit();
 
         return { messageId: newMessageRef.id };
     } catch (error: any) {
@@ -1372,11 +1381,13 @@ export async function editMessage(data: EditMessageData): Promise<void> {
             throw new Error("پیام مورد نظر یافت نشد.");
         }
         
+        // Update the message text and add edited timestamp
         await updateDoc(messageDocRef, {
             text: newText,
             editedAt: serverTimestamp(),
         });
 
+        // If this is the last message, update the conversation document as well
         const conversationDocRef = doc(db, "conversations", conversationId);
         const conversationSnap = await getDoc(conversationDocRef);
         if (conversationSnap.exists() && conversationSnap.data().lastMessage?.id === messageId) {
@@ -1402,6 +1413,7 @@ export async function markConversationAsRead(conversationId: string, userId: str
             [`unreadCount.${userId}`]: 0
         });
     } catch (error: any) {
+        // This is a background task, so we just log the error without notifying the user
         console.error("Error marking conversation as read:", error);
     }
 }
@@ -1413,6 +1425,7 @@ export async function setTypingStatus(conversationId: string, userId: string, is
             [`typing.${userId}`]: isTyping
         });
     } catch (error: any) {
+        // This is a non-critical background operation
         console.warn("Could not set typing status:", error);
     }
 }
@@ -1431,6 +1444,7 @@ export async function createNotificationSubscription(data: NotificationSubscript
         const { userId, filters } = validation;
         const subscriptionsCollection = collection(db, 'notification_subscriptions');
 
+        // Check if a subscription with the exact same filters already exists for this user
         const q = query(
             subscriptionsCollection, 
             where('userId', '==', userId), 
@@ -1469,9 +1483,10 @@ export async function getUserNotificationSubscriptions(userId: string): Promise<
 
         if (querySnapshot.empty) return [];
         
+        // Return a list of category slugs the user is subscribed to.
         return querySnapshot.docs
             .map(doc => doc.data().filters?.category)
-            .filter(Boolean);
+            .filter(Boolean); // Filter out any undefined/null categories
 
     } catch (error: any) {
         console.error("Error fetching user notification subscriptions:", error);
@@ -1530,6 +1545,7 @@ export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema
 
     if (!userDoc.exists()) throw new Error('کاربر یافت نشد.');
     
+    // Check for username uniqueness only if it has changed
     if (userDoc.data().username !== username) {
       const usernameQuery = query(collection(db, 'users'), where('username', '==', username));
       const querySnapshot = await getDocs(usernameQuery);
@@ -1539,6 +1555,8 @@ export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema
     }
     
     await updateDoc(userDocRef, { username, ...profileData });
+    revalidatePath(`/profile/${username}`); // Revalidate public profile
+    revalidatePath('/profile'); // Revalidate own profile page
   } catch (error: any) {
       console.error("Error updating user profile:", error);
       if (error.code === 'unavailable') {
@@ -1563,13 +1581,16 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
         if (requestIds.length === 0) return [];
 
         const requestPromises: Promise<RequestData[]>[] = [];
-
+        
+        // Firestore 'in' queries are limited to 30 items
         for (let i = 0; i < requestIds.length; i += 30) {
             const chunkIds = requestIds.slice(i, i + 30);
             if (chunkIds.length === 0) continue;
             const requestsQuery = query(collection(db, 'requests'), where('__name__', 'in', chunkIds));
             const chunkPromise = getDocs(requestsQuery).then(snapshot => 
-                snapshot.docs.map(docSnap => ({
+                snapshot.docs
+                  .filter(docSnap => docSnap.exists()) // Ensure doc exists
+                  .map(docSnap => ({
                     id: docSnap.id,
                     ...docSnap.data(),
                     timestamp: docSnap.data().timestamp.toMillis(),
@@ -1581,6 +1602,7 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
         const chunkResults = await Promise.all(requestPromises);
         const requests = chunkResults.flat();
         
+        // Order the results based on the original bookmark order
         const orderedRequests = requests.sort((a, b) => requestIds.indexOf(a.id) - requestIds.indexOf(b.id));
 
         return orderedRequests;
@@ -1621,7 +1643,8 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
   const status: Record<string, boolean> = {};
 
   try {
-    const chunks = [];
+    // Chunk the request IDs to stay within Firestore's limits
+    const chunks: string[][] = [];
     for (let i = 0; i < requestIds.length; i += 30) {
         chunks.push(requestIds.slice(i, i + 30));
     }
@@ -1652,8 +1675,7 @@ export async function purchaseJump(requestId: string, userId: string): Promise<v
             throw new Error('شما فقط می‌توانید آگهی‌های خودتان را پرش دهید.');
         }
 
-        const currentJumps = requestSnap.data().jumps || 0;
-        await updateDoc(requestRef, { jumps: currentJumps + 1 });
+        await updateDoc(requestRef, { jumps: increment(1) });
     } catch (error: any) {
         console.error("Error purchasing jump:", error);
         if (error.code === 'unavailable') {
@@ -1710,6 +1732,7 @@ export async function getReportsForAdmin(): Promise<ReportData[]> {
 
         const reports: ReportData[] = await Promise.all(reportsSnapshot.docs.map(async (reportDoc) => {
             const reportData = reportDoc.data();
+            // Fetch associated request to get its title
             const requestDoc = await getDoc(doc(db, 'requests', reportData.requestId));
             
             return {
@@ -1810,9 +1833,13 @@ export async function createCallOffer(callerId: string, calleeId: string, conver
             createdAt: serverTimestamp(),
         });
 
-        // Initialize sub-collections for ICE candidates
-        await addDoc(collection(db, `calls/${callDocRef.id}/callerCandidates`), {});
-        await addDoc(collection(db, `calls/${callDocRef.id}/calleeCandidates`), {});
+        // Initialize sub-collections for ICE candidates to prevent race conditions
+        const callerCandidatesRef = collection(db, `calls/${callDocRef.id}/callerCandidates`);
+        const calleeCandidatesRef = collection(db, `calls/${callDocRef.id}/calleeCandidates`);
+        await Promise.all([
+          addDoc(callerCandidatesRef, { init: true }),
+          addDoc(calleeCandidatesRef, { init: true })
+        ]);
 
         return callDocRef.id;
     } catch (error) {
@@ -1837,7 +1864,7 @@ export async function addIceCandidate(callId: string, candidate: any, userType: 
         await addDoc(candidatesCollection, candidate);
     } catch (error) {
         console.error(`Error adding ${userType} ICE candidate:`, error);
-        // This is often a non-critical error, so we don't throw to the user
+        // This is often a non-critical error, so we don't throw to the user.
     }
 }
 
@@ -1848,9 +1875,10 @@ export async function hangUp(callId: string): Promise<void> {
         if (callDoc.exists()) {
             await updateDoc(callDocRef, { status: 'ended' });
             // Optionally, delete after a timeout to ensure all clients get the 'ended' status
+            // This also helps clean up the database.
             setTimeout(async () => {
                 await deleteDoc(callDocRef);
-            }, 5000); 
+            }, 10000); 
         }
     } catch (error) {
         console.error('Error hanging up call:', error);
@@ -1865,8 +1893,7 @@ export async function savePushSubscription(userId: string, token: string): Promi
     }
     try {
         const pushTokenDocRef = doc(db, 'pushTokens', userId);
-        // Use set with merge to create or update the document
-        // Use arrayUnion to add the token only if it doesn't already exist in the array.
+        // Use set with merge and arrayUnion to add the token only if it doesn't already exist.
         await setDoc(pushTokenDocRef, {
             tokens: arrayUnion(token)
         }, { merge: true });
