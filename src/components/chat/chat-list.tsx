@@ -14,17 +14,18 @@ import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
 import { Badge } from '../ui/badge';
+import { getDoc, doc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { Skeleton } from '../ui/skeleton';
 
 dayjs.extend(relativeTime);
 dayjs.locale('fa');
 
-interface ChatListProps {
-  conversations: Conversation[];
-  selectedConversationId?: string | null;
-  onConversationSelect: (conversation: Conversation) => void;
-  currentUser: UserProfile;
-  isLoading: boolean;
-  error: string | null;
+interface ChatListItemProps {
+  conversation: Conversation;
+  isSelected: boolean;
+  onSelect: () => void;
+  currentUserId: string;
 }
 
 const ChatListItem = ({
@@ -32,15 +33,32 @@ const ChatListItem = ({
   isSelected,
   onSelect,
   currentUserId
-}: {
-  conversation: Conversation;
-  isSelected: boolean;
-  onSelect: () => void;
-  currentUserId: string;
-}) => {
-  const { companion, lastMessage, requestTitle, unreadCount } = conversation;
-  
-  if (!companion) return null;
+}: ChatListItemProps) => {
+  const { lastMessage, requestTitle, unreadCount } = conversation;
+  const companionId = conversation.participantIds.find(p => p !== currentUserId);
+  const [companion, setCompanion] = React.useState<Partial<UserProfile> | null>(null);
+
+  React.useEffect(() => {
+    if (companionId) {
+      getDoc(doc(db, 'users', companionId)).then(docSnap => {
+        if (docSnap.exists()) {
+          setCompanion(docSnap.data() as UserProfile);
+        }
+      });
+    }
+  }, [companionId]);
+
+  if (!companion) {
+    return (
+      <div className="flex items-start gap-3 p-3 w-full">
+        <Skeleton className="h-10 w-10 rounded-full" />
+        <div className="flex-1 space-y-2">
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-3 w-full" />
+        </div>
+      </div>
+    )
+  }
 
   const lastMessageTime = lastMessage?.timestamp ? dayjs(lastMessage.timestamp).format('HH:mm') : '';
   const currentUnreadCount = unreadCount?.[currentUserId] || 0;
@@ -83,13 +101,21 @@ const ChatListItem = ({
   );
 };
 
-export function ChatList({ conversations, selectedConversationId, onConversationSelect, currentUser, isLoading, error }: ChatListProps) {
+export function ChatList({ conversations, selectedConversationId, onConversationSelect, currentUser, isLoading, error }: {
+    conversations: Conversation[],
+    selectedConversationId?: string | null,
+    onConversationSelect: (conversation: Conversation) => void,
+    currentUser: UserProfile,
+    isLoading: boolean,
+    error: string | null
+}) {
   const [searchTerm, setSearchTerm] = React.useState('');
 
   const filteredConversations = React.useMemo(() => {
     if (!searchTerm) return conversations;
+    // Note: This search is basic and works on already loaded data. 
+    // For a full search, a backend solution would be needed.
     return conversations.filter(c => 
-      c.companion.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       c.requestTitle?.toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [conversations, searchTerm]);
@@ -100,7 +126,7 @@ export function ChatList({ conversations, selectedConversationId, onConversation
         <div className="relative">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input 
-            placeholder="جستجو..." 
+            placeholder="جستجو در گفتگوها..." 
             className="rounded-full bg-background border-border placeholder:text-muted-foreground h-9 pr-10"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}

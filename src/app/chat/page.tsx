@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -5,12 +6,13 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, MessageSquare } from 'lucide-react';
 import ChatLayout from '@/components/chat/chat-layout';
-import type { Conversation } from '@/lib/chat-types';
+import type { Conversation, PopulatedConversation } from '@/lib/chat-types';
 import { useChat } from '@/contexts/ChatContext';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, getDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuthModal } from '@/hooks/useAuthModal';
 import { Button } from '@/components/ui/button';
+import type { UserProfile } from '@/lib/mock-requests';
 
 export default function ChatPage() {
   const { userProfile, loading: authLoading } = useAuth();
@@ -21,8 +23,8 @@ export default function ChatPage() {
   const { 
     conversations, 
     setConversations,
-    activeConversationId, 
-    setActiveConversationId, 
+    activeConversation, 
+    setActiveConversation, 
     error,
     setError, 
     isLoading,
@@ -44,18 +46,15 @@ export default function ChatPage() {
     setIsLoading(true);
     const q = query(
       collection(db, 'conversations'), 
-      where('participants', 'array-contains', userProfile.uid)
+      where('participantIds', 'array-contains', userProfile.uid)
     );
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const convsData = querySnapshot.docs.map(docSnap => {
         const data = docSnap.data();
-        const companionUID = data.participants.find((p: string) => p !== userProfile.uid);
-        
         return {
           id: docSnap.id,
-          participants: data.participants,
-          participantsInfo: data.participantsInfo || {},
+          participantIds: data.participantIds,
           lastMessage: data.lastMessage ? {
             ...data.lastMessage,
             timestamp: data.lastMessage.timestamp?.toDate() || new Date(0),
@@ -63,12 +62,7 @@ export default function ChatPage() {
           updatedAt: data.updatedAt?.toDate() || new Date(0),
           requestId: data.requestId,
           requestTitle: data.requestTitle,
-          companion: {
-            uid: companionUID,
-            displayName: data.participantsInfo?.[companionUID]?.displayName || 'کاربر',
-            photoURL: data.participantsInfo?.[companionUID]?.photoURL,
-            username: data.participantsInfo?.[companionUID]?.username || 'نامشخص',
-          }
+          unreadCount: data.unreadCount || {},
         } as Conversation;
       });
       
@@ -80,7 +74,9 @@ export default function ChatPage() {
       setError(null);
     }, (err: any) => {
       console.error("Error fetching conversations:", err);
-      const errorMessage = err.message || 'خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.';
+      const errorMessage = err.code === 'permission-denied' 
+        ? 'خطا در دسترسی. لطفاً قوانین امنیتی Firestore را بررسی کنید.'
+        : 'خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.';
       setError(errorMessage);
       setIsLoading(false);
     });
@@ -89,28 +85,55 @@ export default function ChatPage() {
     return () => unsubscribe();
   }, [userProfile, authLoading, setConversations, setIsLoading, setError]);
 
+
+  const handleConversationSelect = React.useCallback(async (conversation: Conversation | null) => {
+    if (!conversation) {
+        setActiveConversation(null);
+        return;
+    }
+    if (!userProfile) return;
+
+    // Populate companion info on select
+    const companionId = conversation.participantIds.find(p => p !== userProfile.uid);
+    if (!companionId) {
+        setError("خطا: اطلاعات مخاطب یافت نشد.");
+        setActiveConversation(null);
+        return;
+    }
+
+    try {
+        const userDoc = await getDoc(doc(db, 'users', companionId));
+        if (userDoc.exists()) {
+            const populatedConversation: PopulatedConversation = {
+                ...conversation,
+                companion: userDoc.data() as UserProfile,
+            };
+            setActiveConversation(populatedConversation);
+        } else {
+            throw new Error("پروفایل مخاطب یافت نشد.");
+        }
+    } catch (err: any) {
+        console.error("Failed to populate companion info:", err);
+        setError("خطا در بارگذاری اطلاعات مخاطب.");
+        setActiveConversation(null);
+    }
+    
+    // Clear URL parameter when user selects a different chat
+    router.replace('/chat', { scroll: false });
+  }, [userProfile, setActiveConversation, setError, router]);
+
+
   // New effect to handle pre-selecting a conversation from URL
   React.useEffect(() => {
     const convIdFromUrl = searchParams.get('convId');
-    if (convIdFromUrl && conversations.length > 0) {
-      // Check if the conversation exists in the list before setting
-      const convExists = conversations.some(c => c.id === convIdFromUrl);
-      if (convExists) {
-        setActiveConversationId(convIdFromUrl);
-      }
+    if (convIdFromUrl && conversations.length > 0 && !activeConversation) {
+        const convToSelect = conversations.find(c => c.id === convIdFromUrl);
+        if (convToSelect) {
+            handleConversationSelect(convToSelect);
+        }
     }
-  }, [searchParams, conversations, setActiveConversationId]);
-
-  const selectedConversation = React.useMemo(() => {
-    return conversations.find(c => c.id === activeConversationId) ?? null;
-  }, [conversations, activeConversationId]);
+  }, [searchParams, conversations, activeConversation, handleConversationSelect]);
   
-  const handleConversationSelect = (conversation: Conversation | null) => {
-    setActiveConversationId(conversation ? conversation.id : null);
-    // Clear URL parameter when user selects a different chat
-    router.replace('/chat', { scroll: false });
-  };
-
   // Show a loader while authentication is in progress.
   if (authLoading) {
     return (
@@ -140,7 +163,7 @@ export default function ChatPage() {
       <ChatLayout
         currentUser={userProfile}
         conversations={conversations}
-        selectedConversation={selectedConversation}
+        selectedConversation={activeConversation}
         onConversationSelect={handleConversationSelect}
         isLoading={isLoading}
         error={error}

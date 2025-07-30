@@ -4,14 +4,15 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { MoreVertical, Phone, ArrowLeft } from 'lucide-react';
-import type { Conversation } from '@/lib/chat-types';
+import type { PopulatedConversation } from '@/lib/chat-types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '../ui/skeleton';
 
 interface ChatHeaderProps {
-  conversation: Conversation;
+  conversation: PopulatedConversation;
   isCompanionTyping: boolean;
   onBack?: () => void;
   onStartCall: () => void;
@@ -30,7 +31,17 @@ export function ChatHeader({ conversation, isCompanionTyping, onBack, onStartCal
   };
   
   if (!companion) {
-    return null; 
+    return (
+        <div className="flex items-center justify-between p-3 border-b bg-card text-card-foreground">
+            <div className="flex items-center gap-3 overflow-hidden">
+                <Skeleton className="w-10 h-10 rounded-full" />
+                <div className="flex-1 space-y-1">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-3 w-32" />
+                </div>
+            </div>
+        </div>
+    );
   }
 
   return (

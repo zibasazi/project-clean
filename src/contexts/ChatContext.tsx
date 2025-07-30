@@ -3,17 +3,17 @@
 
 import React, { createContext, useContext } from 'react';
 import { create } from 'zustand';
-import type { Conversation } from '@/lib/chat-types';
+import type { Conversation, PopulatedConversation } from '@/lib/chat-types';
 
 interface ChatState {
-  activeConversationId: string | null;
+  activeConversation: PopulatedConversation | null;
   conversations: Conversation[];
   isLoading: boolean;
   error: string | null;
 }
 
 interface ChatActions {
-  setActiveConversationId: (id: string | null) => void;
+  setActiveConversation: (conversation: PopulatedConversation | null) => void;
   setConversations: (conversations: Conversation[]) => void;
   setIsLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
@@ -23,13 +23,13 @@ type ChatStore = ChatState & ChatActions;
 
 export const useChat = create<ChatStore>((set) => ({
   // State
-  activeConversationId: null,
+  activeConversation: null,
   conversations: [],
   isLoading: true,
   error: null,
 
   // Actions
-  setActiveConversationId: (id) => set({ activeConversationId: id }),
+  setActiveConversation: (conversation) => set({ activeConversation: conversation }),
   setConversations: (conversations) => set({ conversations }),
   setIsLoading: (loading) => set({ isLoading: loading }),
   setError: (error) => set({ error }),

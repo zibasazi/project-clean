@@ -20,17 +20,10 @@ export interface Message {
   conversationId?: string; // Only used for queueing
 }
 
+// Base conversation type, as stored in Firestore
 export interface Conversation {
   id: string; // Firestore document ID
-  participants: string[]; // Array of user UIDs
-  participantsInfo: {
-    [uid: string]: {
-      displayName: string;
-      photoURL: string | null;
-      username: string;
-    }
-  };
-  companion: UserProfile; // Denormalized data for the OTHER user
+  participantIds: string[]; // Array of user UIDs
   lastMessage: {
     text: string;
     senderId: string;
@@ -42,6 +35,12 @@ export interface Conversation {
   unreadCount: { [userId: string]: number }; // e.g., { uid1: 0, uid2: 5 }
   typing?: { [key: string]: boolean };
 }
+
+// Enriched conversation type for use in the UI
+export interface PopulatedConversation extends Conversation {
+    companion: UserProfile; // Denormalized data for the OTHER user, populated on the client
+}
+
 
 export interface Upload {
     id: string;

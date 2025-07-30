@@ -8,7 +8,7 @@ import type { Message } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Conversation } from '@/lib/chat-types';
+import type { PopulatedConversation } from '@/lib/chat-types';
 import { useInView } from 'react-intersection-observer';
 import dayjs from 'dayjs';
 
@@ -33,7 +33,7 @@ export function ChatMessagesList({
     setActiveMessageId,
 }: {
     messages: Message[],
-    conversation: Conversation,
+    conversation: PopulatedConversation,
     currentUser: UserProfile,
     loading: boolean,
     hasMore: boolean,
@@ -68,7 +68,7 @@ export function ChatMessagesList({
         load();
     }, [inView, hasMore, isLoadingMore, onLoadMore]);
   
-  const companion = conversation.participants.find(p => p !== currentUser.uid);
+  const companionId = conversation.participantIds.find(p => p !== currentUser.uid);
 
   const getGroupedMessages = React.useCallback((): MessageGroup[] => {
     if (!messages || messages.length === 0) return [];
@@ -173,7 +173,7 @@ export function ChatMessagesList({
                 return (
                     <div key={`group-${index}-${group.messages[0].id}`} className={cn("flex flex-col gap-0.5", group.isOwnMessage ? 'items-end' : 'items-start')} onClick={(e) => e.stopPropagation()}>
                          {group.messages.map((message, messageIndex) => {
-                            const isRead = companion ? (message.readBy || []).includes(companion) : false;
+                            const isRead = companionId ? (message.readBy || []).includes(companionId) : false;
                             return (
                                 <MessageBubble
                                     key={message.id}

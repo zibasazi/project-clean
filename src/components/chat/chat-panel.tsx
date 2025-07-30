@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import type { Conversation, Message, Upload } from '@/lib/chat-types';
+import type { PopulatedConversation, Message, Upload } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { sendMessage, setTypingStatus, createCallOffer, answerCall, addIceCandidate, hangUp, editMessage } from '@/app/actions';
 import { ChatHeader } from './chat-header';
@@ -30,7 +30,7 @@ const servers = {
 };
 
 interface ChatPanelProps {
-  conversation: Conversation;
+  conversation: PopulatedConversation;
   currentUser: UserProfile;
   onBack?: () => void;
 }
@@ -47,7 +47,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const [lastMessageDoc, setLastMessageDoc] = React.useState<any>(null);
   const [isCompanionTyping, setIsCompanionTyping] = React.useState(false);
   const [activeMessageId, setActiveMessageId] = React.useState<string | null>(null);
-  const companionId = conversation.participants.find(p => p !== currentUser.uid);
+  const companionId = conversation.participantIds.find(p => p !== currentUser.uid);
 
   const [uploads, setUploads] = React.useState<Upload[]>([]);
 
@@ -110,6 +110,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
    // Listener for incoming calls
     React.useEffect(() => {
+        if (!currentUser) return;
         const q = query(
             collection(db, 'calls'),
             where('calleeId', '==', currentUser.uid),
@@ -129,7 +130,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
     // Listener for active call state changes
     React.useEffect(() => {
-        if (!callData?.id) return;
+        if (!callData?.id || !currentUser) return;
 
         const unsubscribe = onSnapshot(doc(db, 'calls', callData.id), async (callDoc) => {
             const updatedCallData = { id: callDoc.id, ...callDoc.data() } as any;
@@ -160,11 +161,13 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             unsubscribe();
             unsubCandidates();
         };
-    }, [callData?.id, currentUser.uid]);
+    }, [callData?.id, currentUser?.uid]);
 
 
   const handleSendMessage = React.useCallback(async (text: string, currentReplyTo: Message | null, media?: { type: 'image' | 'video' | 'audio', url: string }) => {
     if ((!text || !text.trim()) && !media) return;
+    if (!currentUser) return;
+    
     setReplyTo(null);
     setActiveMessageId(null);
     
@@ -217,7 +220,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m));
         }
     }
-  }, [currentUser.uid, conversation.id, conversation.companion, isOnline, toast]);
+  }, [currentUser, conversation.id, conversation.companion, isOnline, toast]);
 
 
   const handleEditMessage = React.useCallback(async (message: Message, newText: string) => {
@@ -302,7 +305,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     };
   
     const handleTyping = (isTyping: boolean) => {
-        if (conversation.id && currentUser.uid) {
+        if (conversation.id && currentUser?.uid) {
             setTypingStatus(conversation.id, currentUser.uid, isTyping);
         }
     };
@@ -337,7 +340,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     }
 
     const handleStartCall = async () => {
-        if (!companionId) return;
+        if (!companionId || !currentUser) return;
 
         const pc = await initializePeerConnection();
     

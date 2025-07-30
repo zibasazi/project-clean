@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import type { Conversation } from '@/lib/chat-types';
+import type { Conversation, PopulatedConversation } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { ChatList } from './chat-list';
 import { ChatPanel } from './chat-panel';
@@ -14,7 +14,7 @@ import { markConversationAsRead } from '@/app/actions';
 interface ChatLayoutProps {
   currentUser: UserProfile;
   conversations: Conversation[];
-  selectedConversation: Conversation | null;
+  selectedConversation: PopulatedConversation | null;
   onConversationSelect: (conversation: Conversation | null) => void;
   isLoading: boolean;
   error: string | null;
