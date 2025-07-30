@@ -30,7 +30,7 @@ export interface Conversation {
       username: string;
     }
   };
-  companion: Omit<UserProfile, 'email' | 'createdAt' | 'role' | 'phoneNumber' | 'bio'>; // Denormalized data for the OTHER user
+  companion: UserProfile; // Denormalized data for the OTHER user
   lastMessage: {
     text: string;
     senderId: string;

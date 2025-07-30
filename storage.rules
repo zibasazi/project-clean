@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service firebase.storage {
@@ -10,12 +9,10 @@ service firebase.storage {
       }
 
       function isValidSize() {
-        let maxSize = 20 * 1024 * 1024; // Default/Image max size: 20MB
-        if (request.resource.contentType.matches('video/.*')) {
-          maxSize = 100 * 1024 * 1024; // Video max size: 100MB
-        } else if (request.resource.contentType.matches('audio/.*')) {
-          maxSize = 10 * 1024 * 1024; // Audio max size: 10MB
-        }
+        // Define max size based on content type using logical expressions
+        let maxSize = (request.resource.contentType.matches('video/.*') ? 100 : 
+                      request.resource.contentType.matches('audio/.*') ? 10 : 
+                      20) * 1024 * 1024;
         return request.resource.size < maxSize;
       }
 

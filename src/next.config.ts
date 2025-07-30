@@ -58,6 +58,8 @@ const withPWA = require("@ducanh2912/next-pwa").default({
   ],
   fallbacks: {
     document: '/offline.html',
+    // You can also add fallbacks for images, fonts, etc.
+    // image: '/fallback-image.png',
   },
   disable: process.env.NODE_ENV === 'development',
 });
