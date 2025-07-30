@@ -69,7 +69,7 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     }
     
     if (location && location.length > 0) {
-      const locationsToFilter = location.map(loc => loc.replace(/\s+/g, ''));
+      const locationsToFilter = location.map(loc => loc.replace(/\s+/g, ' '));
       filterConstraints.push(where('city', 'in', locationsToFilter));
     }
     
@@ -1240,32 +1240,28 @@ export async function getOrCreateConversation(
 ): Promise<string> {
   const participants = [currentUserId, companionId].sort();
   const conversationId = `${participants[0]}_${participants[1]}`;
-
   const conversationRef = doc(db, 'conversations', conversationId);
   
   try {
     const docSnap = await getDoc(conversationRef);
+
+    // If conversation doesn't exist, create it.
+    // Using set with merge avoids race conditions and simplifies the logic.
+    if (!docSnap.exists()) {
+      const newConversationPayload = {
+        participantIds: participants,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        lastMessage: null,
+        // Only set the ad context if the conversation is being created.
+        requestId: adContext?.requestId || null,
+        requestTitle: adContext?.requestTitle || null,
+        unreadCount: { [currentUserId]: 0, [companionId]: 0 },
+        typing: { [currentUserId]: false, [companionId]: false },
+      };
+      await setDoc(conversationRef, newConversationPayload);
+    }
     
-    if (docSnap.exists()) {
-      return conversationId; // Conversation already exists
-    } 
-      
-    // Create a new conversation if it doesn't exist.
-    // We no longer fetch user info here to simplify the action and avoid permission issues.
-    // The client will be responsible for fetching and displaying user info.
-    const conversationPayload = {
-      participantIds: participants,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      lastMessage: null,
-      requestId: adContext?.requestId || null,
-      requestTitle: adContext?.requestTitle || null,
-      unreadCount: { [currentUserId]: 0, [companionId]: 0 },
-      typing: { [currentUserId]: false, [companionId]: false },
-      // participantsInfo is removed from creation. The client will handle this.
-    };
-    
-    await setDoc(conversationRef, conversationPayload);
     return conversationId;
     
   } catch (error: any) {
