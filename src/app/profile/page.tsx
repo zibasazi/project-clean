@@ -4,18 +4,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Package, Rocket, Shield, Edit, AtSign, Loader2, Bookmark } from 'lucide-react';
+import { ArrowLeft, User, Package, Rocket, Shield, Edit, AtSign, Loader2, Bookmark, Briefcase } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
-import type { Request as RequestData } from '@/lib/mock-requests';
+import type { Request as RequestData, Business } from '@/lib/mock-requests';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { getUserRequests, getBookmarkedRequests, purchaseJump } from '@/app/actions';
+import { getUserRequests, getBookmarkedRequests, purchaseJump, getUserBusiness } from '@/app/actions';
 import { EditProfileDialog } from '@/components/edit-profile-dialog';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { AddBusinessDialog } from '@/components/add-business-dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const statusBadgeMap: Record<RequestData['status'], React.ReactNode> = {
     pending: <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300 text-xs py-1">در انتظار</Badge>,
@@ -101,33 +102,22 @@ function RequestList({ title, icon: Icon, requests, loading, emptyMessage, ctaTe
     onMutate?: (requestId: string) => void;
 }) {
     return (
-        <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
-            <CardHeader className="p-5 sm:p-6">
-                <CardTitle className="flex items-center text-lg sm:text-xl font-semibold text-foreground">
-                    <Icon className="w-5 h-5 me-3 text-primary" />
-                    {title}
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="p-5 sm:p-6 pt-0">
-                <Separator className="mb-4 bg-border/50" />
-                {loading ? (
-                    <div className="flex justify-center items-center py-8">
-                        <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                    </div>
-                ) : requests.length > 0 ? (
-                    <div className="space-y-3 overflow-y-auto px-1 md:max-h-[40vh]">
-                        {requests.map(req => <ProfileRequestItem key={req.id} request={req} onJumpSuccess={onMutate!} />)}
-                    </div>
-                ) : (
-                    <div className="text-center py-8 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">
-                        <p>{emptyMessage}</p>
-                        <Button asChild variant="link" className="mt-2">
-                           <Link href={ctaLink}>{ctaText}</Link>
-                        </Button>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
+        <div className="space-y-3 max-h-[40vh] overflow-y-auto px-1">
+            {loading ? (
+                <div className="flex justify-center items-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                </div>
+            ) : requests.length > 0 ? (
+                requests.map(req => <ProfileRequestItem key={req.id} request={req} onJumpSuccess={onMutate!} />)
+            ) : (
+                <div className="text-center py-8 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">
+                    <p>{emptyMessage}</p>
+                    <Button asChild variant="link" className="mt-2">
+                       <Link href={ctaLink}>{ctaText}</Link>
+                    </Button>
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -140,9 +130,12 @@ export default function ProfilePage() {
 
     const [myRequests, setMyRequests] = React.useState<RequestData[]>([]);
     const [bookmarkedRequests, setBookmarkedRequests] = React.useState<RequestData[]>([]);
+    const [myBusiness, setMyBusiness] = React.useState<Business | null>(null);
     const [loadingRequests, setLoadingRequests] = React.useState(true);
     const [loadingBookmarks, setLoadingBookmarks] = React.useState(true);
+    const [loadingBusiness, setLoadingBusiness] = React.useState(true);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+    const [isBusinessDialogOpen, setIsBusinessDialogOpen] = useState(false);
     
     useEffect(() => {
         if (!authLoading && !userProfile) {
@@ -150,43 +143,38 @@ export default function ProfilePage() {
         }
     }, [userProfile, authLoading, router]);
 
-    const fetchMyRequests = useCallback(() => {
+    const fetchAllUserData = useCallback(() => {
         if (userProfile) {
             setLoadingRequests(true);
             getUserRequests(userProfile.uid)
                 .then(setMyRequests)
-                .catch((err) => {
-                    const description = err.code === 'unavailable' ? 'خطا در اتصال به شبکه.' : 'مشکلی در بارگذاری درخواست‌های شما پیش آمد.';
-                    toast({ title: "خطا", description, variant: "destructive" });
-                })
+                .catch((err) => toast({ title: "خطا", description: err.message, variant: "destructive" }))
                 .finally(() => setLoadingRequests(false));
-        }
-    }, [userProfile, toast]);
-
-    useEffect(() => {
-        if (userProfile) {
-            fetchMyRequests();
 
             setLoadingBookmarks(true);
             getBookmarkedRequests(userProfile.uid)
                 .then(setBookmarkedRequests)
-                .catch((err) => {
-                    const description = err.code === 'unavailable' ? 'خطا در اتصال به شبکه.' : 'مشکلی در بارگذاری آگهی‌های ذخیره شده پیش آمد.';
-                    toast({ title: "خطا", description, variant: "destructive" });
-                })
+                .catch((err) => toast({ title: "خطا", description: err.message, variant: "destructive" }))
                 .finally(() => setLoadingBookmarks(false));
+            
+            setLoadingBusiness(true);
+            getUserBusiness(userProfile.uid)
+                .then(setMyBusiness)
+                .catch((err) => toast({ title: "خطا", description: err.message, variant: "destructive" }))
+                .finally(() => setLoadingBusiness(false));
         }
-    }, [userProfile, toast, fetchMyRequests]);
+    }, [userProfile, toast]);
+
+    useEffect(() => {
+        fetchAllUserData();
+    }, [fetchAllUserData]);
 
     const handleJumpSuccess = (requestId: string) => {
-        // Optimistically update the UI or refetch
         setMyRequests(prev => prev.map(req => 
             req.id === requestId 
                 ? { ...req, jumps: (req.jumps || 0) + 1 }
                 : req
         ));
-        // Or refetch all for consistency
-        // fetchMyRequests();
     };
 
     if (authLoading || !userProfile) {
@@ -197,6 +185,15 @@ export default function ProfilePage() {
         );
     }
     
+    const BusinessStatusBadge = ({ status }: { status: Business['status']}) => {
+        const statusConfig = {
+            pending: { text: 'در انتظار تایید', className: 'bg-yellow-100 text-yellow-800' },
+            approved: { text: 'تایید شده', className: 'bg-green-100 text-green-800' },
+            rejected: { text: 'رد شده', className: 'bg-red-100 text-red-800' },
+        };
+        return <Badge className={statusConfig[status].className}>{statusConfig[status].text}</Badge>
+    }
+
     // Main component render
     return (
         <>
@@ -248,31 +245,68 @@ export default function ProfilePage() {
                     </CardContent>
                 </Card>
 
-                {/* My Requests */}
-                 <RequestList
-                    title="درخواست‌های من"
-                    icon={Package}
-                    requests={myRequests}
-                    loading={loadingRequests}
-                    emptyMessage="شما هنوز درخواستی ثبت نکرده‌اید."
-                    ctaText="ثبت اولین درخواست"
-                    ctaLink="/"
-                    onMutate={handleJumpSuccess}
-                />
+                <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
+                    <Tabs defaultValue="my-requests" className="w-full">
+                        <CardHeader>
+                             <TabsList className="grid w-full grid-cols-3">
+                                <TabsTrigger value="my-requests"><Package className="ms-2 h-4 w-4" />درخواست‌های من</TabsTrigger>
+                                <TabsTrigger value="bookmarks"><Bookmark className="ms-2 h-4 w-4" />ذخیره شده‌ها</TabsTrigger>
+                                <TabsTrigger value="my-business"><Briefcase className="ms-2 h-4 w-4" />کسب‌وکار من</TabsTrigger>
+                            </TabsList>
+                        </CardHeader>
+                        <CardContent className="p-5 sm:p-6 pt-0">
+                            <Separator className="mb-4 bg-border/50" />
+                            <TabsContent value="my-requests">
+                                <RequestList
+                                    title="درخواست‌های من"
+                                    icon={Package}
+                                    requests={myRequests}
+                                    loading={loadingRequests}
+                                    emptyMessage="شما هنوز درخواستی ثبت نکرده‌اید."
+                                    ctaText="ثبت اولین درخواست"
+                                    ctaLink="/"
+                                    onMutate={handleJumpSuccess}
+                                />
+                            </TabsContent>
+                            <TabsContent value="bookmarks">
+                                <RequestList
+                                    title="آگهی‌های ذخیره شده"
+                                    icon={Bookmark}
+                                    requests={bookmarkedRequests}
+                                    loading={loadingBookmarks}
+                                    emptyMessage="شما هنوز هیچ آگهی را ذخیره نکرده‌اید."
+                                    ctaText="مرور آگهی‌ها"
+                                    ctaLink="/"
+                                    onMutate={() => {}}
+                                />
+                            </TabsContent>
+                            <TabsContent value="my-business">
+                                {loadingBusiness ? (
+                                    <div className="flex justify-center items-center py-8"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+                                ) : myBusiness ? (
+                                    <div className="space-y-3">
+                                        <div className="flex justify-between items-center">
+                                            <h4 className="font-semibold">{myBusiness.businessName}</h4>
+                                            <BusinessStatusBadge status={myBusiness.status} />
+                                        </div>
+                                        <p className="text-sm text-muted-foreground">{myBusiness.description}</p>
+                                        <Separator />
+                                        <div className="text-xs text-muted-foreground">
+                                            <p>دسته‌بندی: {myBusiness.categoryPath}</p>
+                                            <p>موقعیت: {myBusiness.city}, {myBusiness.province}</p>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="text-center py-8 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">
+                                        <p>هنوز کسب‌وکاری ثبت نکرده‌اید.</p>
+                                        <Button className="mt-4" onClick={() => setIsBusinessDialogOpen(true)}>ثبت کسب‌وکار جدید</Button>
+                                    </div>
+                                )}
+                            </TabsContent>
+                        </CardContent>
+                    </Tabs>
+                </Card>
 
-                {/* Bookmarked Requests */}
-                 <RequestList
-                    title="آگهی‌های ذخیره شده"
-                    icon={Bookmark}
-                    requests={bookmarkedRequests}
-                    loading={loadingBookmarks}
-                    emptyMessage="شما هنوز هیچ آگهی را ذخیره نکرده‌اید."
-                    ctaText="مرور آگهی‌ها"
-                    ctaLink="/"
-                    onMutate={() => {}} // No mutation needed for bookmarks here
-                />
-
-                {/* Admin Panel Card */}
                 {(userProfile.role === 'admin' || userProfile.role === 'super-admin') && (
                   <Card className="w-full shadow-xl rounded-xl overflow-hidden border-border/50">
                       <CardHeader>
@@ -297,10 +331,12 @@ export default function ProfilePage() {
             userProfile={userProfile}
             open={isEditDialogOpen}
             onOpenChange={setIsEditDialogOpen}
-            onSuccess={() => {
-                // The AuthContext will automatically refetch the user profile,
-                // so we don't need to do anything extra here.
-            }}
+            onSuccess={fetchAllUserData}
+        />
+        <AddBusinessDialog
+            open={isBusinessDialogOpen}
+            onOpenChange={setIsBusinessDialogOpen}
+            onSuccess={fetchAllUserData}
         />
         </>
     );

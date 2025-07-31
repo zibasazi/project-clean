@@ -1,4 +1,3 @@
-
 import type { Timestamp } from 'firebase/firestore';
 
 export type Request = {
@@ -34,6 +33,24 @@ export interface UserProfile {
   bio?: string;
   createdAt: number; // Storing as number (milliseconds) for serialization safety
   role: 'user' | 'business' | 'admin' | 'super-admin';
+}
+
+export interface Business {
+  id: string; // Document ID from Firestore
+  userId: string;
+  userName: string;
+  username: string;
+  businessName: string;
+  description: string;
+  category: string;
+  categoryPath: string;
+  province: string;
+  city: string;
+  timestamp: number;
+  status: 'pending' | 'approved' | 'rejected';
+  avatarImage?: string | null;
+  coverImage?: string | null;
+  avatarFallback: string;
 }
 
 

@@ -27,7 +27,7 @@ import {
   or,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
+import type { Request as RequestData, UserProfile, Business } from '@/lib/mock-requests';
 import { z } from 'zod';
 import type { Category, Province, City } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
@@ -1882,7 +1882,7 @@ export async function addIceCandidate(callId: string, candidate: any, userType: 
     try {
         const candidatesCollection = collection(db, `calls/${callId}/${userType}Candidates`);
         await addDoc(candidatesCollection, candidate);
-    } catch (error) {
+    } catch (error: any) {
         console.error(`Error adding ${userType} ICE candidate:`, error);
         // This is often a non-critical error, so we don't throw to the user.
     }
@@ -1924,4 +1924,157 @@ export async function savePushSubscription(userId: string, token: string): Promi
         }
         throw new Error("مشکلی در ذخیره اطلاعات نوتیفیکیشن پیش آمد.");
     }
+}
+
+// --- BUSINESS ACTIONS ---
+
+const businessesCollection = collection(db, 'businesses');
+
+const CreateBusinessSchema = z.object({
+    businessName: z.string().min(2, 'نام کسب‌وکار باید حداقل ۲ کاراکتر باشد.').max(50),
+    description: z.string().min(10, 'توضیحات باید حداقل ۱۰ کاراکتر باشد.').max(1000),
+    category: z.string().min(1, 'انتخاب دسته‌بندی الزامی است.'),
+    province: z.string().min(1, 'استان الزامی است.'),
+    city: z.string().min(1, 'شهر الزامی است.'),
+    user: z.object({
+        userId: z.string(),
+        userName: z.string(),
+        username: z.string(),
+        avatarImage: z.string().url().optional().nullable(),
+    }),
+});
+
+type CreateBusinessData = z.infer<typeof CreateBusinessSchema>;
+
+export async function createBusiness(data: CreateBusinessData): Promise<{ id: string }> {
+    try {
+        const validatedData = CreateBusinessSchema.parse(data);
+        const { user, ...businessData } = validatedData;
+        
+        // Prevent user from creating more than one business
+        const existingBusinessQuery = query(businessesCollection, where('userId', '==', user.userId), limit(1));
+        const existingBusinessSnap = await getDocs(existingBusinessQuery);
+        if (!existingBusinessSnap.empty) {
+            throw new Error("هر کاربر فقط می‌تواند یک کسب‌وکار ثبت کند.");
+        }
+
+        const displayName = user.userName || 'کاربر';
+        const avatarFallback = displayName.match(/[a-zA-Z]/)
+            ? displayName.replace(/[^a-zA-Z]/g, '').charAt(0).toUpperCase()
+            : displayName.trim().charAt(0) || 'ک';
+
+        const docRef = await addDoc(businessesCollection, {
+            ...businessData,
+            userId: user.userId,
+            userName: displayName,
+            username: user.username,
+            avatarImage: user.avatarImage || null,
+            avatarFallback,
+            timestamp: serverTimestamp(),
+            status: 'pending',
+        });
+        
+        revalidatePath('/jobs');
+        revalidatePath('/profile');
+        
+        return { id: docRef.id };
+    } catch (error: any) {
+        console.error("Error creating business:", error);
+        if (error.message.includes("یک کسب‌وکار")) throw error;
+        if (error.code === 'unavailable') {
+            throw new Error("اتصال به سرور برقرار نشد.");
+        }
+        throw new Error("مشکلی در ثبت کسب‌وکار شما پیش آمد.");
+    }
+}
+
+export async function getUserBusiness(userId: string): Promise<Business | null> {
+    if (!userId) return null;
+    try {
+        const q = query(businessesCollection, where('userId', '==', userId), limit(1));
+        const querySnapshot = await getDocs(q);
+        if (querySnapshot.empty) {
+            return null;
+        }
+        const docSnap = querySnapshot.docs[0];
+        const data = docSnap.data();
+        return {
+            ...data,
+            id: docSnap.id,
+            timestamp: data.timestamp.toMillis(),
+        } as Business;
+    } catch (error) {
+        console.error("Error fetching user business:", error);
+        throw new Error("مشکلی در دریافت اطلاعات کسب‌وکار شما پیش آمد.");
+    }
+}
+
+const GetBusinessesSchema = z.object({
+    category: z.string().optional().nullable(),
+    location: z.array(z.string()).optional().nullable(),
+});
+
+export async function getBusinesses(params: z.infer<typeof GetBusinessesSchema>): Promise<Business[]> {
+    try {
+        const { category, location } = GetBusinessesSchema.parse(params);
+        let constraints: QueryConstraint[] = [where('status', '==', 'approved')];
+
+        if (category && category !== 'all') {
+            constraints.push(where('category', '>=', category), where('category', '<=', category + '\uf8ff'));
+        }
+        if (location && location.length > 0) {
+            constraints.push(where('city', 'in', location));
+        }
+
+        constraints.push(orderBy('timestamp', 'desc'));
+
+        const q = query(businessesCollection, ...constraints);
+        const querySnapshot = await getDocs(q);
+
+        return querySnapshot.docs.map(doc => ({
+            ...doc.data(),
+            id: doc.id,
+            timestamp: doc.data().timestamp.toMillis(),
+        } as Business));
+    } catch (error: any) {
+        console.error("Error fetching businesses:", error);
+        if (error.code === 'failed-precondition') {
+            throw new Error("ایندکس مورد نیاز برای این فیلتر وجود ندارد.");
+        }
+        throw new Error("خطا در بارگذاری لیست کسب‌وکارها.");
+    }
+}
+
+
+export async function getAdminBusinesses(status: 'all' | 'pending' | 'approved' | 'rejected' = 'all'): Promise<Business[]> {
+    try {
+        let constraints: QueryConstraint[] = [];
+        if (status !== 'all') {
+            constraints.push(where('status', '==', status));
+        }
+        constraints.push(orderBy('timestamp', 'desc'));
+        
+        const q = query(businessesCollection, ...constraints);
+        const snapshot = await getDocs(q);
+        
+        return snapshot.docs.map(doc => ({
+            ...doc.data(),
+            id: doc.id,
+            timestamp: doc.data().timestamp.toMillis()
+        } as Business));
+    } catch (err: any) {
+        console.error("Error fetching admin businesses:", err);
+        throw new Error("خطا در بارگذاری کسب‌وکارها برای پنل مدیریت.");
+    }
+}
+
+export async function updateBusinessStatus(id: string, status: 'approved' | 'rejected'): Promise<void> {
+  try {
+    const businessDocRef = doc(db, 'businesses', id);
+    await updateDoc(businessDocRef, { status });
+    revalidatePath('/admin/jobs');
+  } catch (error: any) {
+    console.error("Error updating business status:", error);
+    throw new Error("مشکلی در به‌روزرسانی وضعیت کسب‌وکار پیش آمد.");
+  }
 }
