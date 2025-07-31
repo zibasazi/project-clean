@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInView } from 'react-intersection-observer';
-import { Home, MessageSquare, User, ArrowLeft, Loader2, Briefcase, MapPin } from 'lucide-react';
+import { Home, MessageSquare, User, ArrowLeft, Loader2, Briefcase, MapPin, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DockMenu, type DockMenuItem } from '@/components/ui/dock-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
+import { AddRequestDialog } from '@/components/add-request-dialog';
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -97,6 +98,7 @@ export default function JobsPage() {
   const [businesses, setBusinesses] = React.useState<Business[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [categories, setCategories] = React.useState<Category[]>([]);
+  const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
   
   const { filters, setFilters } = useFilters();
 
@@ -120,21 +122,36 @@ export default function JobsPage() {
   }, [fetchBusinesses]);
 
   React.useEffect(() => {
-    getCategories().then(setCategories);
+    getCategories().then(allCategories => {
+        // Find the "services" category and its subcategories
+        const servicesCategory = allCategories.find(c => c.slug === 'services');
+        const serviceSubCategories = servicesCategory ? [servicesCategory, ...(servicesCategory.subCategories || [])] : [];
+        setCategories(serviceSubCategories);
+    });
   }, []);
+
+  const handleAddRequestClick = () => {
+    if (userProfile) {
+      setIsAddRequestDialogOpen(true);
+    } else {
+      openAuthModal();
+    }
+  };
 
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, href: '/' },
+    { label: 'افزودن', icon: PlusCircle, onClick: handleAddRequestClick },
     { label: 'کسب‌وکارها', icon: Briefcase, href: '/jobs' },
     { label: 'چت', icon: MessageSquare, href: '/chat' },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
 
   const handleCategoryFilterChange = (categorySlug: string) => {
-    setFilters(prev => ({...prev, category: categorySlug}));
+    setFilters(prev => ({...prev, category: categorySlug, location: []}));
   }
 
   return (
+    <>
     <div dir="rtl">
       <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
@@ -180,5 +197,11 @@ export default function JobsPage() {
          <DockMenu items={menuItems} />
        </footer>
     </div>
+    <AddRequestDialog 
+        open={isAddRequestDialogOpen} 
+        onOpenChange={setIsAddRequestDialogOpen}
+        onSuccess={fetchBusinesses}
+      />
+    </>
   );
 }
