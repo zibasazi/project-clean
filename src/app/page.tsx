@@ -348,7 +348,7 @@ export default function HomePage() {
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, href: '/' },
     { label: 'افزودن', icon: PlusCircle, onClick: handleAddRequestClick },
-    { label: 'کسب‌وکارها', icon: Briefcase, href: '/jobs' },
+    { label: 'کسب‌وکارها', icon: Briefcase, href: '/businesses' },
     { label: 'چت', icon: MessageSquare, href: '/chat' },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];
@@ -381,8 +381,8 @@ export default function HomePage() {
     'services-transportation': Truck, 'services-beauty-health': HeartPulse, 'services-events-catering': PartyPopper, 'services-education': GraduationCap, 'personal-items-clothing': Shirt, 'personal-items-jewelry-watches': Watch, 'personal-items-cosmetics-health': SprayCan, 'personal-items-kids-baby': Baby, 'entertainment-books': BookOpen,
     'entertainment-tickets': Ticket, 'entertainment-tours': Plane, 'entertainment-sports-fitness': Dumbbell,
     'entertainment-pets': Dog, 'entertainment-musical-instruments': Music, 'social-events': CalendarDays,
-    'social-volunteering': HeartHandshake, 'social-lost-found': Search, 'social-events-cultural-artistic': Palette,
-    'social-events-conference': Presentation, 'social-events-sporting': Trophy,
+    'social-volunteering': HeartHandshake, 'social-lost-found': Search,
+    'social-events-cultural-artistic': Palette, 'social-events-conference': Presentation, 'social-events-sporting': Trophy,
   };
 
   const CategoryTriggerButton = (
@@ -551,7 +551,7 @@ export default function HomePage() {
 
   return (
     <div dir="rtl">
-      <div className="sticky top-16 z-30 w-full border-b bg-background/90 backdrop-blur-sm">
+      <div className="sticky top-16 z-40 w-full border-b bg-background/95 backdrop-blur-sm">
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
           {renderFilterBar()}
         </div>

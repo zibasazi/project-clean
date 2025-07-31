@@ -150,7 +150,7 @@ const BusinessTable = ({ statusFilter }: { statusFilter: 'pending' | 'approved' 
   );
 }
 
-export default function AdminJobsPage() {
+export default function AdminBusinessesPage() {
   const [activeTab, setActiveTab] = React.useState('pending');
 
   return (

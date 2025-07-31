@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Vazirmatn, Space_Grotesk as SpaceGroteskFont } from 'next/font/google';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { FilterProvider } from '@/contexts/FilterContext';
+import { BusinessFilterProvider } from '@/contexts/BusinessFilterContext';
 import { Header } from '@/components/header';
 import { AuthModalProvider } from '@/contexts/AuthModalContext';
 import { AuthModal } from '@/components/auth-modal';
@@ -96,7 +97,8 @@ export default async function RootLayout({
           <TooltipProvider delayDuration={100}>
             <AuthProvider>
               <AuthModalProvider>
-                  <FilterProvider>
+                <FilterProvider>
+                  <BusinessFilterProvider>
                     <div className="relative flex min-h-screen flex-col">
                       <BGPattern variant="dots" size={40} fill="hsl(var(--border))" mask="fade-y" className="opacity-50 fixed" />
                       <Header />
@@ -106,7 +108,8 @@ export default async function RootLayout({
                     <AuthModal />
                     <InstallPwaButton />
                     <FcmInitializer />
-                  </FilterProvider>
+                  </BusinessFilterProvider>
+                </FilterProvider>
               </AuthModalProvider>
             </AuthProvider>
           </TooltipProvider>

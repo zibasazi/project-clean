@@ -11,6 +11,8 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { usePathname } from 'next/navigation';
+
 
 export interface DockMenuItem {
   label: string;
@@ -97,15 +99,32 @@ const DockItem = ({
 };
 
 
-export const DockMenu: React.FC<{ items: DockMenuItem[]; className?: string }> = ({
+export const DockMenu: React.FC<{ items: DockMenuItem[]; className?: string; activeLabel?: string }> = ({
   items = [],
   className,
+  activeLabel,
 }) => {
   const mouseX = useMotionValue(Infinity);
-  const [activeIndex, setActiveIndex] = React.useState(0);
+  const pathname = usePathname();
+
+  const getActiveIndex = () => {
+    if (activeLabel) {
+      return items.findIndex(item => item.label === activeLabel);
+    }
+    // Fallback to pathname if no activeLabel is provided
+    const activeIndex = items.findIndex(item => item.href && pathname.startsWith(item.href) && item.href !== '/');
+    return activeIndex !== -1 ? activeIndex : items.findIndex(item => item.href === '/');
+  }
+
+  const [activeIndex, setActiveIndex] = React.useState(getActiveIndex());
+
+  React.useEffect(() => {
+    setActiveIndex(getActiveIndex());
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, activeLabel, items]);
+
 
   const handleItemClick = (index: number) => {
-    setActiveIndex(index);
     const item = items[index];
     if (item.onClick) {
       item.onClick();

@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInView } from 'react-intersection-observer';
-import { Bell, Loader2, ArrowUpDown, ArrowLeft, PlusCircle, Check, Rocket, Home, MessageSquare, User, SlidersHorizontal } from 'lucide-react';
+import { Bell, Loader2, ArrowUpDown, ArrowLeft, PlusCircle, Check, Rocket, Home, MessageSquare, User, SlidersHorizontal, Briefcase } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -315,6 +315,7 @@ export default function CategoryPageClient({
   const menuItems: DockMenuItem[] = [
     { label: 'خانه', icon: Home, href: '/' },
     { label: 'افزودن', icon: PlusCircle, onClick: handleAddRequestClick },
+    { label: 'کسب‌وکارها', icon: Briefcase, href: '/businesses' },
     { label: 'چت', icon: MessageSquare, href: '/chat' },
     { label: 'پروفایل', icon: User, href: '/profile' },
   ];

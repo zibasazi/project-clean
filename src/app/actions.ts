@@ -27,12 +27,14 @@ import {
   or,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Request as RequestData, UserProfile, Business, CategoryTrait } from '@/lib/mock-requests';
+import type { Request as RequestData, UserProfile, Business, CategoryTrait, BusinessCategory } from '@/lib/mock-requests';
 import { z } from 'zod';
 import type { Category, Province, City } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
 import type { Message, PopulatedConversation } from '@/lib/chat-types';
 import { revalidatePath } from 'next/cache';
+import { initialBusinessCategories } from '@/lib/initial-business-categories';
+
 
 const PAGE_SIZE = 15;
 const FILTER_RESULT_LIMIT = 50; 
@@ -826,7 +828,6 @@ async function seedInitialCategories() {
       parentId: parentId,
       description: categoryData.description || null,
       specificFields: categoryData.specificFields || [],
-      traits: categoryData.traits || [],
     };
     batch.set(newDocRef, newCategory);
 
@@ -982,7 +983,6 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
       parentId: parentId || null,
       description: description || null,
       specificFields: [], // Initialize with empty array
-      traits: [], // Initialize with empty array
     });
   } catch (error: any) {
       console.error("Error creating category:", error);
@@ -999,12 +999,6 @@ const UpdateCategorySchema = z.object({
   slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
   parentId: z.string().nullable().optional(),
   description: z.string().optional(),
-  traits: z.array(z.object({
-    id: z.string(),
-    name: z.string().min(1, 'نام ویژگی الزامی است.'),
-    type: z.enum(['text', 'number', 'tags', 'gallery']),
-    description: z.string().optional(),
-  })).optional(),
 });
 
 
@@ -1012,7 +1006,7 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
   try {
     const validatedData = UpdateCategorySchema.parse(data);
     
-    const { id, name, slug, parentId, description, traits } = validatedData;
+    const { id, name, slug, parentId, description } = validatedData;
     
     const docRef = doc(db, 'categories', id);
     const docSnap = await getDoc(docRef);
@@ -1055,7 +1049,6 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
       slug: newFinalSlug,
       parentId: parentId || null,
       description: description || null,
-      traits: traits || [],
     });
     
     // If the slug changed, we need to update all descendants
@@ -1943,11 +1936,14 @@ export async function savePushSubscription(userId: string, token: string): Promi
 // --- BUSINESS ACTIONS ---
 
 const businessesCollection = collection(db, 'businesses');
+const businessCategoriesCollection = collection(db, 'business_categories');
+
 
 const CreateBusinessSchema = z.object({
     businessName: z.string().min(2, 'نام کسب‌وکار باید حداقل ۲ کاراکتر باشد.').max(50),
     description: z.string().min(10, 'توضیحات باید حداقل ۱۰ کاراکتر باشد.').max(1000),
     category: z.string().min(1, 'انتخاب دسته‌بندی الزامی است.'),
+    categoryPath: z.string(),
     province: z.string().min(1, 'استان الزامی است.'),
     city: z.string().min(1, 'شهر الزامی است.'),
     user: z.object({
@@ -1989,7 +1985,7 @@ export async function createBusiness(data: CreateBusinessData): Promise<{ id: st
             traits: {}, // Initialize with empty traits
         });
         
-        revalidatePath('/jobs');
+        revalidatePath('/businesses');
         revalidatePath('/profile');
         
         return { id: docRef.id };
@@ -2087,7 +2083,7 @@ export async function updateBusinessStatus(id: string, status: 'approved' | 'rej
   try {
     const businessDocRef = doc(db, 'businesses', id);
     await updateDoc(businessDocRef, { status });
-    revalidatePath('/admin/jobs');
+    revalidatePath('/admin/businesses');
   } catch (error: any) {
     console.error("Error updating business status:", error);
     throw new Error("مشکلی در به‌روزرسانی وضعیت کسب‌وکار پیش آمد.");
@@ -2109,7 +2105,7 @@ export async function updateBusiness(data: z.infer<typeof UpdateBusinessSchema>)
 
     await updateDoc(businessRef, updateData);
 
-    revalidatePath(`/jobs`);
+    revalidatePath(`/businesses`);
     revalidatePath(`/business-panel/${businessId}/edit`);
     revalidatePath(`/profile`);
   } catch (error: any) {
@@ -2138,5 +2134,183 @@ export async function getBusinessById(id: string): Promise<Business | null> {
     } catch (error) {
         console.error("Error fetching business by ID:", error);
         throw new Error("مشکلی در دریافت اطلاعات کسب‌وکار پیش آمد.");
+    }
+}
+
+
+// --- BUSINESS CATEGORY ACTIONS ---
+
+async function seedInitialBusinessCategories() {
+  const batch = writeBatch(db);
+
+  const addCategoryRecursive = (categoryData: any, parentId: string | null = null, parentSlug: string = '') => {
+    const newDocRef = doc(businessCategoriesCollection);
+    const currentSlug = parentSlug ? `${parentSlug}-${categoryData.slug}` : categoryData.slug;
+
+    const newCategory = {
+      name: categoryData.name,
+      label: categoryData.name,
+      value: currentSlug,
+      slug: currentSlug,
+      parentId: parentId,
+      description: categoryData.description || null,
+      traits: categoryData.traits || [],
+    };
+    batch.set(newDocRef, newCategory);
+
+    if (categoryData.subCategories) {
+      categoryData.subCategories.forEach((subCat: any) => {
+        addCategoryRecursive(subCat, newDocRef.id, currentSlug);
+      });
+    }
+  };
+
+  initialBusinessCategories.forEach(cat => addCategoryRecursive(cat));
+  
+  await batch.commit();
+  console.log("Firestore business categories seeded successfully.");
+}
+
+export async function getBusinessCategories(): Promise<BusinessCategory[]> {
+  try {
+    const countSnapshot = await getCountFromServer(businessCategoriesCollection);
+    if (countSnapshot.data().count === 0) {
+      console.log("Business Categories collection is empty, attempting to seed...");
+      await seedInitialBusinessCategories();
+    }
+    
+    const querySnapshot = await getDocs(query(businessCategoriesCollection, orderBy('name', 'asc')));
+    const allCategories: BusinessCategory[] = querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data(),
+    } as BusinessCategory));
+    
+    const orderedTopLevelSlugs = initialBusinessCategories.map(cat => cat.slug);
+
+    const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as BusinessCategory[] }]));
+    
+    let nestedCategories: BusinessCategory[] = [];
+
+    allCategories.forEach(cat => {
+      const catWithSubcategories = categoryMap.get(cat.id)!;
+      if (cat.parentId && categoryMap.has(cat.parentId)) {
+        const parent = categoryMap.get(cat.parentId)!;
+        parent.subCategories.push(catWithSubcategories);
+        parent.subCategories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+      } else {
+        nestedCategories.push(catWithSubcategories);
+      }
+    });
+    
+    nestedCategories.sort((a, b) => {
+        const indexA = orderedTopLevelSlugs.indexOf(a.slug);
+        const indexB = orderedTopLevelSlugs.indexOf(b.slug);
+        if (indexA === -1) return 1;
+        if (indexB === -1) return -1;
+        return indexA - indexB;
+    });
+
+    return nestedCategories;
+  } catch (error: any) {
+    console.error("Error fetching business categories:", error);
+    throw new Error("مشکلی در بارگذاری دسته‌بندی‌های کسب‌وکار پیش آمد.");
+  }
+}
+
+const CreateBusinessCategorySchema = z.object({
+  name: z.string().min(1, 'نام الزامی است.'),
+  slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
+  parentId: z.string().nullable().optional(),
+  description: z.string().optional(),
+});
+
+export async function createBusinessCategory(data: z.infer<typeof CreateBusinessCategorySchema>): Promise<void> {
+  try {
+    const validatedData = CreateBusinessCategorySchema.parse(data);
+    let finalSlug = validatedData.slug;
+    if (validatedData.parentId && validatedData.parentId !== 'none') {
+      const parentDoc = await getDoc(doc(db, 'business_categories', validatedData.parentId));
+      if (parentDoc.exists()) {
+        finalSlug = `${parentDoc.data().slug}-${validatedData.slug}`;
+      }
+    }
+    await addDoc(businessCategoriesCollection, {
+      ...validatedData,
+      parentId: validatedData.parentId || null,
+      slug: finalSlug,
+      value: finalSlug,
+      label: validatedData.name,
+      traits: [],
+    });
+  } catch (error: any) {
+      throw error;
+  }
+}
+
+const UpdateBusinessCategorySchema = z.object({
+  id: z.string(),
+  name: z.string().min(1, 'نام الزامی است.'),
+  slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
+  parentId: z.string().nullable().optional(),
+  description: z.string().optional(),
+  traits: z.array(z.object({
+    id: z.string(),
+    name: z.string().min(1, 'نام ویژگی الزامی است.'),
+    type: z.enum(['text', 'number', 'tags', 'gallery']),
+    description: z.string().optional(),
+  })).optional(),
+});
+
+
+export async function updateBusinessCategory(data: z.infer<typeof UpdateBusinessCategorySchema>): Promise<void> {
+  try {
+    const validatedData = UpdateBusinessCategorySchema.parse(data);
+    
+    const { id, name, slug, parentId, description, traits } = validatedData;
+    
+    const docRef = doc(db, 'business_categories', id);
+    const docSnap = await getDoc(docRef);
+    if (!docSnap.exists()) {
+      throw new Error('دسته مورد نظر برای ویرایش یافت نشد.');
+    }
+    const oldData = docSnap.data() as BusinessCategory;
+    
+    let newFinalSlug = slug;
+    if (parentId && parentId !== 'none') {
+      if (parentId === id) throw new Error('یک دسته‌بندی نمی‌تواند والد خودش باشد.');
+      const parentDoc = await getDoc(doc(db, 'business_categories', parentId));
+      if (parentDoc.exists()) {
+        newFinalSlug = `${parentDoc.data().slug}-${slug}`;
+      }
+    }
+
+    const batch = writeBatch(db);
+    batch.update(docRef, {
+      name: name,
+      label: name,
+      value: newFinalSlug,
+      slug: newFinalSlug,
+      parentId: parentId || null,
+      description: description || null,
+      traits: traits || [],
+    });
+    
+    await batch.commit();
+  } catch (error: any) {
+      throw error;
+  }
+}
+
+export async function deleteBusinessCategory(id: string): Promise<void> {
+    try {
+        const childrenQuery = query(businessCategoriesCollection, where('parentId', '==', id));
+        const childrenSnapshot = await getDocs(childrenQuery);
+        if (!childrenSnapshot.empty) {
+            throw new Error('نمی‌توانید دسته‌بندی‌ای که دارای فرزند است را حذف کنید.');
+        }
+        await deleteDoc(doc(db, 'business_categories', id));
+    } catch (error: any) {
+        if (error instanceof Error) throw error;
+        throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
     }
 }

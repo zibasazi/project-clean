@@ -21,7 +21,7 @@ const NAV_ITEMS = [
   { href: '/admin/dashboard', icon: LayoutDashboard, label: 'داشبورد' },
   { href: '/admin/requests', icon: FileText, label: 'مدیریت درخواست‌ها' },
   { href: '/admin/users', icon: Users, label: 'مدیریت کاربران' },
-  { href: '/admin/jobs', icon: Briefcase, label: 'مدیریت کسب‌وکارها' },
+  { href: '/admin/businesses', icon: Briefcase, label: 'مدیریت کسب‌وکارها' },
   { href: '/admin/reports', icon: ShieldAlert, label: 'گزارش‌های تخلف' },
   { href: '/admin/settings', icon: Settings, label: 'تنظیمات' },
 ];
