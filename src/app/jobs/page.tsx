@@ -8,8 +8,7 @@ import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useInView } from 'react-intersection-observer';
-import { Home, MessageSquare, User, ArrowLeft, Loader2, Briefcase, MapPin, PlusCircle } from 'lucide-react';
+import { Home, MessageSquare, User, Briefcase, MapPin, PlusCircle, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -30,6 +29,8 @@ dayjs.locale('fa');
 
 function BusinessCard({ business }: { business: Business }) {
   const formattedDate = dayjs(business.timestamp).fromNow();
+
+  const traitEntries = Object.entries(business.traits || {}).slice(0, 3);
 
   return (
     <div className="block focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl rounded-tl-sm">
@@ -58,6 +59,15 @@ function BusinessCard({ business }: { business: Business }) {
             <p className="text-sm leading-relaxed whitespace-pre-line line-clamp-3">
             {business.description}
             </p>
+             {traitEntries.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t">
+                    {traitEntries.map(([key, value]) => (
+                         <Badge key={key} variant="secondary" className="font-normal">
+                             {Array.isArray(value) ? value.join(', ') : String(value)}
+                         </Badge>
+                    ))}
+                </div>
+            )}
         </CardContent>
         <CardFooter className="p-4 pt-0 flex items-center justify-between">
             <div className="text-muted-foreground text-sm flex items-center gap-1">

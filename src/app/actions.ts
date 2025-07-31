@@ -27,7 +27,7 @@ import {
   or,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Request as RequestData, UserProfile, Business } from '@/lib/mock-requests';
+import type { Request as RequestData, UserProfile, Business, CategoryTrait } from '@/lib/mock-requests';
 import { z } from 'zod';
 import type { Category, Province, City } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
@@ -826,6 +826,7 @@ async function seedInitialCategories() {
       parentId: parentId,
       description: categoryData.description || null,
       specificFields: categoryData.specificFields || [],
+      traits: categoryData.traits || [],
     };
     batch.set(newDocRef, newCategory);
 
@@ -981,6 +982,7 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
       parentId: parentId || null,
       description: description || null,
       specificFields: [], // Initialize with empty array
+      traits: [], // Initialize with empty array
     });
   } catch (error: any) {
       console.error("Error creating category:", error);
@@ -991,15 +993,26 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
   }
 }
 
-const UpdateCategorySchema = CreateCategorySchema.extend({
-  id: z.string()
+const UpdateCategorySchema = z.object({
+  id: z.string(),
+  name: z.string().min(1, 'نام الزامی است.'),
+  slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
+  parentId: z.string().nullable().optional(),
+  description: z.string().optional(),
+  traits: z.array(z.object({
+    id: z.string(),
+    name: z.string().min(1, 'نام ویژگی الزامی است.'),
+    type: z.enum(['text', 'number', 'tags', 'gallery']),
+    description: z.string().optional(),
+  })).optional(),
 });
+
 
 export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>): Promise<void> {
   try {
     const validatedData = UpdateCategorySchema.parse(data);
     
-    const { id, name, slug, parentId, description } = validatedData;
+    const { id, name, slug, parentId, description, traits } = validatedData;
     
     const docRef = doc(db, 'categories', id);
     const docSnap = await getDoc(docRef);
@@ -1042,6 +1055,7 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
       slug: newFinalSlug,
       parentId: parentId || null,
       description: description || null,
+      traits: traits || [],
     });
     
     // If the slug changed, we need to update all descendants
@@ -1972,6 +1986,7 @@ export async function createBusiness(data: CreateBusinessData): Promise<{ id: st
             avatarFallback,
             timestamp: serverTimestamp(),
             status: 'pending',
+            traits: {}, // Initialize with empty traits
         });
         
         revalidatePath('/jobs');
@@ -2077,4 +2092,51 @@ export async function updateBusinessStatus(id: string, status: 'approved' | 'rej
     console.error("Error updating business status:", error);
     throw new Error("مشکلی در به‌روزرسانی وضعیت کسب‌وکار پیش آمد.");
   }
+}
+
+
+const UpdateBusinessSchema = z.object({
+  businessId: z.string(),
+  businessName: z.string().min(2, 'نام کسب‌وکار باید حداقل ۲ کاراکتر باشد.').max(50),
+  description: z.string().min(10, 'توضیحات باید حداقل ۱۰ کاراکتر باشد.').max(1000),
+  traits: z.record(z.any()),
+});
+
+export async function updateBusiness(data: z.infer<typeof UpdateBusinessSchema>): Promise<void> {
+  try {
+    const { businessId, ...updateData } = UpdateBusinessSchema.parse(data);
+    const businessRef = doc(db, 'businesses', businessId);
+
+    await updateDoc(businessRef, updateData);
+
+    revalidatePath(`/jobs`);
+    revalidatePath(`/business-panel/${businessId}/edit`);
+    revalidatePath(`/profile`);
+  } catch (error: any) {
+    console.error("Error updating business:", error);
+    if (error.code === 'unavailable') {
+      throw new Error("اتصال به سرور برقرار نشد. تغییرات ذخیره نشد.");
+    }
+    throw new Error("مشکلی در به‌روزرسانی اطلاعات کسب‌وکار پیش آمد.");
+  }
+}
+
+export async function getBusinessById(id: string): Promise<Business | null> {
+    if (!id) return null;
+    try {
+        const docRef = doc(db, 'businesses', id);
+        const docSnap = await getDoc(docRef);
+        if (!docSnap.exists()) {
+            return null;
+        }
+        const data = docSnap.data();
+        return {
+            ...data,
+            id: docSnap.id,
+            timestamp: data.timestamp.toMillis(),
+        } as Business;
+    } catch (error) {
+        console.error("Error fetching business by ID:", error);
+        throw new Error("مشکلی در دریافت اطلاعات کسب‌وکار پیش آمد.");
+    }
 }

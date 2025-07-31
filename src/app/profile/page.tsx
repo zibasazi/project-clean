@@ -295,6 +295,12 @@ export default function ProfilePage() {
                                             <p>دسته‌بندی: {myBusiness.categoryPath}</p>
                                             <p>موقعیت: {myBusiness.city}, {myBusiness.province}</p>
                                         </div>
+                                        <Button asChild className="w-full mt-4">
+                                            <Link href={`/business-panel/${myBusiness.id}/edit`}>
+                                                <Edit className="w-4 h-4 ml-2"/>
+                                                ویرایش پنل کسب‌وکار
+                                            </Link>
+                                        </Button>
                                     </div>
                                 ) : (
                                     <div className="text-center py-8 text-muted-foreground border-2 border-dashed border-border/50 rounded-lg">

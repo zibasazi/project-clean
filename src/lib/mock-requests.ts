@@ -35,6 +35,13 @@ export interface UserProfile {
   role: 'user' | 'business' | 'admin' | 'super-admin';
 }
 
+export type CategoryTrait = {
+  id: string;
+  name: string;
+  type: 'text' | 'number' | 'tags' | 'gallery';
+  description?: string;
+};
+
 export interface Business {
   id: string; // Document ID from Firestore
   userId: string;
@@ -51,6 +58,7 @@ export interface Business {
   avatarImage?: string | null;
   coverImage?: string | null;
   avatarFallback: string;
+  traits: Record<string, any>; // For dynamic, structured data based on category
 }
 
 
