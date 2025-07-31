@@ -62,6 +62,40 @@ export interface Business {
 }
 
 
+export type FormFieldDefinition = {
+  name: string;
+  label: string;
+  type: 'text' | 'number' | 'select' | 'textarea';
+  placeholder?: string;
+  options?: Array<{ value: string; label: string }>;
+  validation?: any; // Keeping this simple for now
+};
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  value: string;
+  label: string;
+  description?: string | null;
+  parentId?: string | null;
+  subCategories?: Category[];
+  specificFields?: FormFieldDefinition[];
+  traits?: CategoryTrait[];
+}
+
+export interface BusinessCategory {
+  id: string;
+  name: string;
+  slug: string;
+  value: string;
+  label: string;
+  description?: string | null;
+  parentId?: string | null;
+  subCategories?: BusinessCategory[];
+  traits: CategoryTrait[];
+}
+
 // This file is now only used for type definition.
 // The mock data array is kept empty to prevent breaking imports in other files.
 // Data is now fetched directly from Firestore.

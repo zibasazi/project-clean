@@ -2,8 +2,8 @@
 'use client';
 
 import * as React from 'react';
-import { getBusinesses, getCategories } from '@/app/actions';
-import type { Business, Category } from '@/lib/mock-requests';
+import { getBusinesses, getBusinessCategories } from '@/app/actions';
+import type { Business, BusinessCategory } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -107,7 +107,7 @@ export default function JobsPage() {
   
   const [businesses, setBusinesses] = React.useState<Business[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [categories, setCategories] = React.useState<BusinessCategory[]>([]);
   const [isAddRequestDialogOpen, setIsAddRequestDialogOpen] = React.useState(false);
   
   const { filters, setFilters } = useFilters();
@@ -132,12 +132,7 @@ export default function JobsPage() {
   }, [fetchBusinesses]);
 
   React.useEffect(() => {
-    getCategories().then(allCategories => {
-        // Find the "services" category and its subcategories
-        const servicesCategory = allCategories.find(c => c.slug === 'services');
-        const serviceSubCategories = servicesCategory ? [servicesCategory, ...(servicesCategory.subCategories || [])] : [];
-        setCategories(serviceSubCategories);
-    });
+    getBusinessCategories().then(setCategories);
   }, []);
 
   const handleAddRequestClick = () => {

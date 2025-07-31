@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit, Loader2, PlusCircle, Info, X } from 'lucide-react';
+import { Palette, LayoutList, MapPin, AlertCircle, Trash2, Edit, Loader2, PlusCircle, Info, X, Briefcase } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -47,6 +47,10 @@ import {
   createCategory,
   updateCategory,
   deleteCategory,
+  getBusinessCategories,
+  createBusinessCategory,
+  updateBusinessCategory,
+  deleteBusinessCategory,
   getLocations,
   addProvince,
   addCity,
@@ -57,7 +61,7 @@ import {
   getThemeSettings,
   updateThemeSettings
 } from '@/app/actions';
-import type { Category, Province, City, ThemeSettings } from '@/lib/constants';
+import type { Category, BusinessCategory, Province, City, ThemeSettings, CategoryTrait } from '@/lib/mock-requests';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
@@ -67,6 +71,12 @@ const categoryFormSchema = z.object({
   slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک باید فقط شامل حروف کوچک انگلیسی، اعداد و خط تیره باشد.'),
   parentId: z.string().optional(),
   description: z.string().optional(),
+  traits: z.array(z.object({
+    id: z.string(),
+    name: z.string().min(1, 'نام ویژگی الزامی است.'),
+    type: z.enum(['text', 'number', 'tags', 'gallery']),
+    description: z.string().optional(),
+  })).optional(),
 });
 type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 
@@ -268,6 +278,232 @@ function CategoryManagement() {
                                     <TableRow>
                                         <TableHead>نام</TableHead>
                                         <TableHead>نامک (Slug)</TableHead>
+                                        <TableHead className="text-left">عملیات</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>{renderCategoryRows(categories)}</TableBody>
+                            </Table>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    );
+}
+
+function BusinessCategoryManagement() {
+    const { toast } = useToast();
+    const [categories, setCategories] = React.useState<BusinessCategory[]>([]);
+    const [flatCategories, setFlatCategories] = React.useState<BusinessCategory[]>([]);
+    const [loading, setLoading] = React.useState(true);
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [editingCategory, setEditingCategory] = React.useState<BusinessCategory | null>(null);
+
+    const form = useForm<CategoryFormValues>({
+      resolver: zodResolver(categoryFormSchema),
+      defaultValues: { name: '', slug: '', parentId: '', description: '', traits: [] }
+    });
+
+    const fetchAndSetCategories = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const fetchedCategories = await getBusinessCategories();
+            setCategories(fetchedCategories);
+
+            const flattened: BusinessCategory[] = [];
+            const flatten = (cats: BusinessCategory[], prefix = '') => {
+                for (const cat of cats) {
+                    flattened.push({ ...cat, name: `${prefix}${cat.name}` });
+                    if (cat.subCategories && cat.subCategories.length > 0) {
+                        flatten(cat.subCategories, `${prefix}— `);
+                    }
+                }
+            };
+            flatten(fetchedCategories);
+            setFlatCategories(flattened);
+
+        } catch (error: any) {
+            toast({ title: "خطا", description: error.message, variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+
+    React.useEffect(() => {
+        fetchAndSetCategories();
+    }, [fetchAndSetCategories]);
+
+    const onSubmit = async (data: CategoryFormValues) => {
+        setIsSubmitting(true);
+        try {
+            const parentId = data.parentId === 'none' ? null : data.parentId;
+            if (editingCategory) {
+                await updateBusinessCategory({ ...data, id: editingCategory.id, parentId });
+                toast({ title: "موفق", description: "دسته‌بندی کسب‌وکار با موفقیت به‌روزرسانی شد." });
+            } else {
+                await createBusinessCategory({ ...data, parentId });
+                toast({ title: "موفق", description: "دسته‌بندی کسب‌وکار با موفقیت ایجاد شد." });
+            }
+            handleCancelEdit();
+            await fetchAndSetCategories();
+        } catch (err: any) {
+            toast({ title: "خطا", description: err.message, variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+    
+    const handleEditClick = (category: BusinessCategory) => {
+      setEditingCategory(category);
+      
+      let leafSlug = category.slug;
+      if (category.parentId) {
+        const parent = flatCategories.find(c => c.id === category.parentId);
+        if (parent && category.slug.startsWith(parent.slug + '-')) {
+          leafSlug = category.slug.substring(parent.slug.length + 1);
+        }
+      }
+
+      form.reset({
+        name: category.name,
+        slug: leafSlug,
+        parentId: category.parentId || 'none',
+        description: category.description || '',
+        traits: category.traits || [],
+      });
+    };
+
+    const handleCancelEdit = () => {
+      setEditingCategory(null);
+      form.reset({ name: '', slug: '', parentId: 'none', description: '', traits: [] });
+    };
+
+    const handleDeleteClick = async (id: string, name: string) => {
+        if (!window.confirm(`آیا از حذف دسته‌بندی کسب‌وکار "${name}" اطمینان دارید؟`)) return;
+        try {
+            await deleteBusinessCategory(id);
+            toast({ title: "موفق", description: "دسته‌بندی کسب‌وکار با موفقیت حذف شد." });
+            await fetchAndSetCategories();
+        } catch (err: any) {
+            toast({ title: "خطا", description: err.message, variant: "destructive" });
+        }
+    };
+    
+    const renderCategoryRows = (categories: BusinessCategory[], prefix = '') => {
+        return categories.map(cat => (
+            <React.Fragment key={cat.id}>
+                <TableRow>
+                    <TableCell className="font-semibold">{prefix}{cat.name}</TableCell>
+                    <TableCell className="text-left" dir="ltr">{cat.slug}</TableCell>
+                    <TableCell>{cat.traits?.length || 0}</TableCell>
+                    <TableCell className="text-left">
+                        <div className="flex items-center justify-end gap-2">
+                            <Button variant="ghost" size="icon" onClick={() => handleEditClick(cat)} title="ویرایش"><Edit className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDeleteClick(cat.id, cat.name)} title="حذف"><Trash2 className="h-4 w-4" /></Button>
+                        </div>
+                    </TableCell>
+                </TableRow>
+                {cat.subCategories && cat.subCategories.length > 0 && renderCategoryRows(cat.subCategories, `${prefix}— `)}
+            </React.Fragment>
+        ));
+    };
+
+    const { fields, append, remove } = useForm({
+        control: form.control,
+        name: "traits",
+    });
+
+    return (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-1">
+                <Card>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)}>
+                             <CardHeader>
+                                <CardTitle>{editingCategory ? "ویرایش دسته‌بندی" : "افزودن دسته‌بندی جدید"}</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <FormField control={form.control} name="name" render={({ field }) => (
+                                    <FormItem><FormLabel>نام</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                )}/>
+                                <FormField control={form.control} name="slug" render={({ field }) => (
+                                    <FormItem><FormLabel>نامک</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                )}/>
+                                <FormField control={form.control} name="parentId" render={({ field }) => (
+                                    <FormItem><FormLabel>والد</FormLabel>
+                                        <Select dir="rtl" onValueChange={field.onChange} value={field.value || 'none'}>
+                                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="none">بدون والد</SelectItem>
+                                                {flatCategories.filter(cat => !editingCategory || cat.id !== editingCategory.id).map(cat => (
+                                                    <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                <FormField control={form.control} name="description" render={({ field }) => (
+                                    <FormItem><FormLabel>توضیحات</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
+                                )}/>
+                                 
+                                <Separator />
+                                <div className="space-y-4">
+                                    <Label>ویژگی‌های اختصاصی</Label>
+                                    {fields.map((field, index) => (
+                                        <Card key={field.id} className="p-3 bg-muted/50">
+                                            <div className="grid grid-cols-2 gap-2">
+                                                 <FormField control={form.control} name={`traits.${index}.name`} render={({ field }) => (
+                                                    <FormItem className="col-span-2"><FormLabel>نام ویژگی</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                                                 )}/>
+                                                  <FormField control={form.control} name={`traits.${index}.type`} render={({ field }) => (
+                                                    <FormItem><FormLabel>نوع</FormLabel>
+                                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                                            <SelectContent>
+                                                                <SelectItem value="text">متن</SelectItem>
+                                                                <SelectItem value="number">عدد</SelectItem>
+                                                                <SelectItem value="tags">تگ‌ها</SelectItem>
+                                                                <SelectItem value="gallery">گالری</SelectItem>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </FormItem>
+                                                 )}/>
+                                                 <Button type="button" variant="destructive" size="sm" className="self-end" onClick={() => remove(index)}>حذف</Button>
+                                                  <FormField control={form.control} name={`traits.${index}.description`} render={({ field }) => (
+                                                    <FormItem className="col-span-2"><FormLabel>راهنما</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                                                 )}/>
+                                            </div>
+                                        </Card>
+                                    ))}
+                                    <Button type="button" variant="outline" size="sm" onClick={() => append({ id: `trait_${Date.now()}`, name: '', type: 'text' })}>افزودن ویژگی</Button>
+                                </div>
+                            </CardContent>
+                             <CardFooter className="flex flex-col gap-2">
+                               <Button type="submit" className="w-full" disabled={isSubmitting}>
+                                  {isSubmitting ? <Loader2 className="animate-spin" /> : editingCategory ? "به‌روزرسانی" : "افزودن"}
+                               </Button>
+                               {editingCategory && <Button type="button" variant="outline" className="w-full" onClick={handleCancelEdit}>انصراف</Button>}
+                            </CardFooter>
+                        </form>
+                    </Form>
+                </Card>
+            </div>
+            <div className="lg:col-span-2">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>لیست دسته‌بندی‌های کسب‌وکار</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        {loading ? (
+                            <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                        ) : (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>نام</TableHead>
+                                        <TableHead>نامک</TableHead>
+                                        <TableHead>ویژگی‌ها</TableHead>
                                         <TableHead className="text-left">عملیات</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -709,19 +945,24 @@ export default function AdminSettingsPage() {
         <p className="text-muted-foreground">مدیریت کامل بخش‌های مختلف سامانه.</p>
       </header>
 
-      <Tabs defaultValue="categories" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 mb-6">
-          <TabsTrigger value="appearance"><Palette className="ms-2 h-4 w-4" />شخصی‌سازی ظاهر</TabsTrigger>
-          <TabsTrigger value="categories"><LayoutList className="ms-2 h-4 w-4" />مدیریت دسته‌بندی‌ها</TabsTrigger>
-          <TabsTrigger value="locations"><MapPin className="ms-2 h-4 w-4" />مدیریت موقعیت‌ها</TabsTrigger>
+      <Tabs defaultValue="request-categories" className="w-full">
+        <TabsList className="grid w-full grid-cols-4 mb-6">
+          <TabsTrigger value="appearance"><Palette className="ms-2 h-4 w-4" />ظاهر</TabsTrigger>
+          <TabsTrigger value="request-categories"><LayoutList className="ms-2 h-4 w-4" />دسته‌بندی درخواست</TabsTrigger>
+          <TabsTrigger value="business-categories"><Briefcase className="ms-2 h-4 w-4" />دسته‌بندی کسب‌وکار</TabsTrigger>
+          <TabsTrigger value="locations"><MapPin className="ms-2 h-4 w-4" />موقعیت‌ها</TabsTrigger>
         </TabsList>
         
         <TabsContent value="appearance">
           <AppearanceSettings />
         </TabsContent>
         
-        <TabsContent value="categories">
+        <TabsContent value="request-categories">
           <CategoryManagement />
+        </TabsContent>
+
+        <TabsContent value="business-categories">
+          <BusinessCategoryManagement />
         </TabsContent>
         
         <TabsContent value="locations">

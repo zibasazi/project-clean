@@ -7,8 +7,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { getCategories, getLocations, createBusiness } from '@/app/actions';
-import type { Category, Province } from '@/lib/mock-requests';
+import { getBusinessCategories, getLocations, createBusiness } from '@/app/actions';
+import type { BusinessCategory, Province } from '@/lib/mock-requests';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,7 +52,7 @@ export function AddBusinessDialog({ open, onOpenChange, onSuccess }: AddBusiness
   const { toast } = useToast();
   const { userProfile } = useAuth();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [categories, setCategories] = React.useState<BusinessCategory[]>([]);
   const [locations, setLocations] = React.useState<Province[]>([]);
   const [loading, setLoading] = React.useState(true);
 
@@ -64,7 +64,7 @@ export function AddBusinessDialog({ open, onOpenChange, onSuccess }: AddBusiness
   React.useEffect(() => {
     if (open) {
       setLoading(true);
-      Promise.all([getCategories(), getLocations()])
+      Promise.all([getBusinessCategories(), getLocations()])
         .then(([cats, locs]) => {
           setCategories(cats);
           setLocations(locs);
