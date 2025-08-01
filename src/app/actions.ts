@@ -2205,6 +2205,7 @@ export async function getBusinessCategories(): Promise<BusinessCategory[]> {
     nestedCategories.sort((a, b) => {
         const indexA = orderedTopLevelSlugs.indexOf(a.slug);
         const indexB = orderedTopLevelSlugs.indexOf(b.slug);
+        if (indexA === -1 && indexB === -1) return 0;
         if (indexA === -1) return 1;
         if (indexB === -1) return -1;
         return indexA - indexB;
@@ -2232,6 +2233,8 @@ export async function createBusinessCategory(data: z.infer<typeof CreateBusiness
       const parentDoc = await getDoc(doc(db, 'business_categories', validatedData.parentId));
       if (parentDoc.exists()) {
         finalSlug = `${parentDoc.data().slug}/${validatedData.slug}`;
+      } else {
+        throw new Error('دسته والد انتخاب شده معتبر نیست.');
       }
     }
     await addDoc(businessCategoriesCollection, {
