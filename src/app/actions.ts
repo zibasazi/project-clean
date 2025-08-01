@@ -2205,7 +2205,7 @@ export async function getBusinessCategories(): Promise<BusinessCategory[]> {
     nestedCategories.sort((a, b) => {
         const indexA = orderedTopLevelSlugs.indexOf(a.slug);
         const indexB = orderedTopLevelSlugs.indexOf(b.slug);
-        if (indexA === -1) return 1;
+        if (indexA === -1) return 1; // Put categories not in the initial list at the end
         if (indexB === -1) return -1;
         return indexA - indexB;
     });
