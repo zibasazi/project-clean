@@ -2145,7 +2145,7 @@ async function seedInitialBusinessCategories() {
 
   const addCategoryRecursive = (categoryData: any, parentId: string | null = null, parentSlug: string = '') => {
     const newDocRef = doc(businessCategoriesCollection);
-    const currentSlug = parentSlug ? `${parentSlug}-${categoryData.slug}` : categoryData.slug;
+    const currentSlug = parentSlug ? `${parentSlug}/${categoryData.slug}` : categoryData.slug;
 
     const newCategory = {
       name: categoryData.name,
@@ -2205,7 +2205,7 @@ export async function getBusinessCategories(): Promise<BusinessCategory[]> {
     nestedCategories.sort((a, b) => {
         const indexA = orderedTopLevelSlugs.indexOf(a.slug);
         const indexB = orderedTopLevelSlugs.indexOf(b.slug);
-        if (indexA === -1) return 1; // Put categories not in the initial list at the end
+        if (indexA === -1) return 1;
         if (indexB === -1) return -1;
         return indexA - indexB;
     });
@@ -2231,7 +2231,7 @@ export async function createBusinessCategory(data: z.infer<typeof CreateBusiness
     if (validatedData.parentId && validatedData.parentId !== 'none') {
       const parentDoc = await getDoc(doc(db, 'business_categories', validatedData.parentId));
       if (parentDoc.exists()) {
-        finalSlug = `${parentDoc.data().slug}-${validatedData.slug}`;
+        finalSlug = `${parentDoc.data().slug}/${validatedData.slug}`;
       }
     }
     await addDoc(businessCategoriesCollection, {
@@ -2280,7 +2280,7 @@ export async function updateBusinessCategory(data: z.infer<typeof UpdateBusiness
       if (parentId === id) throw new Error('یک دسته‌بندی نمی‌تواند والد خودش باشد.');
       const parentDoc = await getDoc(doc(db, 'business_categories', parentId));
       if (parentDoc.exists()) {
-        newFinalSlug = `${parentDoc.data().slug}-${slug}`;
+        newFinalSlug = `${parentDoc.data().slug}/${slug}`;
       }
     }
 
@@ -2314,3 +2314,5 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
         throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
     }
 }
+
+    
