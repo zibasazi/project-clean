@@ -1,27 +1,26 @@
+
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Path for chat media uploads, secured by conversation participants.
-    match /conversations/{conversationId}/media/{fileName} {
-      function isParticipant() {
-        return request.auth != null && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
-      }
+    // Default rules: Deny all reads and writes
+    // match /{allPaths=**} {
+    //   allow read, write: if false;
+    // }
 
-      function isValidSize() {
-        // Define max size based on content type using logical expressions
-        let maxSize = (request.resource.contentType.matches('video/.*') ? 100 : 
-                      request.resource.contentType.matches('audio/.*') ? 10 : 
-                      20) * 1024 * 1024;
-        return request.resource.size < maxSize;
-      }
+    // Allow public read access to all files
+    match /{allPaths=**} {
+      allow read;
+    }
 
-      function isValidContentType() {
-        return request.resource.contentType.matches('image/.*|video/.*|audio/.*');
-      }
-
-      allow read: if isParticipant();
-      allow write: if isParticipant() && isValidSize() && isValidContentType();
+    // Allow write access only for authenticated users
+    // and for files smaller than 5MB.
+    // We can add more specific path-based rules later, e.g.,
+    // match /users/{userId}/{allPaths=**} {
+    //   allow write: if request.auth != null && request.auth.uid == userId;
+    // }
+    match /{allPaths=**} {
+      allow write: if request.auth != null && request.resource.size < 5 * 1024 * 1024;
     }
   }
 }
