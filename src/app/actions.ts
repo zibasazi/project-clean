@@ -419,11 +419,6 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
             } as RequestData;
         });
         
-        // No need to sort in memory if Firestore handles it
-        // if (isSearching) {
-        //     requests.sort((a, b) => b.timestamp - a.timestamp);
-        // }
-        
         const hasMore = isSearching ? false : querySnapshot.docs.length === pageSize;
         const nextCursor = isSearching || !hasMore || querySnapshot.docs.length === 0
             ? null
@@ -1757,10 +1752,21 @@ export async function getReportsForAdmin(): Promise<ReportData[]> {
         const reportsQuery = query(collection(db, 'reports'), orderBy('createdAt', 'desc'));
         const reportsSnapshot = await getDocs(reportsQuery);
 
-        const reports: ReportData[] = await Promise.all(reportsSnapshot.docs.map(async (reportDoc) => {
+        const requestIds = Array.from(new Set(reportsSnapshot.docs.map(doc => doc.data().requestId)));
+        
+        let requestsData: Record<string, RequestData> = {};
+
+        if (requestIds.length > 0) {
+            const requestsQuery = query(collection(db, 'requests'), where('__name__', 'in', requestIds));
+            const requestsSnapshot = await getDocs(requestsQuery);
+            requestsSnapshot.forEach(doc => {
+                requestsData[doc.id] = { id: doc.id, ...doc.data() } as RequestData;
+            });
+        }
+
+        const reports: ReportData[] = reportsSnapshot.docs.map(reportDoc => {
             const reportData = reportDoc.data();
-            // Fetch associated request to get its title
-            const requestDoc = await getDoc(doc(db, 'requests', reportData.requestId));
+            const associatedRequest = requestsData[reportData.requestId];
             
             return {
                 id: reportDoc.id,
@@ -1769,9 +1775,9 @@ export async function getReportsForAdmin(): Promise<ReportData[]> {
                 reason: reportData.reason,
                 status: reportData.status,
                 createdAt: reportData.createdAt.toMillis(),
-                requestTitle: requestDoc.exists() ? requestDoc.data().title : "آگهی حذف شده",
+                requestTitle: associatedRequest ? associatedRequest.title : "آگهی حذف شده",
             } as ReportData;
-        }));
+        });
 
         return reports;
     } catch (error: any) {
@@ -2141,12 +2147,11 @@ export async function getBusinessById(id: string): Promise<Business | null> {
 // --- BUSINESS CATEGORY ACTIONS ---
 
 async function seedInitialBusinessCategories() {
-  const batch = writeBatch(db);
-
-  const addCategoryRecursive = (categoryData: any, parentId: string | null = null, parentSlug: string = '') => {
-    const newDocRef = doc(businessCategoriesCollection);
+  console.log("Seeding business categories...");
+  
+  async function addCategoryRecursive(categoryData: any, parentId: string | null = null, parentSlug: string = '') {
     const currentSlug = parentSlug ? `${parentSlug}/${categoryData.slug}` : categoryData.slug;
-
+    
     const newCategory = {
       name: categoryData.name,
       label: categoryData.name,
@@ -2156,18 +2161,21 @@ async function seedInitialBusinessCategories() {
       description: categoryData.description || null,
       traits: categoryData.traits || [],
     };
-    batch.set(newDocRef, newCategory);
-
+    
+    const docRef = await addDoc(businessCategoriesCollection, newCategory);
+    console.log(`Added: ${currentSlug}`);
+    
     if (categoryData.subCategories) {
-      categoryData.subCategories.forEach((subCat: any) => {
-        addCategoryRecursive(subCat, newDocRef.id, currentSlug);
-      });
+      for (const subCat of categoryData.subCategories) {
+        await addCategoryRecursive(subCat, docRef.id, currentSlug);
+      }
     }
-  };
+  }
 
-  initialBusinessCategories.forEach(cat => addCategoryRecursive(cat));
-  
-  await batch.commit();
+  for (const cat of initialBusinessCategories) {
+      await addCategoryRecursive(cat);
+  }
+
   console.log("Firestore business categories seeded successfully.");
 }
 
@@ -2179,41 +2187,42 @@ export async function getBusinessCategories(): Promise<BusinessCategory[]> {
       await seedInitialBusinessCategories();
     }
     
-    const querySnapshot = await getDocs(query(businessCategoriesCollection, orderBy('name', 'asc')));
+    const querySnapshot = await getDocs(query(businessCategoriesCollection));
     const allCategories: BusinessCategory[] = querySnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data(),
     } as BusinessCategory));
-    
-    const orderedTopLevelSlugs = initialBusinessCategories.map(cat => cat.slug);
 
     const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as BusinessCategory[] }]));
     
     let nestedCategories: BusinessCategory[] = [];
 
     allCategories.forEach(cat => {
-      const catWithSubcategories = categoryMap.get(cat.id)!;
+      const catWithSubs = categoryMap.get(cat.id);
       if (cat.parentId && categoryMap.has(cat.parentId)) {
         const parent = categoryMap.get(cat.parentId)!;
-        parent.subCategories.push(catWithSubcategories);
-        parent.subCategories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+        parent.subCategories.push(catWithSubs!);
       } else {
-        nestedCategories.push(catWithSubcategories);
+        nestedCategories.push(catWithSubs!);
       }
     });
     
-    nestedCategories.sort((a, b) => {
-        const indexA = orderedTopLevelSlugs.indexOf(a.slug);
-        const indexB = orderedTopLevelSlugs.indexOf(b.slug);
-        if (indexA === -1 && indexB === -1) return 0;
-        if (indexA === -1) return 1;
-        if (indexB === -1) return -1;
-        return indexA - indexB;
-    });
+    const sortRecursive = (categories: BusinessCategory[]) => {
+        categories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+        categories.forEach(cat => {
+            if (cat.subCategories && cat.subCategories.length > 0) {
+                sortRecursive(cat.subCategories);
+            }
+        });
+    };
+    sortRecursive(nestedCategories);
 
     return nestedCategories;
   } catch (error: any) {
     console.error("Error fetching business categories:", error);
+    if (error.code === 'failed-precondition') {
+        throw new Error('ایندکس موردنیاز برای دسته‌بندی کسب‌وکار وجود ندارد. لطفا با پشتیبانی تماس بگیرید.');
+    }
     throw new Error("مشکلی در بارگذاری دسته‌بندی‌های کسب‌وکار پیش آمد.");
   }
 }
@@ -2266,43 +2275,53 @@ const UpdateBusinessCategorySchema = z.object({
 
 
 export async function updateBusinessCategory(data: z.infer<typeof UpdateBusinessCategorySchema>): Promise<void> {
-  try {
     const validatedData = UpdateBusinessCategorySchema.parse(data);
-    
     const { id, name, slug, parentId, description, traits } = validatedData;
-    
     const docRef = doc(db, 'business_categories', id);
     const docSnap = await getDoc(docRef);
+
     if (!docSnap.exists()) {
-      throw new Error('دسته مورد نظر برای ویرایش یافت نشد.');
+        throw new Error('دسته مورد نظر برای ویرایش یافت نشد.');
     }
     const oldData = docSnap.data() as BusinessCategory;
-    
+
     let newFinalSlug = slug;
     if (parentId && parentId !== 'none') {
-      if (parentId === id) throw new Error('یک دسته‌بندی نمی‌تواند والد خودش باشد.');
-      const parentDoc = await getDoc(doc(db, 'business_categories', parentId));
-      if (parentDoc.exists()) {
-        newFinalSlug = `${parentDoc.data().slug}/${slug}`;
-      }
+        if (parentId === id) throw new Error('یک دسته‌بندی نمی‌تواند والد خودش باشد.');
+        const parentDoc = await getDoc(doc(db, 'business_categories', parentId));
+        if (parentDoc.exists()) {
+            newFinalSlug = `${parentDoc.data().slug}/${slug}`;
+        }
     }
 
     const batch = writeBatch(db);
     batch.update(docRef, {
-      name: name,
-      label: name,
-      value: newFinalSlug,
-      slug: newFinalSlug,
-      parentId: parentId || null,
-      description: description || null,
-      traits: traits || [],
+        name,
+        label: name,
+        value: newFinalSlug,
+        slug: newFinalSlug,
+        parentId: parentId || null,
+        description: description || null,
+        traits: traits || [],
     });
-    
+
+    if (newFinalSlug !== oldData.slug) {
+        const descendantsQuery = query(
+            businessCategoriesCollection,
+            where('slug', '>=', oldData.slug + '/'),
+            where('slug', '<', oldData.slug + '/\uf8ff')
+        );
+        const descendantsSnapshot = await getDocs(descendantsQuery);
+        for (const childDoc of descendantsSnapshot.docs) {
+            const childData = childDoc.data();
+            const newChildSlug = childData.slug.replace(oldData.slug, newFinalSlug);
+            batch.update(childDoc.ref, { slug: newChildSlug, value: newChildSlug });
+        }
+    }
+
     await batch.commit();
-  } catch (error: any) {
-      throw error;
-  }
 }
+
 
 export async function deleteBusinessCategory(id: string): Promise<void> {
     try {
@@ -2317,5 +2336,3 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
         throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
     }
 }
-
-    

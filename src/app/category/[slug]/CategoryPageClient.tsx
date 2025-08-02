@@ -144,19 +144,18 @@ export default function CategoryPageClient({
   const [isFilterSheetOpen, setIsFilterSheetOpen] = React.useState(false);
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [isClient, setIsClient] = React.useState(false);
-  const isInitialMount = React.useRef(true);
+  const isInitialFetch = React.useRef(true);
 
 
   React.useEffect(() => {
     setIsClient(true);
-  }, []);
-  
-  // Set the category from the URL into the filter context when the page loads or category changes.
-  React.useEffect(() => {
+    isInitialFetch.current = true;
+    setRequests(initialRequests);
+    setNextCursor(initialNextCursor);
+    setHasMore(initialHasMore);
     setFilters(prev => ({ ...prev, category: category.slug, specificFilters: {}, neighborhood: null }));
-    isInitialMount.current = true; // Reset initial mount state on category change
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category.slug]);
+  }, [category.slug, initialRequests, initialNextCursor, initialHasMore]);
 
   React.useEffect(() => {
     getLocations().then(setAllLocations).catch(err => {
@@ -210,22 +209,19 @@ export default function CategoryPageClient({
     } finally {
         setLoading(false);
     }
-  }, [loading, filters.sort, filters.location, filters.neighborhood, filters.specificFilters, category.slug, userProfile, toast]);
+  }, [loading, filters, category.slug, userProfile, toast]);
   
   React.useEffect(() => {
     if (inView && !loading && hasMore) {
       fetchRequests(nextCursor);
     }
-  }, [inView, loading, hasMore, nextCursor, fetchRequests]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inView, hasMore, nextCursor]);
 
   // Refetch when filters change, but NOT on initial mount
   React.useEffect(() => {
-    if (isInitialMount.current) {
-        isInitialMount.current = false; // Initial data is handled by props
-        // Restore initial props if filters are cleared
-        setRequests(initialRequests);
-        setNextCursor(initialNextCursor);
-        setHasMore(initialHasMore);
+    if (isInitialFetch.current) {
+        isInitialFetch.current = false;
         return;
     }
     fetchRequests(null, true);
@@ -578,5 +574,3 @@ export default function CategoryPageClient({
     </div>
   );
 }
-
-    

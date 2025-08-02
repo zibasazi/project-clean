@@ -202,7 +202,7 @@ export default function HomePage() {
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [isClient, setIsClient] = React.useState(false);
   
-  const isInitialMount = React.useRef(true);
+  const isInitialFetch = React.useRef(true);
   
   React.useEffect(() => {
     setIsClient(true);
@@ -224,96 +224,88 @@ export default function HomePage() {
       setCategorySelectorOpen(false);
     }
   };
-
+  
   const fetchRequests = React.useCallback(async (cursor: string | null, refresh: boolean) => {
-    setLoading(true);
+      setLoading(true);
 
-    const params = {
-      lastDocId: cursor,
-      sort: filters.sort,
-      location: filters.location.length > 0 ? filters.location : null,
-      category: filters.category === 'all' ? null : filters.category,
-      neighborhood: filters.neighborhood,
-      specificFilters: filters.specificFilters,
-    };
-    
-    try {
-        const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
-        
-        if (userProfile && newRequests.length > 0) {
-            const requestIds = newRequests.map(r => r.id);
-            const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
-            setBookmarkStatus(prev => ({ ...prev, ...statuses }));
-        }
+      const params = {
+          lastDocId: cursor,
+          sort: filters.sort,
+          location: filters.location.length > 0 ? filters.location : null,
+          category: filters.category === 'all' ? null : filters.category,
+          neighborhood: filters.neighborhood,
+          specificFilters: filters.specificFilters,
+      };
 
-        setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
-        setNextCursor(newNextCursor);
-        setHasMore(newHasMore);
-    } catch (err: any) {
-        toast({ title: "خطا", description: err.message, variant: "destructive" });
-    } finally {
-        setLoading(false);
-    }
+      try {
+          const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = await getRequests(params);
+          
+          if (userProfile && newRequests.length > 0) {
+              const requestIds = newRequests.map(r => r.id);
+              const statuses = await getBookmarkStatus(userProfile.uid, requestIds);
+              setBookmarkStatus(prev => ({ ...prev, ...statuses }));
+          }
+
+          setRequests(prev => refresh ? newRequests : [...prev, ...newRequests]);
+          setNextCursor(newNextCursor);
+          setHasMore(newHasMore);
+      } catch (err: any) {
+          toast({ title: "خطا", description: err.message, variant: "destructive" });
+      } finally {
+          setLoading(false);
+      }
   }, [filters, toast, userProfile]);
 
   React.useEffect(() => {
-    if (isInitialMount.current) {
-        isInitialMount.current = false;
+    // This effect runs only once on initial mount
+    const fetchAllInitialData = async () => {
         setLoading(true);
+        isInitialFetch.current = true;
+        const [categoriesResult, locationsResult, initialRequestsResult] = await Promise.allSettled([
+            getCategories(),
+            getLocations(),
+            getRequests({ lastDocId: null, sort: 'newest', location: null, category: null, specificFilters: {} })
+        ]);
 
-        const fetchAllInitialData = async () => {
-            const [categoriesResult, locationsResult, initialRequestsResult] = await Promise.allSettled([
-                getCategories(),
-                getLocations(),
-                getRequests({ lastDocId: null, sort: 'newest', location: null, category: null, specificFilters: {} })
-            ]);
+        if (categoriesResult.status === 'fulfilled') setNestedCategories(categoriesResult.value);
+        else setInitialDataError("امکان بارگذاری دسته‌بندی‌ها وجود ندارد.");
 
-            if (categoriesResult.status === 'fulfilled') {
-                setNestedCategories(categoriesResult.value);
-            } else {
-                console.error("Failed to fetch categories:", categoriesResult.reason);
-                setInitialDataError("امکان بارگذاری دسته‌بندی‌ها وجود ندارد. لطفاً صفحه را رفرش کنید.");
-            }
+        if (locationsResult.status === 'fulfilled') setAllLocations(locationsResult.value);
+        else toast({ title: "خطا", description: "امکان بارگذاری شهرها وجود ندارد.", variant: "destructive" });
+        
+        if (initialRequestsResult.status === 'fulfilled') {
+            const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = initialRequestsResult.value;
+            setRequests(newRequests);
+            setNextCursor(newNextCursor);
+            setHasMore(newHasMore);
+        } else {
+             toast({ title: "خطا", description: "امکان بارگذاری آگهی‌ها وجود ندارد.", variant: "destructive" });
+        }
 
-            if (locationsResult.status === 'fulfilled') {
-                setAllLocations(locationsResult.value);
-            } else {
-                console.error("Failed to fetch locations:", locationsResult.reason);
-                toast({ title: "خطا", description: "امکان بارگذاری شهرها وجود ندارد.", variant: "destructive" });
-            }
-            
-            if (initialRequestsResult.status === 'fulfilled') {
-                const { requests: newRequests, nextCursor: newNextCursor, hasMore: newHasMore } = initialRequestsResult.value;
-                setRequests(newRequests);
-                setNextCursor(newNextCursor);
-                setHasMore(newHasMore);
-            } else {
-                 console.error("Failed to fetch initial requests:", initialRequestsResult.reason);
-                 toast({ title: "خطا", description: "امکان بارگذاری آگهی‌ها وجود ندارد.", variant: "destructive" });
-            }
+        setLoading(false);
+        isInitialFetch.current = false;
+    };
 
-            setLoading(false);
-        };
+    fetchAllInitialData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-        fetchAllInitialData();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Only run on initial mount
-
-  // This effect refetches data ONLY when location or sort order changes.
-  // It specifically ignores changes to 'category' on the homepage.
+  // This effect handles subsequent fetches (filter changes, infinite scroll)
   React.useEffect(() => {
-    if (!isInitialMount.current) {
-        fetchRequests(null, true);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.location, filters.sort, filters.neighborhood]);
+      // Don't run on the initial fetch, which is handled above.
+      if (isInitialFetch.current) return;
 
-  React.useEffect(() => {
-    if (inView && !loading && hasMore) {
-      fetchRequests(nextCursor, false);
-    }
+      if (inView && !loading && hasMore) {
+          fetchRequests(nextCursor, false);
+      }
   }, [inView, loading, hasMore, nextCursor, fetchRequests]);
+
+  // This effect specifically handles filter changes, but not infinite scroll.
+  React.useEffect(() => {
+      if (isInitialFetch.current) return;
+      fetchRequests(null, true);
+  }, [filters, fetchRequests]);
+
 
   React.useEffect(() => {
     const fetchStatusForExistingRequests = async () => {
