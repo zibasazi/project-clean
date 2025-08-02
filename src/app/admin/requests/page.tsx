@@ -127,7 +127,6 @@ const RequestTable = ({ status, searchQuery }: {
   const [hasMore, setHasMore] = React.useState(true);
 
   const fetchRequests = React.useCallback(async (cursor: string | null = null, isNewSearch = false) => {
-    if (loading && cursor) return;
     setLoading(true);
     if (!cursor || isNewSearch) {
       setError(null);
@@ -160,7 +159,7 @@ const RequestTable = ({ status, searchQuery }: {
     } finally {
       setLoading(false);
     }
-  }, [status, searchQuery, loading]); // Added 'loading' dependency back
+  }, [status, searchQuery]);
   
   React.useEffect(() => {
     fetchRequests(null, true);
