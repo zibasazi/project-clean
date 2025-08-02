@@ -8,7 +8,7 @@ import { Loader2, MessageSquare } from 'lucide-react';
 import ChatLayout from '@/components/chat/chat-layout';
 import type { Conversation, PopulatedConversation } from '@/lib/chat-types';
 import { useChat } from '@/contexts/ChatContext';
-import { ref, onValue, get, child } from 'firebase/database';
+import { ref, onValue, get, child, query as rtdbQuery, orderByChild, equalTo } from 'firebase/database';
 import { rtdb, db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuthModal } from '@/hooks/useAuthModal';
@@ -42,25 +42,33 @@ export default function ChatPageClient() {
     }
 
     setIsLoading(true);
+    // This query is now optimized. It queries an index to find only the user's conversations.
     const conversationsRef = ref(rtdb, 'conversations');
+    const userConversationsQuery = rtdbQuery(
+        conversationsRef,
+        orderByChild(`participantIds/${userProfile.uid}`),
+        equalTo(true)
+    );
 
-    const unsubscribe = onValue(conversationsRef, (snapshot) => {
-        const allConversations = snapshot.val();
-        if (allConversations) {
-            const userConversations = Object.entries(allConversations)
-                .map(([id, convData]: [string, any]) => ({ id, ...convData }))
-                .filter((conv: any) => conv.participantIds && conv.participantIds[userProfile.uid])
-                .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const unsubscribe = onValue(userConversationsQuery, (snapshot) => {
+        const userConversations: Conversation[] = [];
+        snapshot.forEach((childSnapshot) => {
+            userConversations.push({ id: childSnapshot.key, ...childSnapshot.val() });
+        });
+        
+        // Sort by the most recently updated
+        userConversations.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-            setConversations(userConversations as Conversation[]);
-        } else {
-            setConversations([]);
-        }
+        setConversations(userConversations);
         setIsLoading(false);
         setError(null);
     }, (err: any) => {
         console.error("Error fetching conversations:", err);
-        setError('خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.');
+        if (err.code === 'permission_denied') {
+             setError('خطا در دسترسی. لطفاً قوانین امنیتی Realtime Database را بررسی کنید.');
+        } else {
+             setError('خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.');
+        }
         setIsLoading(false);
     });
 
