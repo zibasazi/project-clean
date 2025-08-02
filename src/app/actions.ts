@@ -1267,6 +1267,7 @@ export async function getOrCreateConversation(
     const participants = [currentUserId, companionId].sort();
     const conversationId = participants.join('_');
     const conversationRef = ref(rtdb, `conversations/${conversationId}`);
+    const userConversationsRef = ref(rtdb, 'userConversations');
 
     try {
         const snapshot = await get(conversationRef);
@@ -1280,7 +1281,13 @@ export async function getOrCreateConversation(
                 requestTitle: adContext?.requestTitle || null,
                 unreadCount: { [currentUserId]: 0, [companionId]: 0 },
             };
-            await set(conversationRef, newConversationPayload);
+            
+            const updates: { [key: string]: any } = {};
+            updates[`/conversations/${conversationId}`] = newConversationPayload;
+            updates[`/userConversations/${currentUserId}/${conversationId}`] = true;
+            updates[`/userConversations/${companionId}/${conversationId}`] = true;
+            
+            await update(ref(rtdb), updates);
         }
         return conversationId;
     } catch (error) {
@@ -1288,6 +1295,7 @@ export async function getOrCreateConversation(
         throw new Error("مشکلی در شروع گفتگو پیش آمد.");
     }
 }
+
 
 const SendMessageSchema = z.object({
     conversationId: z.string(),
@@ -1873,7 +1881,7 @@ export async function hangUp(callId: string): Promise<void> {
                 await remove(callRef);
             }, 10000); 
         }
-    } catch (error) {
+    } catch (error: any) {
         console.error('Error hanging up call (RTDB):', error);
     }
 }
@@ -2140,53 +2148,54 @@ async function seedInitialBusinessCategories() {
 }
 
 export async function getBusinessCategories(): Promise<BusinessCategory[]> {
-    try {
-        const countSnapshot = await getCountFromServer(businessCategoriesCollection);
-        if (countSnapshot.data().count === 0) {
-            console.log("Business Categories collection is empty, attempting to seed...");
-            await seedInitialBusinessCategories();
-        }
-
-        const querySnapshot = await getDocs(query(businessCategoriesCollection));
-        const allCategories: BusinessCategory[] = querySnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-        } as BusinessCategory));
-
-        const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as BusinessCategory[] }]));
-        
-        let nestedCategories: BusinessCategory[] = [];
-
-        allCategories.forEach(cat => {
-            const catWithSubs = categoryMap.get(cat.id);
-            if (!catWithSubs) return;
-            if (cat.parentId && categoryMap.has(cat.parentId)) {
-                const parent = categoryMap.get(cat.parentId)!;
-                parent.subCategories.push(catWithSubs);
-            } else {
-                nestedCategories.push(catWithSubs);
-            }
-        });
-        
-        const sortRecursive = (categories: BusinessCategory[]) => {
-            categories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
-            categories.forEach(cat => {
-                if (cat.subCategories && cat.subCategories.length > 0) {
-                    sortRecursive(cat.subCategories);
-                }
-            });
-        };
-        sortRecursive(nestedCategories);
-
-        return nestedCategories;
-    } catch (error: any) {
-        console.error("Error fetching business categories:", error);
-        if (error.code === 'failed-precondition') {
-            throw new Error('ایندکس موردنیاز برای دسته‌بندی کسب‌وکار وجود ندارد. لطفا با پشتیبانی تماس بگیرید.');
-        }
-        throw new Error("مشکلی در بارگذاری دسته‌بندی‌های کسب‌وکار پیش آمد.");
+  try {
+    const countSnapshot = await getCountFromServer(businessCategoriesCollection);
+    if (countSnapshot.data().count === 0) {
+      console.log("Business Categories collection is empty, attempting to seed...");
+      await seedInitialBusinessCategories();
     }
+
+    const querySnapshot = await getDocs(query(businessCategoriesCollection));
+    const allCategories: BusinessCategory[] = querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data(),
+    } as BusinessCategory));
+
+    const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as BusinessCategory[] }]));
+    
+    let nestedCategories: BusinessCategory[] = [];
+
+    allCategories.forEach(cat => {
+      const catWithSubs = categoryMap.get(cat.id);
+      if (!catWithSubs) return;
+      if (cat.parentId && categoryMap.has(cat.parentId)) {
+        const parent = categoryMap.get(cat.parentId)!;
+        parent.subCategories.push(catWithSubs);
+      } else {
+        nestedCategories.push(catWithSubs);
+      }
+    });
+    
+    const sortRecursive = (categories: BusinessCategory[]) => {
+      categories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+      categories.forEach(cat => {
+        if (cat.subCategories && cat.subCategories.length > 0) {
+          sortRecursive(cat.subCategories);
+        }
+      });
+    };
+    sortRecursive(nestedCategories);
+
+    return nestedCategories;
+  } catch (error: any) {
+    console.error("Error fetching business categories:", error);
+    if (error.code === 'failed-precondition') {
+      throw new Error('ایندکس موردنیاز برای دسته‌بندی کسب‌وکار وجود ندارد. لطفا با پشتیبانی تماس بگیرید.');
+    }
+    throw new Error("مشکلی در بارگذاری دسته‌بندی‌های کسب‌وکار پیش آمد.");
+  }
 }
+
 
 
 const CreateBusinessCategorySchema = z.object({
@@ -2300,3 +2309,5 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
         throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
     }
 }
+
+    

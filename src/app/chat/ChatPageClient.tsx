@@ -34,46 +34,52 @@ export default function ChatPageClient() {
 
   // Fetches the user's conversations from RTDB.
   React.useEffect(() => {
-    if (authLoading) return;
-    if (!userProfile) {
-      setIsLoading(false);
-      setConversations([]);
-      return;
+    if (authLoading || !userProfile) {
+        setIsLoading(false);
+        setConversations([]);
+        return;
     }
 
     setIsLoading(true);
-    // This query is now optimized. It queries an index to find only the user's conversations.
-    const conversationsRef = ref(rtdb, 'conversations');
-    const userConversationsQuery = rtdbQuery(
-        conversationsRef,
-        orderByChild(`participantIds/${userProfile.uid}`),
-        equalTo(true)
-    );
-
-    const unsubscribe = onValue(userConversationsQuery, (snapshot) => {
-        const userConversations: Conversation[] = [];
-        snapshot.forEach((childSnapshot) => {
-            userConversations.push({ id: childSnapshot.key, ...childSnapshot.val() });
-        });
-        
-        // Sort by the most recently updated
-        userConversations.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-
-        setConversations(userConversations);
-        setIsLoading(false);
-        setError(null);
-    }, (err: any) => {
-        console.error("Error fetching conversations:", err);
-        if (err.code === 'permission_denied') {
-             setError('خطا در دسترسی. لطفاً قوانین امنیتی Realtime Database را بررسی کنید.');
-        } else {
-             setError('خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.');
+    const userConvRef = ref(rtdb, `userConversations/${userProfile.uid}`);
+    
+    const unsubscribe = onValue(userConvRef, async (snapshot) => {
+        if (!snapshot.exists()) {
+            setConversations([]);
+            setIsLoading(false);
+            return;
         }
+
+        const conversationIds = Object.keys(snapshot.val());
+        const conversationPromises = conversationIds.map(id => 
+            get(child(ref(rtdb, 'conversations'), id))
+        );
+        
+        try {
+            const conversationSnapshots = await Promise.all(conversationPromises);
+            const userConversations = conversationSnapshots
+                .map(snap => ({ id: snap.key, ...snap.val() }))
+                .filter(conv => conv.id); // Filter out any null/undefined conversations
+            
+            userConversations.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+            setConversations(userConversations as Conversation[]);
+            setError(null);
+        } catch (err: any) {
+            console.error("Error fetching conversation details:", err);
+            setError('خطا در بارگذاری جزئیات گفتگوها.');
+        } finally {
+            setIsLoading(false);
+        }
+    }, (err: any) => {
+        console.error("Error fetching user conversation list:", err);
+        setError('خطا در بارگذاری لیست گفتگوها. لطفاً قوانین امنیتی را بررسی کنید.');
         setIsLoading(false);
     });
 
     return () => unsubscribe();
   }, [userProfile, authLoading, setConversations, setIsLoading, setError]);
+
 
   const handleConversationSelect = React.useCallback(async (conversation: Conversation | null) => {
     if (!conversation) {
@@ -154,3 +160,5 @@ export default function ChatPageClient() {
     </div>
   );
 }
+
+    
