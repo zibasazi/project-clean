@@ -5,8 +5,8 @@ export interface Message {
   id: string;
   senderId: string;
   text?: string;
-  timestamp: Date;
-  editedAt?: Date;
+  timestamp: number; // RTDB uses number for timestamps
+  editedAt?: number;
   type: 'text' | 'image' | 'audio' | 'video';
   replyTo?: {
     messageId: string;
@@ -16,24 +16,23 @@ export interface Message {
   mediaUrl?: string;
   status?: 'pending' | 'uploading' | 'sending' | 'sent' | 'read' | 'error';
   progress?: number;
-  readBy: string[]; // List of user UIDs who have read the message
+  readBy: { [userId: string]: boolean }; // RTDB structure for read status
   conversationId?: string; // Only used for queueing
 }
 
-// Base conversation type, as stored in Firestore
+// Base conversation type, as stored in RTDB
 export interface Conversation {
-  id: string; // Firestore document ID
-  participantIds: string[]; // Array of user UIDs
+  id: string;
+  participantIds: { [userId: string]: boolean }; // Use keys for presence
   lastMessage: {
     text: string;
     senderId: string;
-    timestamp: Date;
+    timestamp: number;
   } | null;
-  updatedAt: Date;
+  updatedAt: number;
   requestId?: string | null;
   requestTitle?: string | null;
-  unreadCount: { [userId: string]: number }; // e.g., { uid1: 0, uid2: 5 }
-  typing?: { [key: string]: boolean };
+  unreadCount: { [userId: string]: number };
 }
 
 // Enriched conversation type for use in the UI
@@ -60,5 +59,5 @@ export interface Call {
   status: 'ringing' | 'connected' | 'ended' | 'declined' | 'missed' | 'calling';
   offer?: any;
   answer?: any;
-  createdAt?: any; // Should be a Timestamp
+  createdAt?: any;
 }

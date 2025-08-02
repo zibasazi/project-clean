@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/chat-types';
-import { format } from 'date-fns';
+import dayjs from 'dayjs';
 import { Check, CheckCheck, Clock, Reply, Loader2, Play, Pause, AlertCircle, MoreHorizontal, Edit, Trash } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
@@ -224,7 +224,7 @@ export function MessageBubble({
             { (message.type === 'text' || message.type === 'audio') && isLastInGroup && (
               <div className={cn("px-1 text-xs self-end shrink-0 select-none", isOwnMessage ? "text-primary-foreground/70" : "text-muted-foreground/70", "flex items-center gap-1")}>
                   {message.editedAt && <span className="opacity-70">(ویرایش شده)</span>}
-                  <span>{format(new Date(message.timestamp), 'HH:mm')}</span>
+                  <span>{dayjs(message.timestamp).format('HH:mm')}</span>
                   {isOwnMessage && getStatusIcon()}
               </div>
             )}

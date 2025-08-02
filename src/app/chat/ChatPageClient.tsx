@@ -8,8 +8,9 @@ import { Loader2, MessageSquare } from 'lucide-react';
 import ChatLayout from '@/components/chat/chat-layout';
 import type { Conversation, PopulatedConversation } from '@/lib/chat-types';
 import { useChat } from '@/contexts/ChatContext';
-import { collection, onSnapshot, query, where, getDoc, doc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { ref, onValue, get, child } from 'firebase/database';
+import { rtdb, db } from '@/lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import { useAuthModal } from '@/hooks/useAuthModal';
 import { Button } from '@/components/ui/button';
 import type { UserProfile } from '@/lib/mock-requests';
@@ -31,60 +32,40 @@ export default function ChatPageClient() {
     setIsLoading
   } = useChat();
 
-  // This effect fetches the user's conversations when the page is loaded.
+  // Fetches the user's conversations from RTDB.
   React.useEffect(() => {
-    if (authLoading) {
-        return; // Wait until authentication check is complete
-    }
-
+    if (authLoading) return;
     if (!userProfile) {
-      setIsLoading(false); // Not loading if user is not logged in
-      setConversations([]); // Clear any stale conversations
+      setIsLoading(false);
+      setConversations([]);
       return;
     }
 
     setIsLoading(true);
-    const q = query(
-      collection(db, 'conversations'), 
-      where('participantIds', 'array-contains', userProfile.uid)
-    );
+    const conversationsRef = ref(rtdb, 'conversations');
 
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const convsData = querySnapshot.docs.map(docSnap => {
-        const data = docSnap.data();
-        return {
-          id: docSnap.id,
-          participantIds: data.participantIds,
-          lastMessage: data.lastMessage ? {
-            ...data.lastMessage,
-            timestamp: data.lastMessage.timestamp?.toDate() || new Date(0),
-          } : null,
-          updatedAt: data.updatedAt?.toDate() || new Date(0),
-          requestId: data.requestId,
-          requestTitle: data.requestTitle,
-          unreadCount: data.unreadCount || {},
-        } as Conversation;
-      });
-      
-      // Sorting on the client-side to avoid needing a composite index
-      convsData.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    const unsubscribe = onValue(conversationsRef, (snapshot) => {
+        const allConversations = snapshot.val();
+        if (allConversations) {
+            const userConversations = Object.entries(allConversations)
+                .map(([id, convData]: [string, any]) => ({ id, ...convData }))
+                .filter((conv: any) => conv.participantIds && conv.participantIds[userProfile.uid])
+                .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-      setConversations(convsData);
-      setIsLoading(false);
-      setError(null);
+            setConversations(userConversations as Conversation[]);
+        } else {
+            setConversations([]);
+        }
+        setIsLoading(false);
+        setError(null);
     }, (err: any) => {
-      console.error("Error fetching conversations:", err);
-      const errorMessage = err.code === 'permission-denied' 
-        ? 'خطا در دسترسی. لطفاً قوانین امنیتی Firestore را بررسی کنید.'
-        : 'خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.';
-      setError(errorMessage);
-      setIsLoading(false);
+        console.error("Error fetching conversations:", err);
+        setError('خطا در بارگذاری گفتگوها. لطفاً اتصال اینترنت خود را بررسی کنید.');
+        setIsLoading(false);
     });
 
-    // Cleanup the listener when the component unmounts or user changes.
     return () => unsubscribe();
   }, [userProfile, authLoading, setConversations, setIsLoading, setError]);
-
 
   const handleConversationSelect = React.useCallback(async (conversation: Conversation | null) => {
     if (!conversation) {
@@ -93,8 +74,7 @@ export default function ChatPageClient() {
     }
     if (!userProfile) return;
 
-    // Populate companion info on select
-    const companionId = conversation.participantIds.find(p => p !== userProfile.uid);
+    const companionId = Object.keys(conversation.participantIds).find(p => p !== userProfile.uid);
     if (!companionId) {
         setError("خطا: اطلاعات مخاطب یافت نشد.");
         setActiveConversation(null);
@@ -118,12 +98,9 @@ export default function ChatPageClient() {
         setActiveConversation(null);
     }
     
-    // Clear URL parameter when user selects a different chat
     router.replace('/chat', { scroll: false });
   }, [userProfile, setActiveConversation, setError, router]);
 
-
-  // New effect to handle pre-selecting a conversation from URL
   React.useEffect(() => {
     const convIdFromUrl = searchParams.get('convId');
     if (convIdFromUrl && conversations.length > 0 && !activeConversation) {
@@ -134,7 +111,6 @@ export default function ChatPageClient() {
     }
   }, [searchParams, conversations, activeConversation, handleConversationSelect]);
   
-  // Show a loader while authentication is in progress.
   if (authLoading) {
     return (
       <div className="flex h-[calc(100vh-64px)] w-full items-center justify-center">
@@ -143,7 +119,6 @@ export default function ChatPageClient() {
     );
   }
 
-  // If not authenticated, show a prompt to log in
   if (!userProfile) {
     return (
       <div className="flex flex-col h-[calc(100vh-64px)] w-full items-center justify-center text-center bg-muted/20" dir="rtl">
@@ -157,7 +132,6 @@ export default function ChatPageClient() {
     );
   }
 
-  // Render the chat layout with the fetched data for authenticated users.
   return (
     <div className="h-[calc(100vh-65px)] overflow-hidden bg-background">
       <ChatLayout

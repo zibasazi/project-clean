@@ -10,8 +10,8 @@ import { ChatMessagesList } from './chat-messages-list';
 import { ChatInput } from './chat-input';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { collection, onSnapshot, query, orderBy, Timestamp, doc, getDocs, limit, startAfter, where } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { ref, onValue, off, query, orderByChild, limitToLast, endBefore, get } from 'firebase/database';
+import { rtdb } from '@/lib/firebase';
 import { CallModal } from '@/components/call-modal';
 import { offlineMessageQueue } from '@/lib/db';
 import { useIsOnline } from '@/hooks/useIsOnline';
@@ -44,10 +44,10 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const isOnline = useIsOnline();
   
   const [hasMoreMessages, setHasMoreMessages] = React.useState(true);
-  const [lastMessageDoc, setLastMessageDoc] = React.useState<any>(null);
+  const [oldestMessageKey, setOldestMessageKey] = React.useState<string | null>(null);
   const [isCompanionTyping, setIsCompanionTyping] = React.useState(false);
   const [activeMessageId, setActiveMessageId] = React.useState<string | null>(null);
-  const companionId = conversation.participantIds.find(p => p !== currentUser.uid);
+  const companionId = Object.keys(conversation.participantIds).find(p => p !== currentUser.uid);
 
   const [uploads, setUploads] = React.useState<Upload[]>([]);
 
@@ -58,7 +58,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const [callData, setCallData] = React.useState<any | null>(null);
   const [isMuted, setIsMuted] = React.useState(false);
   
-  // Listener for real-time messages
   React.useEffect(() => {
     if (!conversation.id) {
       setLoading(false);
@@ -66,26 +65,20 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     }
     
     setLoading(true);
-    const messagesQuery = query(
-      collection(db, `conversations/${conversation.id}/messages`), 
-      orderBy('timestamp', 'desc'),
-      limit(MESSAGES_PER_PAGE)
-    );
+    const messagesRef = ref(rtdb, `messages/${conversation.id}`);
+    const messagesQuery = query(messagesRef, orderByChild('timestamp'), limitToLast(MESSAGES_PER_PAGE));
     
-    const unsubscribe = onSnapshot(messagesQuery, (querySnapshot) => {
-        const fetchedMessages = querySnapshot.docs.map(docSnap => {
-            const data = docSnap.data();
-            return {
-                id: docSnap.id,
-                ...data,
-                timestamp: (data.timestamp as Timestamp)?.toDate() || new Date(),
-                editedAt: (data.editedAt as Timestamp)?.toDate(),
-            } as Message;
-        }).reverse(); // Reverse to have oldest first
-
+    const unsubscribe = onValue(messagesQuery, (snapshot) => {
+        const fetchedMessages: Message[] = [];
+        snapshot.forEach(childSnapshot => {
+            fetchedMessages.push({ id: childSnapshot.key!, ...childSnapshot.val() });
+        });
+        
         setMessages(fetchedMessages);
-        setLastMessageDoc(querySnapshot.docs[querySnapshot.docs.length - 1]);
-        setHasMoreMessages(querySnapshot.docs.length === MESSAGES_PER_PAGE);
+        if (fetchedMessages.length > 0) {
+            setOldestMessageKey(fetchedMessages[0].id);
+        }
+        setHasMoreMessages(fetchedMessages.length === MESSAGES_PER_PAGE);
         setLoading(false);
     }, (error) => {
         console.error("Conversation snapshot error:", error);
@@ -93,76 +86,70 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => off(messagesQuery, 'value', unsubscribe);
   }, [conversation.id, toast]);
 
-  // Listener for typing status
-   React.useEffect(() => {
-    if (!conversation.id) return;
-    const unsub = onSnapshot(doc(db, "conversations", conversation.id), (doc) => {
-        const typingStatus = doc.data()?.typing || {};
-        if (companionId) {
-            setIsCompanionTyping(typingStatus[companionId] || false);
-        }
+  React.useEffect(() => {
+    if (!conversation.id || !companionId) return;
+    const typingRef = ref(rtdb, `typingStatus/${conversation.id}/${companionId}`);
+    const unsubscribe = onValue(typingRef, (snapshot) => {
+        setIsCompanionTyping(snapshot.val() === true);
     });
-    return () => unsub();
+    return () => off(typingRef, 'value', unsubscribe);
   }, [conversation.id, companionId]);
 
    // Listener for incoming calls
     React.useEffect(() => {
         if (!currentUser) return;
-        const q = query(
-            collection(db, 'calls'),
-            where('calleeId', '==', currentUser.uid),
-            where('conversationId', '==', conversation.id),
-            where('status', '==', 'ringing')
-        );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            if (!snapshot.empty) {
-                const incomingCallDoc = snapshot.docs[0];
-                setCallData({ id: incomingCallDoc.id, ...incomingCallDoc.data() } as any);
-            }
+        const callsRef = ref(rtdb, 'calls');
+        const q = query(callsRef, orderByChild('calleeId'), equalTo(currentUser.uid));
+        
+        const unsubscribe = onValue(q, (snapshot) => {
+            snapshot.forEach((childSnapshot) => {
+                const call = childSnapshot.val();
+                if (call.conversationId === conversation.id && call.status === 'ringing') {
+                    setCallData({ id: childSnapshot.key, ...call });
+                }
+            });
         });
 
-        return () => unsubscribe();
+        return () => off(q, 'value', unsubscribe);
     }, [currentUser.uid, conversation.id]);
 
-    // Listener for active call state changes
     React.useEffect(() => {
-        if (!callData?.id || !currentUser) return;
-
-        const unsubscribe = onSnapshot(doc(db, 'calls', callData.id), async (callDoc) => {
-            const updatedCallData = { id: callDoc.id, ...callDoc.data() } as any;
-            setCallData(updatedCallData);
+        if (!callData?.id) return;
+        const callRef = ref(rtdb, `calls/${callData.id}`);
+        const unsubscribe = onValue(callRef, async (callDoc) => {
+            if (!callDoc.exists()) {
+                handleHangUp();
+                return;
+            }
+            const updatedCallData = callDoc.val();
+            setCallData({ id: callDoc.key, ...updatedCallData });
 
             if (!peerConnectionRef.current) return;
             
             if (updatedCallData.answer && !peerConnectionRef.current.currentRemoteDescription) {
                 await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(updatedCallData.answer));
             }
-            
-            if (updatedCallData.status === 'ended') {
-                handleHangUp();
-            }
         });
-        
-        const candidatesCollection = collection(db, `calls/${callData.id}/${callData.callerId === currentUser.uid ? 'callee' : 'caller'}Candidates`);
-        const unsubCandidates = onSnapshot(candidatesCollection, (snapshot) => {
-            snapshot.docChanges().forEach((change) => {
-                if (change.type === 'added') {
-                    const candidate = new RTCIceCandidate(change.doc.data());
-                    peerConnectionRef.current?.addIceCandidate(candidate);
-                }
+
+        const callerCandidatesRef = ref(rtdb, `calls/${callData.id}/callerCandidates`);
+        const calleeCandidatesRef = ref(rtdb, `calls/${callData.id}/calleeCandidates`);
+        const remoteCandidatesRef = callData.callerId === currentUser.uid ? calleeCandidatesRef : callerCandidatesRef;
+
+        const unsubCandidates = onValue(remoteCandidatesRef, (snapshot) => {
+             snapshot.forEach((childSnapshot) => {
+                const candidate = new RTCIceCandidate(childSnapshot.val());
+                peerConnectionRef.current?.addIceCandidate(candidate);
             });
         });
 
         return () => {
-            unsubscribe();
-            unsubCandidates();
+            off(callRef, 'value', unsubscribe);
+            off(remoteCandidatesRef, 'value', unsubCandidates);
         };
     }, [callData?.id, currentUser?.uid]);
-
 
   const handleSendMessage = React.useCallback(async (text: string, currentReplyTo: Message | null, media?: { type: 'image' | 'video' | 'audio', url: string }) => {
     if ((!text || !text.trim()) && !media) return;
@@ -176,7 +163,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         id: tempId,
         senderId: currentUser.uid,
         text: text,
-        timestamp: new Date(),
+        timestamp: Date.now(),
         type: media?.type || 'text',
         mediaUrl: media?.url,
         replyTo: currentReplyTo ? {
@@ -185,7 +172,8 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             senderName: currentReplyTo.senderId === currentUser.uid ? 'شما' : conversation.companion.displayName || 'کاربر'
         } : null,
         status: isOnline ? 'sending' : 'pending',
-        readBy: [currentUser.uid],
+        readBy: { [currentUser.uid]: true },
+        conversationId: conversation.id,
     };
 
     if (!media) { 
@@ -197,7 +185,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             title: "شما آفلاین هستید",
             description: "پیام شما به محض اتصال به اینترنت ارسال خواهد شد.",
         });
-        await offlineMessageQueue.add({ ...optimisticMessage, conversationId: conversation.id });
+        await offlineMessageQueue.add({ ...optimisticMessage });
         return;
     }
 
@@ -222,8 +210,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     }
   }, [currentUser, conversation.id, conversation.companion, isOnline, toast]);
 
-
-  const handleEditMessage = React.useCallback(async (message: Message, newText: string) => {
+    const handleEditMessage = React.useCallback(async (message: Message, newText: string) => {
         if (!message || message.text === newText) {
             setEditingMessage(null);
             return;
@@ -235,7 +222,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
                 messageId: message.id,
                 newText,
             });
-            // The optimistic update is handled by the onSnapshot listener
         } catch (error: any) {
             toast({
                 title: 'خطا در ویرایش پیام',
@@ -272,36 +258,39 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         setUploads(prev => [...prev, ...newUploads]);
     }, []);
 
-    // Cleanup effect for completed/errored uploads
     React.useEffect(() => {
         if (uploads.some(u => u.status === 'completed' || u.status === 'error')) {
             const timer = setTimeout(() => {
                 setUploads(prev => prev.filter(u => u.status === 'pending' || u.status === 'uploading'));
-            }, 3000); // Remove after 3 seconds
+            }, 3000);
             return () => clearTimeout(timer);
         }
     }, [uploads]);
 
     const loadMoreMessages = async () => {
-        if (!hasMoreMessages || !lastMessageDoc) return;
+        if (!hasMoreMessages || !oldestMessageKey) return;
 
+        const messagesRef = ref(rtdb, `messages/${conversation.id}`);
         const moreMessagesQuery = query(
-            collection(db, `conversations/${conversation.id}/messages`),
-            orderBy('timestamp', 'desc'),
-            startAfter(lastMessageDoc),
-            limit(MESSAGES_PER_PAGE)
+            messagesRef,
+            orderByChild('timestamp'),
+            endBefore(messages[0].timestamp, oldestMessageKey),
+            limitToLast(MESSAGES_PER_PAGE)
         );
 
-        const querySnapshot = await getDocs(moreMessagesQuery);
-        const newMessages = querySnapshot.docs.map(docSnap => ({
-            id: docSnap.id,
-            ...docSnap.data(),
-            timestamp: (docSnap.data().timestamp as Timestamp)?.toDate() || new Date(),
-        } as Message)).reverse();
+        const snapshot = await get(moreMessagesQuery);
+        if (snapshot.exists()) {
+            const newMessages: Message[] = [];
+            snapshot.forEach(childSnapshot => {
+                newMessages.push({ id: childSnapshot.key!, ...childSnapshot.val() });
+            });
 
-        setMessages(prev => [...newMessages, ...prev]);
-        setLastMessageDoc(querySnapshot.docs[querySnapshot.docs.length - 1]);
-        setHasMoreMessages(querySnapshot.docs.length === MESSAGES_PER_PAGE);
+            setMessages(prev => [...newMessages, ...prev]);
+            setOldestMessageKey(newMessages[0]?.id || null);
+            setHasMoreMessages(newMessages.length === MESSAGES_PER_PAGE);
+        } else {
+            setHasMoreMessages(false);
+        }
     };
   
     const handleTyping = (isTyping: boolean) => {
@@ -320,8 +309,6 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         setActiveMessageId(null);
     }
 
-
-    // --- Call Handlers ---
     const initializePeerConnection = async () => {
         const pc = new RTCPeerConnection(servers);
         peerConnectionRef.current = pc;
@@ -346,10 +333,8 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     
         pc.onicecandidate = async (event) => {
             if (event.candidate) {
-                const callDoc = callData || (await getDocs(query(collection(db, 'calls'), where('callerId', '==', currentUser.uid), where('calleeId', '==', companionId), where('status', '==', 'calling'), limit(1)))).docs[0];
-                if (callDoc) {
-                    await addIceCandidate(callDoc.id, event.candidate.toJSON(), 'caller');
-                }
+                const callId = callData?.id || (await get(query(ref(rtdb, 'calls'), orderByChild('callerId'), equalTo(currentUser.uid)))).val()?.id;
+                if(callId) await addIceCandidate(callId, event.candidate.toJSON(), 'caller');
             }
         };
     

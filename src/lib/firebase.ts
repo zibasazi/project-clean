@@ -4,6 +4,7 @@ import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getMessaging } from 'firebase/messaging';
+import { getDatabase } from 'firebase/database';
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
@@ -12,21 +13,16 @@ const firebaseConfig = {
   projectId: "niazfinder",
   storageBucket: "niazfinder.appspot.com",
   messagingSenderId: "412651770070",
-  appId: "1:412651770070:web:c1cac28218cf4372c17977"
+  appId: "1:412651770070:web:c1cac28218cf4372c17977",
+  databaseURL: "https://niazfinder-default-rtdb.firebaseio.com"
 };
 
 const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 const db = getFirestore(app);
+const rtdb = getDatabase(app);
 const storage = getStorage(app);
-
-// getAuth() ensures that Auth is only initialized once and that it's a singleton.
-// It is safe to call this multiple times.
-// On the server, it will return a limited-functionality instance.
-// On the client, it will return the fully-functional instance.
 const auth: Auth = getAuth(app);
-
-// Conditionally get messaging instance only on the client
 const messaging = typeof window !== 'undefined' ? getMessaging(app) : null;
 
-export { app, auth, db, storage, messaging };
+export { app, auth, db, rtdb, storage, messaging };

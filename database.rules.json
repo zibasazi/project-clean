@@ -1,0 +1,53 @@
+
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        // Users can read their own profile info
+        ".read": "auth != null && auth.uid === $uid",
+        // Users can write to their own profile info
+        ".write": "auth != null && auth.uid === $uid",
+        // Publicly readable fields
+        "displayName": { ".read": true },
+        "photoURL": { ".read": true },
+        "username": { ".read": true },
+        "bio": { ".read": true }
+      },
+      // Usernames must be unique
+       ".read": "auth != null",
+       "usernames": {
+         ".write": "auth != null"
+       }
+    },
+    "conversations": {
+      "$conversationId": {
+        // Can read/write if the user is a participant in the conversation
+        ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+        ".write": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+      }
+    },
+    "messages": {
+      "$conversationId": {
+        // Can read/write messages if the user is a participant in the conversation
+        ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+        ".write": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+      }
+    },
+    "typingStatus": {
+        "$conversationId": {
+            ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+            "$uid": {
+                // A user can only write their own typing status
+                ".write": "auth != null && auth.uid === $uid"
+            }
+        }
+    },
+    "calls": {
+        "$callId": {
+            // Can read/write if user is either the caller or callee
+            ".read": "auth != null && (data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)",
+            ".write": "auth != null && (data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)"
+        }
+    }
+  }
+}

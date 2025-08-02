@@ -68,7 +68,7 @@ export function ChatMessagesList({
         load();
     }, [inView, hasMore, isLoadingMore, onLoadMore]);
   
-  const companionId = conversation.participantIds.find(p => p !== currentUser.uid);
+  const companionId = Object.keys(conversation.participantIds).find(p => p !== currentUser.uid);
 
   const getGroupedMessages = React.useCallback((): MessageGroup[] => {
     if (!messages || messages.length === 0) return [];
@@ -173,7 +173,7 @@ export function ChatMessagesList({
                 return (
                     <div key={`group-${index}-${group.messages[0].id}`} className={cn("flex flex-col gap-0.5", group.isOwnMessage ? 'items-end' : 'items-start')} onClick={(e) => e.stopPropagation()}>
                          {group.messages.map((message, messageIndex) => {
-                            const isRead = companionId ? (message.readBy || []).includes(companionId) : false;
+                            const isRead = companionId ? message.readBy?.[companionId] === true : false;
                             return (
                                 <MessageBubble
                                     key={message.id}

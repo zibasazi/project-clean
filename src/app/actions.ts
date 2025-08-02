@@ -18,7 +18,7 @@ import {
   Timestamp,
   type QueryDocumentSnapshot,
   addDoc,
-  serverTimestamp,
+  serverTimestamp as firestoreServerTimestamp,
   setDoc,
   writeBatch,
   type QueryConstraint,
@@ -26,7 +26,20 @@ import {
   arrayUnion,
   or,
 } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { 
+    ref, 
+    set, 
+    push, 
+    serverTimestamp as rtdbServerTimestamp, 
+    get, 
+    child, 
+    update,
+    query as rtdbQuery,
+    orderByChild,
+    equalTo,
+    remove
+} from 'firebase/database';
+import { db, rtdb } from '@/lib/firebase';
 import type { Request as RequestData, UserProfile, Business, CategoryTrait, BusinessCategory } from '@/lib/mock-requests';
 import { z } from 'zod';
 import type { Category, Province, City } from '@/lib/constants';
@@ -301,14 +314,11 @@ export async function getUsers(params: GetUsersParams): Promise<{
 
         const isSearching = !!(searchQuery && searchQuery.trim());
 
-        // For search, we query displayName and email separately. Firestore does not support OR queries on different fields efficiently without composite indexes for every combination.
-        // A more robust search would use a dedicated search service like Algolia or Typesense.
         if (isSearching) {
             const sq = searchQuery.trim();
-            // A simple starts-with query on display name
             constraints.push(where('displayName', '>=', sq), where('displayName', '<=', sq + '\uf8ff'));
             constraints.push(orderBy('displayName'));
-            constraints.push(limit(100)); // Limit search results
+            constraints.push(limit(100));
         } else {
             constraints.push(orderBy('createdAt', 'desc'));
             if (lastDocId) {
@@ -393,7 +403,6 @@ export async function getAdminRequests(params: GetAdminRequestsParams): Promise<
         if (isSearching) {
             const sq = searchQuery.trim();
             constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
-            // Apply sorting for search as well to keep it consistent
             constraints.push(orderBy('title'));
             constraints.push(limit(FILTER_RESULT_LIMIT));
         } else {
@@ -507,7 +516,7 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
             avatarImage: user.avatarImage || null,
             avatarFallback: avatarFallback,
             email: user.email || null,
-            timestamp: serverTimestamp(),
+            timestamp: firestoreServerTimestamp(),
             status: 'pending', // New requests need approval
         });
         return { id: docRef.id };
@@ -523,7 +532,6 @@ export async function createRequest(data: z.infer<typeof CreateRequestSchema>): 
 // --- CATEGORY ACTIONS ---
 const categoryCollection = collection(db, 'categories');
 
-// This data is only used for seeding if the collection is empty.
 const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
   {
     name: 'املاک',
@@ -1249,140 +1257,113 @@ export async function deleteCity(provinceId: string, cityId: string): Promise<vo
 }
 
 
-// --- CONVERSATION ACTIONS (Refactored Chat System) ---
+// --- CONVERSATION ACTIONS (RTDB) ---
 
 export async function getOrCreateConversation(
   currentUserId: string, 
   companionId: string, 
   adContext?: { requestId: string; requestTitle: string }
 ): Promise<string> {
-  const participants = [currentUserId, companionId].sort();
-  const conversationId = `${participants[0]}_${participants[1]}`;
-  const conversationRef = doc(db, 'conversations', conversationId);
-  
-  try {
-    const docSnap = await getDoc(conversationRef);
+    const participants = [currentUserId, companionId].sort();
+    const conversationId = participants.join('_');
+    const conversationRef = ref(rtdb, `conversations/${conversationId}`);
 
-    if (!docSnap.exists()) {
-      // Create the conversation if it doesn't exist.
-      const newConversationPayload = {
-        participantIds: participants,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        lastMessage: null,
-        // Only set the ad context if the conversation is being created for the first time.
-        requestId: adContext?.requestId || null,
-        requestTitle: adContext?.requestTitle || null,
-        unreadCount: { [currentUserId]: 0, [companionId]: 0 },
-        typing: { [currentUserId]: false, [companionId]: false },
-      };
-      await setDoc(conversationRef, newConversationPayload);
+    try {
+        const snapshot = await get(conversationRef);
+        if (!snapshot.exists()) {
+            const newConversationPayload = {
+                participantIds: { [currentUserId]: true, [companionId]: true },
+                createdAt: rtdbServerTimestamp(),
+                updatedAt: rtdbServerTimestamp(),
+                lastMessage: null,
+                requestId: adContext?.requestId || null,
+                requestTitle: adContext?.requestTitle || null,
+                unreadCount: { [currentUserId]: 0, [companionId]: 0 },
+            };
+            await set(conversationRef, newConversationPayload);
+        }
+        return conversationId;
+    } catch (error) {
+        console.error("Error in getOrCreateConversation (RTDB):", error);
+        throw new Error("مشکلی در شروع گفتگو پیش آمد.");
     }
-    
-    return conversationId;
-    
-  } catch (error: any) {
-    console.error("Error in getOrCreateConversation:", error);
-    if (error.code === 'unavailable') {
-      throw new Error("اتصال به سرور برقرار نشد.");
-    }
-    // Re-throw a generic error to be caught by the client
-    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
-  }
 }
 
 const SendMessageSchema = z.object({
-  conversationId: z.string(),
-  senderId: z.string(),
-  text: z.string(),
-  type: z.enum(['text', 'image', 'audio', 'video']).default('text'),
-  mediaUrl: z.string().url().optional().nullable(),
-  replyTo: z.object({
-    messageId: z.string(),
+    conversationId: z.string(),
+    senderId: z.string(),
     text: z.string(),
-    senderName: z.string(),
-  }).nullable().optional(),
+    type: z.enum(['text', 'image', 'audio', 'video']).default('text'),
+    mediaUrl: z.string().url().optional().nullable(),
+    replyTo: z.object({
+        messageId: z.string(),
+        text: z.string(),
+        senderName: z.string(),
+    }).nullable().optional(),
 });
 type SendMessageData = z.infer<typeof SendMessageSchema>;
 
 export async function sendMessage(data: SendMessageData): Promise<{ success: boolean; error?: string; messageId?: string }> {
-  try {
-    const validation = SendMessageSchema.parse(data);
-    const { conversationId, senderId, ...messageData } = validation;
+    try {
+        const validation = SendMessageSchema.parse(data);
+        const { conversationId, senderId, ...messageData } = validation;
 
-    // 1. Input validation
-    if (!messageData.text.trim() && !messageData.mediaUrl) {
-      return { success: false, error: "پیام نمی‌تواند خالی باشد." };
+        if (!messageData.text.trim() && !messageData.mediaUrl) {
+            return { success: false, error: "پیام نمی‌تواند خالی باشد." };
+        }
+
+        const messagesRef = ref(rtdb, `messages/${conversationId}`);
+        const newMessageRef = push(messagesRef);
+
+        const lastMessageText =
+            messageData.type === 'text'
+                ? messageData.text
+                : messageData.type === 'image'
+                ? '🖼️ تصویر'
+                : messageData.type === 'video'
+                ? '📹 ویدیو'
+                : '🎤 پیام صوتی';
+        
+        const conversationSnap = await get(ref(rtdb, `conversations/${conversationId}`));
+        if (!conversationSnap.exists()) {
+            throw new Error("مکالمه مورد نظر یافت نشد.");
+        }
+        const conversationData = conversationSnap.val();
+        const recipientId = Object.keys(conversationData.participantIds).find((p: string) => p !== senderId);
+
+        if (!recipientId) {
+            throw new Error("دریافت کننده پیام یافت نشد.");
+        }
+
+        const updates: { [key: string]: any } = {};
+        updates[`/messages/${conversationId}/${newMessageRef.key}`] = {
+            ...messageData,
+            senderId,
+            timestamp: rtdbServerTimestamp(),
+            readBy: { [senderId]: true }
+        };
+        updates[`/conversations/${conversationId}/lastMessage`] = {
+            id: newMessageRef.key,
+            text: lastMessageText,
+            senderId: senderId,
+            timestamp: rtdbServerTimestamp(),
+        };
+        updates[`/conversations/${conversationId}/updatedAt`] = rtdbServerTimestamp();
+        updates[`/conversations/${conversationId}/unreadCount/${recipientId}`] = (conversationData.unreadCount?.[recipientId] || 0) + 1;
+        updates[`/typingStatus/${conversationId}/${senderId}`] = false;
+
+        await update(ref(rtdb), updates);
+
+        revalidatePath(`/chat/${conversationId}`);
+        revalidatePath('/chat');
+
+        return { success: true, messageId: newMessageRef.key! };
+    } catch (error: any) {
+        console.error("Error sending message (RTDB):", error);
+        return { success: false, error: error.message || "مشکلی در ارسال پیام پیش آمد." };
     }
-
-    // 2. Get a new write batch instance for atomic operations
-    const batch = writeBatch(db);
-
-    // 3. Define the reference for the new message document (ID is auto-generated)
-    const messageRef = doc(collection(db, `conversations/${conversationId}/messages`));
-
-    // 4. Add the "create message" operation to the batch
-    batch.set(messageRef, {
-      ...messageData,
-      senderId,
-      timestamp: serverTimestamp(),
-      readBy: [senderId]
-    });
-
-    // 5. Define the reference for the parent conversation document
-    const conversationDocRef = doc(db, 'conversations', conversationId);
-    
-    // 6. Determine the text for the last message preview
-    const lastMessageText =
-        messageData.type === 'text'
-            ? messageData.text
-            : messageData.type === 'image'
-            ? '🖼️ تصویر'
-            : messageData.type === 'video'
-            ? '📹 ویدیو'
-            : '🎤 پیام صوتی';
-
-    // 7. Add the "update conversation" operation to the batch
-    const conversationSnap = await getDoc(conversationDocRef);
-    if (!conversationSnap.exists()) {
-        throw new Error("مکالمه مورد نظر یافت نشد.");
-    }
-    const conversationData = conversationSnap.data();
-    const recipientId = conversationData.participantIds.find((p: string) => p !== senderId);
-
-    if (!recipientId) {
-        throw new Error("دریافت کننده پیام یافت نشد.");
-    }
-
-    batch.update(conversationDocRef, {
-      lastMessage: {
-        id: messageRef.id,
-        text: lastMessageText,
-        senderId: senderId,
-        timestamp: serverTimestamp(),
-      },
-      updatedAt: serverTimestamp(),
-      [`unreadCount.${recipientId}`]: increment(1),
-      [`typing.${senderId}`]: false,
-    });
-
-    // 8. Commit the batch to execute all operations at once
-    await batch.commit();
-
-    // 9. Revalidate paths to update the UI
-    revalidatePath(`/chat/${conversationId}`);
-    revalidatePath('/chat');
-
-    return { success: true, messageId: messageRef.id };
-
-  } catch (error: any) {
-    console.error("Error sending message:", error);
-    if (error.code === 'unavailable') {
-      return { success: false, error: "اتصال به سرور برقرار نشد. پیام شما ارسال نشد." };
-    }
-    return { success: false, error: error.message || "مشکلی در ارسال پیام پیش آمد." };
-  }
 }
+
 
 const EditMessageSchema = z.object({
     conversationId: z.string(),
@@ -1396,33 +1377,18 @@ export async function editMessage(data: EditMessageData): Promise<void> {
         const validation = EditMessageSchema.parse(data);
         const { conversationId, messageId, newText } = validation;
 
-        const messageDocRef = doc(db, `conversations/${conversationId}/messages`, messageId);
-        
-        const messageSnap = await getDoc(messageDocRef);
-        if (!messageSnap.exists()) {
-            throw new Error("پیام مورد نظر یافت نشد.");
-        }
-        
-        // Update the message text and add edited timestamp
-        await updateDoc(messageDocRef, {
-            text: newText,
-            editedAt: serverTimestamp(),
-        });
+        const updates: { [key: string]: any } = {};
+        updates[`/messages/${conversationId}/${messageId}/text`] = newText;
+        updates[`/messages/${conversationId}/${messageId}/editedAt`] = rtdbServerTimestamp();
 
-        // If this is the last message, update the conversation document as well
-        const conversationDocRef = doc(db, "conversations", conversationId);
-        const conversationSnap = await getDoc(conversationDocRef);
-        if (conversationSnap.exists() && conversationSnap.data().lastMessage?.id === messageId) {
-            await updateDoc(conversationDocRef, {
-                "lastMessage.text": newText
-            });
+        const conversationSnap = await get(ref(rtdb, `conversations/${conversationId}`));
+        if (conversationSnap.exists() && conversationSnap.val().lastMessage?.id === messageId) {
+            updates[`/conversations/${conversationId}/lastMessage/text`] = newText;
         }
 
+        await update(ref(rtdb), updates);
     } catch (error: any) {
-        console.error("Error editing message:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد. پیام شما ویرایش نشد.");
-        }
+        console.error("Error editing message (RTDB):", error);
         throw new Error("مشکلی در ویرایش پیام پیش آمد.");
     }
 }
@@ -1430,27 +1396,22 @@ export async function editMessage(data: EditMessageData): Promise<void> {
 
 export async function markConversationAsRead(conversationId: string, userId: string): Promise<void> {
     try {
-        const conversationRef = doc(db, 'conversations', conversationId);
-        await updateDoc(conversationRef, {
-            [`unreadCount.${userId}`]: 0
-        });
+        const unreadCountRef = ref(rtdb, `conversations/${conversationId}/unreadCount/${userId}`);
+        await set(unreadCountRef, 0);
     } catch (error: any) {
-        // This is a background task, so we just log the error without notifying the user
-        console.error("Error marking conversation as read:", error);
+        console.error("Error marking conversation as read (RTDB):", error);
     }
 }
 
 export async function setTypingStatus(conversationId: string, userId: string, isTyping: boolean): Promise<void> {
     try {
-        const conversationRef = doc(db, 'conversations', conversationId);
-        await updateDoc(conversationRef, {
-            [`typing.${userId}`]: isTyping
-        });
+        const typingRef = ref(rtdb, `typingStatus/${conversationId}/${userId}`);
+        await set(typingRef, isTyping);
     } catch (error: any) {
-        // This is a non-critical background operation
-        console.warn("Could not set typing status:", error);
+        console.warn("Could not set typing status (RTDB):", error);
     }
 }
+
 
 // --- NOTIFICATION ACTIONS ---
 
@@ -1481,7 +1442,7 @@ export async function createNotificationSubscription(data: NotificationSubscript
         await addDoc(subscriptionsCollection, {
             userId,
             filters,
-            createdAt: serverTimestamp(),
+            createdAt: firestoreServerTimestamp(),
         });
     } catch (error: any) {
         console.error("Error creating notification subscription:", error);
@@ -1647,7 +1608,7 @@ export async function toggleBookmark(userId: string, requestId: string): Promise
       await deleteDoc(bookmarkRef);
       return { bookmarked: false };
     } else {
-      await setDoc(bookmarkRef, { bookmarkedAt: serverTimestamp() });
+      await setDoc(bookmarkRef, { bookmarkedAt: firestoreServerTimestamp() });
       return { bookmarked: true };
     }
   } catch (error: any) {
@@ -1735,7 +1696,7 @@ export async function submitReport(data: z.infer<typeof SubmitReportSchema>): Pr
     await addDoc(reportsCollection, {
       ...validation,
       status: 'new',
-      createdAt: serverTimestamp(),
+      createdAt: firestoreServerTimestamp(),
     });
   } catch (error: any) {
     console.error("Error submitting report:", error);
@@ -1752,16 +1713,28 @@ export async function getReportsForAdmin(): Promise<ReportData[]> {
         const reportsQuery = query(collection(db, 'reports'), orderBy('createdAt', 'desc'));
         const reportsSnapshot = await getDocs(reportsQuery);
 
+        if (reportsSnapshot.empty) {
+            return [];
+        }
+
         const requestIds = Array.from(new Set(reportsSnapshot.docs.map(doc => doc.data().requestId)));
         
         let requestsData: Record<string, RequestData> = {};
 
-        if (requestIds.length > 0) {
-            const requestsQuery = query(collection(db, 'requests'), where('__name__', 'in', requestIds));
-            const requestsSnapshot = await getDocs(requestsQuery);
-            requestsSnapshot.forEach(doc => {
-                requestsData[doc.id] = { id: doc.id, ...doc.data() } as RequestData;
-            });
+        // Use chunks to avoid hitting 'in' query limits if there are many reports
+        const idChunks: string[][] = [];
+        for (let i = 0; i < requestIds.length; i += 30) {
+            idChunks.push(requestIds.slice(i, i + 30));
+        }
+
+        for (const chunk of idChunks) {
+            if (chunk.length > 0) {
+                const requestsQuery = query(collection(db, 'requests'), where('__name__', 'in', chunk));
+                const requestsSnapshot = await getDocs(requestsQuery);
+                requestsSnapshot.forEach(doc => {
+                    requestsData[doc.id] = { id: doc.id, ...doc.data() } as RequestData;
+                });
+            }
         }
 
         const reports: ReportData[] = reportsSnapshot.docs.map(reportDoc => {
@@ -1851,73 +1824,60 @@ export async function updateThemeSettings(settings: ThemeSettings): Promise<void
 }
 
 
-// --- WebRTC Call Actions ---
-
-const callsCollection = collection(db, 'calls');
+// --- WebRTC Call Actions (RTDB) ---
 
 export async function createCallOffer(callerId: string, calleeId: string, conversationId: string, offer: any): Promise<string> {
     try {
-        const callDocRef = await addDoc(callsCollection, {
+        const callRef = push(ref(rtdb, 'calls'));
+        await set(callRef, {
             callerId,
             calleeId,
             conversationId,
             offer,
             status: 'ringing',
-            createdAt: serverTimestamp(),
+            createdAt: rtdbServerTimestamp(),
         });
-
-        // Initialize sub-collections for ICE candidates to prevent race conditions
-        const callerCandidatesRef = collection(db, `calls/${callDocRef.id}/callerCandidates`);
-        const calleeCandidatesRef = collection(db, `calls/${callDocRef.id}/calleeCandidates`);
-        await Promise.all([
-          addDoc(callerCandidatesRef, { init: true }),
-          addDoc(calleeCandidatesRef, { init: true })
-        ]);
-
-        return callDocRef.id;
+        return callRef.key!;
     } catch (error) {
-        console.error('Error creating call offer:', error);
+        console.error('Error creating call offer (RTDB):', error);
         throw new Error('مشکلی در ایجاد تماس پیش آمد.');
     }
 }
 
 export async function answerCall(callId: string, answer: any): Promise<void> {
     try {
-        const callDocRef = doc(db, 'calls', callId);
-        await updateDoc(callDocRef, { answer, status: 'connected' });
+        const callRef = ref(rtdb, `calls/${callId}`);
+        await update(callRef, { answer, status: 'connected' });
     } catch (error) {
-        console.error('Error answering call:', error);
+        console.error('Error answering call (RTDB):', error);
         throw new Error('مشکلی در پاسخ به تماس پیش آمد.');
     }
 }
 
 export async function addIceCandidate(callId: string, candidate: any, userType: 'caller' | 'callee'): Promise<void> {
     try {
-        const candidatesCollection = collection(db, `calls/${callId}/${userType}Candidates`);
-        await addDoc(candidatesCollection, candidate);
-    } catch (error: any) {
-        console.error(`Error adding ${userType} ICE candidate:`, error);
-        // This is often a non-critical error, so we don't throw to the user.
+        const candidatesRef = ref(rtdb, `calls/${callId}/${userType}Candidates`);
+        await push(candidatesRef, candidate);
+    } catch (error) {
+        console.error(`Error adding ${userType} ICE candidate (RTDB):`, error);
     }
 }
 
 export async function hangUp(callId: string): Promise<void> {
     try {
-        const callDocRef = doc(db, 'calls', callId);
-        const callDoc = await getDoc(callDocRef);
+        const callRef = ref(rtdb, `calls/${callId}`);
+        const callDoc = await get(callRef);
         if (callDoc.exists()) {
-            await updateDoc(callDocRef, { status: 'ended' });
-            // Optionally, delete after a timeout to ensure all clients get the 'ended' status
-            // This also helps clean up the database.
+            await update(callRef, { status: 'ended' });
             setTimeout(async () => {
-                await deleteDoc(callDocRef);
+                await remove(callRef);
             }, 10000); 
         }
     } catch (error) {
-        console.error('Error hanging up call:', error);
-        // This is a cleanup operation, so we don't throw to the user
+        console.error('Error hanging up call (RTDB):', error);
     }
 }
+
 
 // --- PUSH NOTIFICATION ACTIONS ---
 export async function savePushSubscription(userId: string, token: string): Promise<void> {
@@ -1986,7 +1946,7 @@ export async function createBusiness(data: CreateBusinessData): Promise<{ id: st
             username: user.username,
             avatarImage: user.avatarImage || null,
             avatarFallback,
-            timestamp: serverTimestamp(),
+            timestamp: firestoreServerTimestamp(),
             status: 'pending',
             traits: {}, // Initialize with empty traits
         });
@@ -2180,52 +2140,54 @@ async function seedInitialBusinessCategories() {
 }
 
 export async function getBusinessCategories(): Promise<BusinessCategory[]> {
-  try {
-    const countSnapshot = await getCountFromServer(businessCategoriesCollection);
-    if (countSnapshot.data().count === 0) {
-      console.log("Business Categories collection is empty, attempting to seed...");
-      await seedInitialBusinessCategories();
-    }
-    
-    const querySnapshot = await getDocs(query(businessCategoriesCollection));
-    const allCategories: BusinessCategory[] = querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-    } as BusinessCategory));
+    try {
+        const countSnapshot = await getCountFromServer(businessCategoriesCollection);
+        if (countSnapshot.data().count === 0) {
+            console.log("Business Categories collection is empty, attempting to seed...");
+            await seedInitialBusinessCategories();
+        }
 
-    const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as BusinessCategory[] }]));
-    
-    let nestedCategories: BusinessCategory[] = [];
+        const querySnapshot = await getDocs(query(businessCategoriesCollection));
+        const allCategories: BusinessCategory[] = querySnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data(),
+        } as BusinessCategory));
 
-    allCategories.forEach(cat => {
-      const catWithSubs = categoryMap.get(cat.id);
-      if (cat.parentId && categoryMap.has(cat.parentId)) {
-        const parent = categoryMap.get(cat.parentId)!;
-        parent.subCategories.push(catWithSubs!);
-      } else {
-        nestedCategories.push(catWithSubs!);
-      }
-    });
-    
-    const sortRecursive = (categories: BusinessCategory[]) => {
-        categories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
-        categories.forEach(cat => {
-            if (cat.subCategories && cat.subCategories.length > 0) {
-                sortRecursive(cat.subCategories);
+        const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as BusinessCategory[] }]));
+        
+        let nestedCategories: BusinessCategory[] = [];
+
+        allCategories.forEach(cat => {
+            const catWithSubs = categoryMap.get(cat.id);
+            if (!catWithSubs) return;
+            if (cat.parentId && categoryMap.has(cat.parentId)) {
+                const parent = categoryMap.get(cat.parentId)!;
+                parent.subCategories.push(catWithSubs);
+            } else {
+                nestedCategories.push(catWithSubs);
             }
         });
-    };
-    sortRecursive(nestedCategories);
+        
+        const sortRecursive = (categories: BusinessCategory[]) => {
+            categories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+            categories.forEach(cat => {
+                if (cat.subCategories && cat.subCategories.length > 0) {
+                    sortRecursive(cat.subCategories);
+                }
+            });
+        };
+        sortRecursive(nestedCategories);
 
-    return nestedCategories;
-  } catch (error: any) {
-    console.error("Error fetching business categories:", error);
-    if (error.code === 'failed-precondition') {
-        throw new Error('ایندکس موردنیاز برای دسته‌بندی کسب‌وکار وجود ندارد. لطفا با پشتیبانی تماس بگیرید.');
+        return nestedCategories;
+    } catch (error: any) {
+        console.error("Error fetching business categories:", error);
+        if (error.code === 'failed-precondition') {
+            throw new Error('ایندکس موردنیاز برای دسته‌بندی کسب‌وکار وجود ندارد. لطفا با پشتیبانی تماس بگیرید.');
+        }
+        throw new Error("مشکلی در بارگذاری دسته‌بندی‌های کسب‌وکار پیش آمد.");
     }
-    throw new Error("مشکلی در بارگذاری دسته‌بندی‌های کسب‌وکار پیش آمد.");
-  }
 }
+
 
 const CreateBusinessCategorySchema = z.object({
   name: z.string().min(1, 'نام الزامی است.'),
@@ -2291,6 +2253,8 @@ export async function updateBusinessCategory(data: z.infer<typeof UpdateBusiness
         const parentDoc = await getDoc(doc(db, 'business_categories', parentId));
         if (parentDoc.exists()) {
             newFinalSlug = `${parentDoc.data().slug}/${slug}`;
+        } else {
+             newFinalSlug = slug; // It's a top-level category now
         }
     }
 
@@ -2300,7 +2264,7 @@ export async function updateBusinessCategory(data: z.infer<typeof UpdateBusiness
         label: name,
         value: newFinalSlug,
         slug: newFinalSlug,
-        parentId: parentId || null,
+        parentId: parentId && parentId !== 'none' ? parentId : null,
         description: description || null,
         traits: traits || [],
     });

@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { Loader2, AlertCircle, Search, Circle } from 'lucide-react';
+import { Loader2, AlertCircle, Search } from 'lucide-react';
 import type { Conversation } from '@/lib/chat-types';
 import type { UserProfile } from '@/lib/mock-requests';
 import { cn } from '@/lib/utils';
@@ -35,7 +35,7 @@ const ChatListItem = ({
   currentUserId
 }: ChatListItemProps) => {
   const { lastMessage, requestTitle, unreadCount } = conversation;
-  const companionId = conversation.participantIds.find(p => p !== currentUserId);
+  const companionId = Object.keys(conversation.participantIds).find(p => p !== currentUserId);
   const [companion, setCompanion] = React.useState<Partial<UserProfile> | null>(null);
 
   React.useEffect(() => {
@@ -113,8 +113,6 @@ export function ChatList({ conversations, selectedConversationId, onConversation
 
   const filteredConversations = React.useMemo(() => {
     if (!searchTerm) return conversations;
-    // Note: This search is basic and works on already loaded data. 
-    // For a full search, a backend solution would be needed.
     return conversations.filter(c => 
       c.requestTitle?.toLowerCase().includes(searchTerm.toLowerCase())
     );
