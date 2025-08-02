@@ -4,39 +4,22 @@
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
-        "displayName": { ".read": true },
-        "photoURL": { ".read": true },
-        "username": { ".read": true },
-        "bio": { ".read": true }
-      },
-      "usernames": {
-        ".read": "auth != null",
-        "$username": {
-          ".write": "auth != null && newData.val() === auth.uid"
-        }
+        ".write": "auth != null && auth.uid === $uid"
       }
     },
     "conversations": {
       "$conversationId": {
         ".read": "auth != null && data.child('participantIds').child(auth.uid).exists()",
         ".write": "auth != null && (!data.exists() || data.child('participantIds').child(auth.uid).exists())",
-        "messages": {
-          ".indexOn": "timestamp"
-        },
-        "unreadCount": {
-          "$uid": {
-            ".write": "auth != null && auth.uid === $uid"
-          }
-        },
         ".indexOn": "updatedAt"
       }
     },
     "messages": {
-        "$conversationId": {
-            ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
-            ".write": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()"
-        }
+      "$conversationId": {
+        ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+        ".write": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+        ".indexOn": "timestamp"
+      }
     },
     "typingStatus": {
       "$conversationId": {
