@@ -18,32 +18,24 @@
       }
     },
     "conversations": {
-      // Add index for querying conversations by participant ID
-      ".indexOn": ["participantIds/my-uid-placeholder", "participantIds/other-uid-placeholder"],
       "$conversationId": {
         ".read": "auth != null && data.child('participantIds').child(auth.uid).exists()",
         ".write": "auth != null && (!data.exists() || data.child('participantIds').child(auth.uid).exists())",
-        
         "messages": {
-          ".indexOn": "timestamp",
-          "$messageId": {
-            ".write": "newData.child('senderId').val() === auth.uid"
-          }
+          ".indexOn": "timestamp"
         },
-
         "unreadCount": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid"
           }
-        }
+        },
+        ".indexOn": "updatedAt"
       }
     },
     "messages": {
         "$conversationId": {
-             // Messages can only be read if the user is a participant of the conversation.
             ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
-            // You can only write messages to conversations you are a part of.
-            ".write": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+            ".write": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()"
         }
     },
     "typingStatus": {
@@ -57,7 +49,8 @@
     "calls": {
       "$callId": {
         ".read": "auth != null && (data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)",
-        ".write": "auth != null && (!data.exists() || data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)"
+        ".write": "auth != null && (!data.exists() || data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)",
+        ".indexOn": "calleeId"
       }
     }
   }
