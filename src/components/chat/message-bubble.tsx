@@ -272,3 +272,5 @@ export function MessageBubble({
     </motion.div>
   );
 }
+
+    

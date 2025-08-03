@@ -172,7 +172,7 @@ export function ChatInput({
                     transition={{ duration: 0.2 }}
                 >
                     <div className="relative p-2 pl-3 rounded-lg bg-background border-l-4 border-primary overflow-hidden">
-                        <p className="font-semibold text-primary text-sm">{replyTo.senderId}</p>
+                        <p className="font-semibold text-primary text-sm">{replyTo.senderId === "YOU" ? "شما" : replyTo.senderName}</p>
                         <p className="text-muted-foreground text-sm mt-0.5">{replyTo.text ? (replyTo.text.length > 50 ? `${replyTo.text.substring(0, 50)}...` : replyTo.text) : ''}</p>
                          <Button variant="ghost" size="icon" onClick={onClearReply} className="absolute h-7 w-7 top-1/2 -translate-y-1/2 left-1"><X className="h-4 w-4"/></Button>
                     </div>
@@ -224,3 +224,5 @@ export function ChatInput({
     </div>
   );
 }
+
+    

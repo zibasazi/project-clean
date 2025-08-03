@@ -1254,6 +1254,30 @@ export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema
   }
 }
 
+export async function getUserProfileByUsername(username: string): Promise<UserProfile | null> {
+    try {
+        const q = query(collection(db, 'users'), where('username', '==', username), limit(1));
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            return null;
+        }
+
+        const userDoc = querySnapshot.docs[0];
+        const data = userDoc.data();
+        
+        return {
+            ...data,
+            uid: userDoc.id,
+            createdAt: data.createdAt?.toMillis() || Date.now(),
+        } as UserProfile;
+
+    } catch (error) {
+        console.error("Error fetching user profile by username:", error);
+        return null;
+    }
+}
+
 export async function getBookmarkedRequests(userId: string): Promise<RequestData[]> {
     if (!userId) return [];
     try {
@@ -1848,6 +1872,10 @@ export async function updateBusinessCategory(data: z.infer<typeof UpdateBusiness
         } else {
              newFinalSlug = slug;
         }
+    } else {
+        const parts = oldData.slug.split('/');
+        parts[parts.length - 1] = slug;
+        newFinalSlug = parts.join('/');
     }
 
     const batch = writeBatch(db);
@@ -2097,7 +2125,7 @@ export async function addIceCandidate(callId: string, candidate: any, userType: 
     try {
         const candidatesRef = ref(rtdb, `calls/${callId}/${userType}Candidates`);
         await push(candidatesRef, candidate);
-    } catch (error) {
+    } catch (error: any) {
         console.error(`Error adding ${userType} ICE candidate (RTDB):`, error);
     }
 }
@@ -2116,3 +2144,5 @@ export async function hangUp(callId: string): Promise<void> {
         console.error('Error hanging up call (RTDB):', error);
     }
 }
+
+    

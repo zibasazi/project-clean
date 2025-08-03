@@ -453,3 +453,5 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         </>
     );
 }
+
+    
