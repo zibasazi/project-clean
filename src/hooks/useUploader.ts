@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useRef } from 'react';
 import {
   ref,
   uploadBytesResumable,
@@ -20,7 +20,7 @@ type UploaderOptions = {
 };
 
 export function useUploader() {
-    const [uploadTask, setUploadTask] = useState<UploadTask | null>(null);
+    const uploadTaskRef = useRef<UploadTask | null>(null);
 
     const startUpload = async ({ file, conversationId, onProgress, onComplete, onError }: UploaderOptions) => {
         let fileToUpload = file;
@@ -50,7 +50,7 @@ export function useUploader() {
         const path = `conversations/${conversationId}/media/${uniqueFileName}`;
         const storageRef = ref(storage, path);
         const task = uploadBytesResumable(storageRef, fileToUpload, { contentType: fileToUpload.type });
-        setUploadTask(task);
+        uploadTaskRef.current = task;
 
         task.on(
             'state_changed',
@@ -78,8 +78,8 @@ export function useUploader() {
     };
 
     const cancel = () => {
-        if (uploadTask) {
-            uploadTask.cancel();
+        if (uploadTaskRef.current) {
+            uploadTaskRef.current.cancel();
         }
     };
     

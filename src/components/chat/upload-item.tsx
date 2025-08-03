@@ -64,14 +64,14 @@ export const UploadItem = ({ upload, setUploads, onUploadComplete, conversationI
     };
 
     const fileType = upload.file.type.split('/')[0];
-    const renderIcon = () => {
+    const renderIcon = React.useMemo(() => {
         switch(fileType) {
             case 'image': return <ImageIcon className="w-8 h-8 text-muted-foreground" />;
             case 'video': return <VideoIcon className="w-8 h-8 text-muted-foreground" />;
             case 'audio': return <Mic className="w-8 h-8 text-muted-foreground" />;
             default: return <FileIcon className="w-8 h-8 text-muted-foreground" />;
         }
-    };
+    }, [fileType]);
 
     return (
         <div className="relative w-24 h-24 rounded-lg overflow-hidden border bg-background flex-shrink-0 group">
@@ -79,7 +79,7 @@ export const UploadItem = ({ upload, setUploads, onUploadComplete, conversationI
                 <Image src={localUrl} alt={upload.file.name} fill className="object-cover" />
             ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-1 p-2 text-center">
-                    {renderIcon()}
+                    {renderIcon}
                     <p className="text-xs text-muted-foreground line-clamp-2">{upload.file.name}</p>
                 </div>
             )}

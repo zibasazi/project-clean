@@ -186,9 +186,13 @@ export function MessageBubble({
                 />
             );
         case 'video':
-             return message.mediaUrl ? <VideoPlayer src={message.mediaUrl} /> : null;
+             return renderMediaWithProgress(
+                message.mediaUrl ? <VideoPlayer src={message.mediaUrl} /> : null
+             );
         case 'audio':
-            return <AudioPlayerBubble message={message} isOwnMessage={isOwnMessage} />;
+            return renderMediaWithProgress(
+                <AudioPlayerBubble message={message} isOwnMessage={isOwnMessage} />
+            );
         case 'text':
         default:
             return <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.text}</p>;
@@ -272,5 +276,3 @@ export function MessageBubble({
     </motion.div>
   );
 }
-
-    
