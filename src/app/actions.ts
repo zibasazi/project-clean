@@ -1256,47 +1256,70 @@ export async function deleteCity(provinceId: string, cityId: string): Promise<vo
     }
 }
 
+// --- START OF REALTIME DATABASE CHAT FUNCTIONS ---
 
-// --- CONVERSATION ACTIONS (RTDB) ---
-
+/**
+ * Finds an existing conversation in REALTIME DATABASE or creates a new one.
+ * @param currentUserId - The ID of the user initiating the chat.
+ * @param companionId - The ID of the other user in the conversation.
+ * @param adContext - Optional context about the ad this chat is about.
+ * @returns The ID of the existing or newly created conversation.
+ */
 export async function getOrCreateConversation(
-  currentUserId: string, 
-  companionId: string, 
+  currentUserId: string,
+  companionId: string,
   adContext?: { requestId: string; requestTitle: string }
 ): Promise<string> {
-    const participants = [currentUserId, companionId].sort();
-    const conversationId = participants.join('_');
-    const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-    const userConversationsRef = ref(rtdb, 'userConversations');
+  // Create a consistent, sorted ID for the conversation to avoid duplicates
+  const participants = [currentUserId, companionId].sort();
+  const conversationId = `${participants[0]}_${participants[1]}`;
+  const conversationRef = ref(rtdb, `conversations/${conversationId}`);
 
-    try {
-        const snapshot = await get(conversationRef);
-        if (!snapshot.exists()) {
-            const newConversationPayload = {
-                participantIds: { [currentUserId]: true, [companionId]: true },
-                createdAt: rtdbServerTimestamp(),
-                updatedAt: rtdbServerTimestamp(),
-                lastMessage: null,
-                requestId: adContext?.requestId || null,
-                requestTitle: adContext?.requestTitle || null,
-                unreadCount: { [currentUserId]: 0, [companionId]: 0 },
-            };
-            
-            const updates: { [key: string]: any } = {};
-            updates[`/conversations/${conversationId}`] = newConversationPayload;
-            updates[`/userConversations/${currentUserId}/${conversationId}`] = true;
-            updates[`/userConversations/${companionId}/${conversationId}`] = true;
-            
-            await update(ref(rtdb), updates);
+  try {
+    const snapshot = await get(conversationRef);
+
+    if (!snapshot.exists()) {
+      // If the conversation doesn't exist, create it
+      const newConversationPayload = {
+        participantIds: {
+          [participants[0]]: true,
+          [participants[1]]: true,
+        },
+        createdAt: rtdbServerTimestamp(),
+        updatedAt: rtdbServerTimestamp(),
+        lastMessage: null,
+        requestId: adContext?.requestId || null,
+        requestTitle: adContext?.requestTitle || null,
+        unreadCount: {
+            [currentUserId]: 0,
+            [companionId]: 0,
         }
-        return conversationId;
-    } catch (error) {
-        console.error("Error in getOrCreateConversation (RTDB):", error);
-        throw new Error("مشکلی در شروع گفتگو پیش آمد.");
+      };
+      await set(conversationRef, newConversationPayload);
+
+      // Also create a reference for each user for easy lookup of their conversations
+      const user1ConvoRef = ref(rtdb, `userConversations/${participants[0]}/${conversationId}`);
+      const user2ConvoRef = ref(rtdb, `userConversations/${participants[1]}/${conversationId}`);
+      await set(user1ConvoRef, true);
+      await set(user2ConvoRef, true);
     }
+
+    revalidatePath('/chat');
+    return conversationId;
+    
+  } catch (error: any) {
+    console.error("Error in getOrCreateConversation (RTDB):", error);
+    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
+  }
 }
 
-
+/**
+ * Sends a message in a conversation and updates the conversation's metadata.
+ * @param conversationId - The ID of the conversation.
+ * @param senderId - The UID of the user sending the message.
+ * @param text - The content of the message.
+ * @returns An object indicating success or failure.
+ */
 const SendMessageSchema = z.object({
     conversationId: z.string(),
     senderId: z.string(),
@@ -1371,6 +1394,7 @@ export async function sendMessage(data: SendMessageData): Promise<{ success: boo
         return { success: false, error: error.message || "مشکلی در ارسال پیام پیش آمد." };
     }
 }
+// --- END OF REALTIME DATABASE CHAT FUNCTIONS ---
 
 
 const EditMessageSchema = z.object({
@@ -2309,5 +2333,3 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
         throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
     }
 }
-
-    
