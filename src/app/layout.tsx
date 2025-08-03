@@ -15,6 +15,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { getThemeSettings } from './actions';
 import { FcmInitializer } from '@/components/fcm-initializer';
 import { InstallPwaButton } from '@/components/install-pwa-button';
+import { ChatProvider } from '@/contexts/ChatContext';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -97,19 +98,21 @@ export default async function RootLayout({
           <TooltipProvider delayDuration={100}>
             <AuthProvider>
               <AuthModalProvider>
-                <FilterProvider>
-                  <BusinessFilterProvider>
-                    <div className="relative flex min-h-screen flex-col">
-                      <BGPattern variant="dots" size={40} fill="hsl(var(--border))" mask="fade-y" className="opacity-50 fixed" />
-                      <Header />
-                      <main className="flex-1">{children}</main>
-                    </div>
-                    <Toaster />
-                    <AuthModal />
-                    <InstallPwaButton />
-                    <FcmInitializer />
-                  </BusinessFilterProvider>
-                </FilterProvider>
+                <ChatProvider>
+                  <FilterProvider>
+                    <BusinessFilterProvider>
+                      <div className="relative flex min-h-screen flex-col">
+                        <BGPattern variant="dots" size={40} fill="hsl(var(--border))" mask="fade-y" className="opacity-50 fixed" />
+                        <Header />
+                        <main className="flex-1">{children}</main>
+                      </div>
+                      <Toaster />
+                      <AuthModal />
+                      <InstallPwaButton />
+                      <FcmInitializer />
+                    </BusinessFilterProvider>
+                  </FilterProvider>
+                </ChatProvider>
               </AuthModalProvider>
             </AuthProvider>
           </TooltipProvider>

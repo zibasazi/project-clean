@@ -19,7 +19,6 @@ export default function ChatPageClient() {
   const { userProfile, loading: authLoading } = useAuth();
   const { openAuthModal } = useAuthModal();
   const router = useRouter();
-  const searchParams = useSearchParams();
   
   const { 
     conversations, 
@@ -111,19 +110,7 @@ export default function ChatPageClient() {
         setError("خطا در بارگذاری اطلاعات مخاطب.");
         setActiveConversation(null);
     }
-    
-    router.replace('/chat', { scroll: false });
-  }, [userProfile, setActiveConversation, setError, router]);
-
-  React.useEffect(() => {
-    const convIdFromUrl = searchParams.get('convId');
-    if (convIdFromUrl && conversations.length > 0 && !activeConversation) {
-        const convToSelect = conversations.find(c => c.id === convIdFromUrl);
-        if (convToSelect) {
-            handleConversationSelect(convToSelect);
-        }
-    }
-  }, [searchParams, conversations, activeConversation, handleConversationSelect]);
+  }, [userProfile, setActiveConversation, setError]);
   
   if (authLoading) {
     return (
@@ -160,5 +147,3 @@ export default function ChatPageClient() {
     </div>
   );
 }
-
-    

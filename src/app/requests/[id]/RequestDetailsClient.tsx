@@ -1,7 +1,7 @@
 
 'use client';
 
-import type { Request as RequestData } from '@/lib/mock-requests';
+import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,13 @@ import { BookmarkButton } from '@/components/bookmark-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ReportDialog } from '@/components/report-dialog';
 import { useRouter } from 'next/navigation';
+import { useChat } from '@/contexts/ChatContext';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { PopulatedConversation } from '@/lib/chat-types';
+import { ref, get as getRTDB } from 'firebase/database';
+import { rtdb } from '@/lib/firebase';
+
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -33,6 +40,8 @@ export default function RequestDetailsClient({ request }: { request: RequestData
     const { openAuthModal } = useAuthModal();
     const router = useRouter();
     const { toast } = useToast();
+    const { setActiveConversation } = useChat();
+
     const [isStartingChat, setIsStartingChat] = React.useState(false);
     const [isBookmarked, setIsBookmarked] = React.useState(false);
     const [isLoadingBookmark, setIsLoadingBookmark] = React.useState(true);
@@ -84,7 +93,26 @@ export default function RequestDetailsClient({ request }: { request: RequestData
                 request.userId,
                 { requestId: request.id, requestTitle: request.title }
             );
-            router.push(`/chat?convId=${conversationId}`);
+
+            // Fetch full conversation data to populate the chat state
+            const [conversationSnap, companionSnap] = await Promise.all([
+                getRTDB(ref(rtdb, `conversations/${conversationId}`)),
+                getDoc(doc(db, 'users', request.userId))
+            ]);
+            
+            if (!conversationSnap.exists() || !companionSnap.exists()) {
+                throw new Error("Failed to fetch created conversation data.");
+            }
+
+            const populatedConversation: PopulatedConversation = {
+                id: conversationId,
+                ...conversationSnap.val(),
+                companion: companionSnap.data() as UserProfile,
+            };
+
+            setActiveConversation(populatedConversation);
+            router.push(`/chat`);
+
         } catch (error: any) {
             console.error("Failed to start chat:", error);
             toast({
