@@ -68,18 +68,39 @@ export function ChatMessagesList({
         load();
     }, [inView, hasMore, isLoadingMore, onLoadMore]);
   
-  const companionId = Object.keys(conversation.participantIds).find(p => p !== currentUser.uid);
+  const companionId = conversation.companion?.uid;
 
   const getGroupedMessages = React.useCallback((): MessageGroup[] => {
     if (!messages || messages.length === 0) return [];
     
     const result: MessageGroup[] = [];
     let lastDate: string | null = null;
+    
+    let messageGroups: { senderId: string, messages: Message[] }[] = [];
     let currentGroup: Message[] = [];
 
     for (let i = 0; i < messages.length; i++) {
         const message = messages[i];
-        const messageDate = dayjs(message.timestamp);
+        const prevMessage = messages[i - 1];
+
+        const isSameSender = prevMessage && prevMessage.senderId === message.senderId;
+        const timeDiff = prevMessage ? dayjs(message.timestamp).diff(dayjs(prevMessage.timestamp), 'minute') : Infinity;
+
+        if (isSameSender && timeDiff < 5) {
+            currentGroup.push(message);
+        } else {
+            if (currentGroup.length > 0) {
+                messageGroups.push({ senderId: currentGroup[0].senderId, messages: [...currentGroup] });
+            }
+            currentGroup = [message];
+        }
+    }
+    if (currentGroup.length > 0) {
+        messageGroups.push({ senderId: currentGroup[0].senderId, messages: [...currentGroup] });
+    }
+
+    messageGroups.forEach(group => {
+        const messageDate = dayjs(group.messages[0].timestamp);
         let dateString: string;
 
         if (dayjs().isSame(messageDate, 'day')) {
@@ -91,52 +112,19 @@ export function ChatMessagesList({
         }
 
         if (dateString !== lastDate) {
-            if (currentGroup.length > 0) {
-                 result.push({
-                    type: 'message',
-                    group: {
-                        senderId: currentGroup[0].senderId,
-                        isOwnMessage: currentGroup[0].senderId === currentUser.uid,
-                        messages: [...currentGroup],
-                    }
-                });
-                currentGroup = [];
-            }
             result.push({ type: 'date_separator', date: dateString });
             lastDate = dateString;
         }
-        
-        const prevMessage = messages[i - 1];
-        const isSameSender = prevMessage && prevMessage.senderId === message.senderId;
-        const timeDiff = prevMessage ? messageDate.diff(dayjs(prevMessage.timestamp), 'minute') : Infinity;
 
-        if (isSameSender && timeDiff < 5) {
-            currentGroup.push(message);
-        } else {
-            if (currentGroup.length > 0) {
-                result.push({
-                    type: 'message',
-                    group: {
-                        senderId: currentGroup[0].senderId,
-                        isOwnMessage: currentGroup[0].senderId === currentUser.uid,
-                        messages: [...currentGroup],
-                    }
-                });
-            }
-            currentGroup = [message];
-        }
-    }
-
-    if (currentGroup.length > 0) {
         result.push({
             type: 'message',
             group: {
-                senderId: currentGroup[0].senderId,
-                isOwnMessage: currentGroup[0].senderId === currentUser.uid,
-                messages: [...currentGroup],
+                senderId: group.senderId,
+                isOwnMessage: group.senderId === currentUser.uid,
+                messages: group.messages,
             }
         });
-    }
+    });
 
     return result;
   }, [messages, currentUser.uid]);

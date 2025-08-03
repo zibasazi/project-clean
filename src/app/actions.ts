@@ -1926,58 +1926,27 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
 // REALTIME DATABASE FUNCTIONS (Chat System)
 // ==============================================================================
 
+/**
+ * Generates a consistent conversation ID from two user IDs.
+ * This is a pure function and does not perform any database operations.
+ * It's designed to be called from the client to determine the conversation ID before
+ * attempting to read or write to the database, simplifying security rules and client logic.
+ *
+ * @param currentUserId - The ID of the first user.
+ * @param companionId - The ID of the second user.
+ * @returns The unique conversation ID string.
+ */
 export async function getOrCreateConversation(
   currentUserId: string,
-  companionId: string,
-  adContext?: { requestId: string; requestTitle: string }
+  companionId: string
 ): Promise<string> {
+  if (!currentUserId || !companionId) {
+    throw new Error("شناسه‌های کاربری معتبر نیستند.");
+  }
   // Create a consistent, sorted ID for the conversation to avoid duplicates
   const participants = [currentUserId, companionId].sort();
   const conversationId = `${participants[0]}_${participants[1]}`;
-  const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-
-  try {
-    const snapshot = await get(conversationRef);
-
-    if (!snapshot.exists()) {
-      // If the conversation doesn't exist, create it.
-      // We use separate 'set' calls to comply with security rules,
-      // as a user can only write to their own userConversations path.
-      const newConversationPayload = {
-        participantIds: {
-          [participants[0]]: true,
-          [participants[1]]: true,
-        },
-        createdAt: rtdbServerTimestamp(),
-        updatedAt: rtdbServerTimestamp(),
-        lastMessage: null,
-        requestId: adContext?.requestId || null,
-        requestTitle: adContext?.requestTitle || null,
-        unreadCount: {
-          [currentUserId]: 0,
-          [companionId]: 0,
-        }
-      };
-      
-      // 1. Create the main conversation document
-      await set(conversationRef, newConversationPayload);
-
-      // 2. Create a reference for the first user
-      const user1ConvoRef = ref(rtdb, `userConversations/${participants[0]}/${conversationId}`);
-      await set(user1ConvoRef, true);
-      
-      // 3. Create a reference for the second user
-      const user2ConvoRef = ref(rtdb, `userConversations/${participants[1]}/${conversationId}`);
-      await set(user2ConvoRef, true);
-    }
-
-    revalidatePath('/chat');
-    return conversationId;
-    
-  } catch (error: any) {
-    console.error("Error in getOrCreateConversation (RTDB):", error);
-    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
-  }
+  return conversationId;
 }
 
 const SendMessageSchema = z.object({
@@ -2153,5 +2122,3 @@ export async function hangUp(callId: string): Promise<void> {
         console.error('Error hanging up call (RTDB):', error);
     }
 }
-
-    

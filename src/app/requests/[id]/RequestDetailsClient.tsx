@@ -26,7 +26,7 @@ import { useChat } from '@/contexts/ChatContext';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { PopulatedConversation } from '@/lib/chat-types';
-import { ref, get as getRTDB } from 'firebase/database';
+import { ref, get as getRTDB, set, serverTimestamp, onValue } from 'firebase/database';
 import { rtdb } from '@/lib/firebase';
 
 
@@ -70,7 +70,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
             setIsLoadingBookmark(false);
         }
     }, [userProfile, request.id]);
-
+    
     const handleStartChat = async () => {
         if (!userProfile) {
             openAuthModal();
@@ -88,25 +88,45 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         
         setIsStartingChat(true);
         try {
-            const conversationId = await getOrCreateConversation(
-                userProfile.uid,
-                request.userId,
-                { requestId: request.id, requestTitle: request.title }
-            );
+            // Step 1: Get a consistent conversation ID locally
+            const conversationId = await getOrCreateConversation(userProfile.uid, request.userId);
+            const conversationRef = ref(rtdb, `conversations/${conversationId}`);
+            
+            // Step 2: Check if the conversation exists. If not, create it.
+            const conversationSnap = await getRTDB(conversationRef);
+            if (!conversationSnap.exists()) {
+                // The conversation node does not exist, so create it from the client
+                const newConversationPayload = {
+                    participantIds: { [userProfile.uid]: true, [request.userId]: true },
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                    lastMessage: null,
+                    requestId: request.id || null,
+                    requestTitle: request.title || null,
+                    unreadCount: { [userProfile.uid]: 0, [request.userId]: 0 }
+                };
+                await set(conversationRef, newConversationPayload);
 
-            // Fetch full conversation data to populate the chat state
-            const [conversationSnap, companionSnap] = await Promise.all([
-                getRTDB(ref(rtdb, `conversations/${conversationId}`)),
+                // Also create the user-to-conversation mapping for both users
+                await Promise.all([
+                    set(ref(rtdb, `userConversations/${userProfile.uid}/${conversationId}`), true),
+                    set(ref(rtdb, `userConversations/${request.userId}/${conversationId}`), true)
+                ]);
+            }
+            
+            // Step 3: Now that the conversation is guaranteed to exist, populate it and navigate
+            const [finalConversationSnap, companionSnap] = await Promise.all([
+                getRTDB(conversationRef),
                 getDoc(doc(db, 'users', request.userId))
             ]);
-            
-            if (!conversationSnap.exists() || !companionSnap.exists()) {
+
+            if (!finalConversationSnap.exists() || !companionSnap.exists()) {
                 throw new Error("Failed to fetch created conversation data.");
             }
 
             const populatedConversation: PopulatedConversation = {
                 id: conversationId,
-                ...conversationSnap.val(),
+                ...finalConversationSnap.val(),
                 companion: companionSnap.data() as UserProfile,
             };
 
@@ -124,6 +144,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
             setIsStartingChat(false);
         }
     }
+
 
     const handleShowContactInfo = () => {
         if (!userProfile) {
