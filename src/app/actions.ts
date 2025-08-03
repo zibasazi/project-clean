@@ -2153,5 +2153,3 @@ export async function hangUp(callId: string): Promise<void> {
         console.error('Error hanging up call (RTDB):', error);
     }
 }
-
-    

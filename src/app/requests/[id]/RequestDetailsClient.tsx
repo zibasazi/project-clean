@@ -264,5 +264,3 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         </>
     );
 }
-
-    
