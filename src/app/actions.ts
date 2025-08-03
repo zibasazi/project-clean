@@ -1,6 +1,6 @@
-
 'use server';
 
+// --- Firestore Imports ---
 import {
   collection,
   query,
@@ -24,33 +24,37 @@ import {
   type QueryConstraint,
   increment,
   arrayUnion,
-  or,
 } from 'firebase/firestore';
-import { 
-    ref, 
-    set, 
-    push, 
-    serverTimestamp as rtdbServerTimestamp, 
-    get, 
-    child, 
-    update,
-    query as rtdbQuery,
-    orderByChild,
-    equalTo,
-    remove
+
+// --- Realtime Database Imports ---
+import {
+  ref,
+  set,
+  push,
+  serverTimestamp as rtdbServerTimestamp,
+  get,
+  update,
+  remove
 } from 'firebase/database';
+
+// --- Firebase Initialization ---
 import { db, rtdb } from '@/lib/firebase';
-import type { Request as RequestData, UserProfile, Business, CategoryTrait, BusinessCategory } from '@/lib/mock-requests';
+
+// --- Other Imports ---
+import type { Request as RequestData, UserProfile, Business, Category, BusinessCategory } from '@/lib/mock-requests';
 import { z } from 'zod';
-import type { Category, Province, City } from '@/lib/constants';
+import type { Province, City } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
-import type { Message, PopulatedConversation } from '@/lib/chat-types';
-import { revalidatePath } from 'next/cache';
 import { initialBusinessCategories } from '@/lib/initial-business-categories';
+import { revalidatePath } from 'next/cache';
 
 
 const PAGE_SIZE = 15;
-const FILTER_RESULT_LIMIT = 50; 
+const FILTER_RESULT_LIMIT = 50;
+
+// ==============================================================================
+// FIRESTORE FUNCTIONS (Requests, Users, Businesses, etc.)
+// ==============================================================================
 
 const FilterSchema = z.object({
   lastDocId: z.string().optional().nullable(),
@@ -80,9 +84,8 @@ export async function getRequests(params: GetRequestsParams): Promise<{
     let filterConstraints: QueryConstraint[] = [where('status', '==', 'approved')];
 
     if (category && category !== 'all') {
-        // Using a "starts-with" query for hierarchical categories
-        filterConstraints.push(where('category', '>=', category));
-        filterConstraints.push(where('category', '<=', category + '\uf8ff'));
+      filterConstraints.push(where('category', '>=', category));
+      filterConstraints.push(where('category', '<=', category + '\uf8ff'));
     }
     
     if (location && location.length > 0) {
@@ -160,7 +163,6 @@ export async function searchRequests(params: z.infer<typeof SearchRequestSchema>
 
   try {
     const requestsCollection = collection(db, 'requests');
-    // Using a "starts-with" search for more flexible results
     const dbQuery: Query = query(
       requestsCollection,
       where('status', '==', 'approved'),
@@ -243,7 +245,6 @@ export async function getAdminDashboardStats(): Promise<{
     const requestsCollection = collection(db, 'requests');
     const usersCollection = collection(db, 'users');
     
-    // Fetch counts concurrently
     const [requestsCountSnapshot, usersCountSnapshot] = await Promise.all([
         getCountFromServer(requestsCollection),
         getCountFromServer(usersCollection)
@@ -253,7 +254,6 @@ export async function getAdminDashboardStats(): Promise<{
     const activeRequestsQuery = query(requestsCollection, where('timestamp', '>', thirtyDaysAgo));
     const pendingRequestsQuery = query(requestsCollection, where('status', '==', 'pending'));
     
-    // Fetch more counts concurrently
     const [activeRequestsCountSnapshot, pendingRequestsCountSnapshot] = await Promise.all([
         getCountFromServer(activeRequestsQuery),
         getCountFromServer(pendingRequestsQuery)
@@ -287,7 +287,6 @@ export async function getAdminDashboardStats(): Promise<{
   }
 }
 
-// Helper to avoid repeated code
 const getDocumentById = async (collectionName: string, id: string): Promise<QueryDocumentSnapshot | null> => {
     const docRef = doc(db, collectionName, id);
     const docSnap = await getDoc(docRef);
@@ -594,7 +593,7 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
           { 
             name: 'خانه و ویلا', 
             slug: 'villa-rent',
-             specificFields: [
+              specificFields: [
               { name: 'buildingArea', label: 'متراژ بنا (متر)', type: 'number', placeholder: 'مثلاً: ۲۵۰' },
               { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
                   { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
@@ -655,14 +654,14 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
             slug: 'car',
             subCategories: [
                 { 
-                  name: 'سواری',
-                  slug: 'car-ride',
-                  specificFields: [
-                    { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: پژو' },
-                    { name: 'model', label: 'مدل', type: 'text', placeholder: 'مثلاً: پارس' },
-                    { name: 'mileage', label: 'کارکرد (کیلومتر)', type: 'number', placeholder: 'مثلاً: ۱۰۰۰۰۰' },
-                    { name: 'color', label: 'رنگ', type: 'text', placeholder: 'مثلاً: سفید' },
-                  ]
+                    name: 'سواری',
+                    slug: 'car-ride',
+                    specificFields: [
+                        { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: پژو' },
+                        { name: 'model', label: 'مدل', type: 'text', placeholder: 'مثلاً: پارس' },
+                        { name: 'mileage', label: 'کارکرد (کیلومتر)', type: 'number', placeholder: 'مثلاً: ۱۰۰۰۰۰' },
+                        { name: 'color', label: 'رنگ', type: 'text', placeholder: 'مثلاً: سفید' },
+                    ]
                 },
                 { name: 'سنگین', slug: 'car-heavy' },
                 { name: 'کلاسیک', slug: 'car-classic' },
@@ -691,13 +690,13 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
             slug: 'mobile-tablet',
             subCategories: [
                 { 
-                  name: 'گوشی موبایل',
-                  slug: 'mobile-phone',
-                  specificFields: [
-                    { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Apple' },
-                    { name: 'storage', label: 'حافظه داخلی', type: 'text', placeholder: 'مثلاً: 256GB' },
-                    { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 8GB' },
-                  ]
+                    name: 'گوشی موبایل',
+                    slug: 'mobile-phone',
+                    specificFields: [
+                        { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Apple' },
+                        { name: 'storage', label: 'حافظه داخلی', type: 'text', placeholder: 'مثلاً: 256GB' },
+                        { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 8GB' },
+                    ]
                 },
                 { name: 'تبلت', slug: 'tablet' },
                 { name: 'لوازم جانبی', slug: 'mobile-accessories' },
@@ -709,13 +708,13 @@ const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
             subCategories: [
                 { name: 'رایانه رومیزی', slug: 'desktop-computer' },
                 { 
-                  name: 'لپ‌تاپ',
-                  slug: 'laptop',
-                  specificFields: [
-                    { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Asus' },
-                    { name: 'cpu', label: 'پردازنده', type: 'text', placeholder: 'مثلاً: Core i7' },
-                    { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 16GB' },
-                  ]
+                    name: 'لپ‌تاپ',
+                    slug: 'laptop',
+                    specificFields: [
+                        { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Asus' },
+                        { name: 'cpu', label: 'پردازنده', type: 'text', placeholder: 'مثلاً: Core i7' },
+                        { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 16GB' },
+                    ]
                 },
                 { name: 'قطعات و لوازم جانبی', slug: 'computer-parts' },
             ]
@@ -820,7 +819,7 @@ async function seedInitialCategories() {
   const batch = writeBatch(db);
 
   const addCategoryRecursive = (categoryData: any, parentId: string | null = null, parentSlug: string = '') => {
-    const newDocRef = doc(categoryCollection); // Client-side ID generation
+    const newDocRef = doc(categoryCollection);
     const currentSlug = parentSlug ? `${parentSlug}-${categoryData.slug}` : categoryData.slug;
 
     const newCategory = {
@@ -855,8 +854,8 @@ export async function getCategories(): Promise<Category[]> {
       try {
         await seedInitialCategories();
       } catch (seedError: any) {
-        console.warn("Seeding categories failed (this is expected for non-authenticated users). Returning empty. Error:", seedError.message);
-        return []; // Gracefully return empty array
+        console.warn("Seeding categories failed. Error:", seedError.message);
+        return [];
       }
     }
     
@@ -866,27 +865,22 @@ export async function getCategories(): Promise<Category[]> {
       ...doc.data(),
     } as Category));
     
-    // Sort top-level categories based on the initial order
     const orderedTopLevelSlugs = initialCategories.map(cat => cat.slug);
-
     const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as Category[] }]));
     
     let nestedCategories: Category[] = [];
 
-    // Build the nested structure
     allCategories.forEach(cat => {
       const catWithSubcategories = categoryMap.get(cat.id)!;
       if (cat.parentId && categoryMap.has(cat.parentId)) {
         const parent = categoryMap.get(cat.parentId)!;
         parent.subCategories.push(catWithSubcategories);
-        // Sort subcategories by name
         parent.subCategories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
       } else {
         nestedCategories.push(catWithSubcategories);
       }
     });
     
-    // Sort the top-level categories based on the predefined order
     nestedCategories.sort((a, b) => {
         const indexA = orderedTopLevelSlugs.indexOf(a.slug);
         const indexB = orderedTopLevelSlugs.indexOf(b.slug);
@@ -898,10 +892,7 @@ export async function getCategories(): Promise<Category[]> {
     return nestedCategories;
   } catch (error: any) {
     console.error("Error fetching categories:", error);
-    if (error.code === 'unavailable') {
-      throw new Error("اتصال به سرور برای دریافت دسته‌بندی‌ها برقرار نشد.");
-    }
-    throw new Error("مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد. لطفاً صفحه را رفرش کنید.");
+    throw new Error("مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.");
   }
 }
 
@@ -921,10 +912,8 @@ export async function getCategoryDataBySlug(slug: string): Promise<{ category: C
         const breadcrumbs: { name: string; slug: string }[] = [];
         let current: Category | null = category;
 
-        // Fetch all categories once to build the breadcrumbs efficiently
         const allCategoriesSnapshot = await getDocs(collection(db, 'categories'));
         const allCategoriesMap = new Map(allCategoriesSnapshot.docs.map(doc => [doc.id, { id: doc.id, ...doc.data() } as Category]));
-
 
         while (current) {
             breadcrumbs.unshift({ name: current.name, slug: current.slug });
@@ -938,9 +927,6 @@ export async function getCategoryDataBySlug(slug: string): Promise<{ category: C
         return { category, breadcrumbs };
     } catch (error: any) {
         console.error("Error fetching category data by slug:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
         throw new Error("مشکلی در دریافت اطلاعات دسته‌بندی پیش آمد.");
     }
 }
@@ -960,7 +946,6 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
     const { name, slug, parentId, description } = validatedData;
 
     let finalSlug = slug;
-    // Build the full slug based on the parent
     if (parentId && parentId !== 'none') {
       const parentDoc = await getDoc(doc(db, 'categories', parentId));
       if (parentDoc.exists()) {
@@ -971,7 +956,6 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
       }
     }
     
-    // Check for slug uniqueness
     const slugQuery = query(categoryCollection, where('slug', '==', finalSlug));
     const slugSnapshot = await getDocs(slugQuery);
     if (!slugSnapshot.empty) {
@@ -980,19 +964,16 @@ export async function createCategory(data: z.infer<typeof CreateCategorySchema>)
     
     await addDoc(categoryCollection, {
       name: name,
-      label: name, // For compatibility with some UI components
-      value: finalSlug, // For compatibility with some UI components
+      label: name,
+      value: finalSlug,
       slug: finalSlug,
       parentId: parentId || null,
       description: description || null,
-      specificFields: [], // Initialize with empty array
+      specificFields: [],
     });
   } catch (error: any) {
       console.error("Error creating category:", error);
-      if (error.code === 'unavailable') {
-        throw new Error("اتصال به سرور برقرار نشد.");
-      }
-      throw error; // Re-throw Zod validation errors or other specific errors
+      throw error;
   }
 }
 
@@ -1054,13 +1035,12 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
       description: description || null,
     });
     
-    // If the slug changed, we need to update all descendants
     if (newFinalSlug !== oldData.slug) {
         const descendantsQuery = query(categoryCollection, where('slug', '>=', oldData.slug), where('slug', '<', oldData.slug + '\uf8ff'));
         const descendantsSnapshot = await getDocs(descendantsQuery);
 
         for (const childDoc of descendantsSnapshot.docs) {
-            if (childDoc.id === id) continue; // Skip the category itself
+            if (childDoc.id === id) continue;
             const childData = childDoc.data();
             const newChildSlug = childData.slug.replace(oldData.slug, newFinalSlug);
             batch.update(childDoc.ref, { slug: newChildSlug, value: newChildSlug });
@@ -1070,9 +1050,6 @@ export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>)
     await batch.commit();
   } catch (error: any) {
       console.error("Error updating category:", error);
-      if (error.code === 'unavailable') {
-          throw new Error("اتصال به سرور برقرار نشد.");
-      }
       throw error;
   }
 }
@@ -1087,16 +1064,11 @@ export async function deleteCategory(id: string): Promise<void> {
         await deleteDoc(doc(db, 'categories', id));
     } catch (error: any) {
         console.error("Error deleting category:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
         if (error instanceof Error) throw error;
         throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
     }
 }
 
-
-// --- LOCATION ACTIONS ---
 
 const locationsCollection = collection(db, 'locations');
 
@@ -1111,8 +1083,8 @@ async function seedInitialLocations() {
         for (const cityData of provinceData.cities) {
             const cityRef = doc(collection(db, `locations/${provinceRef.id}/cities`));
             const cityPayload = {
-              name: cityData.name,
-              neighborhoods: cityData.neighborhoods || []
+                name: cityData.name,
+                neighborhoods: cityData.neighborhoods || []
             };
             batch.set(cityRef, cityPayload);
         }
@@ -1130,8 +1102,8 @@ export async function getLocations(): Promise<Province[]> {
       try {
         await seedInitialLocations();
       } catch (seedError: any) {
-        console.warn("Seeding locations failed (this is expected for non-authenticated users). Returning empty. Error:", seedError.message);
-        return []; // Gracefully return empty array
+        console.warn("Seeding locations failed. Error:", seedError.message);
+        return [];
       }
     }
     
@@ -1165,14 +1137,7 @@ export async function getLocations(): Promise<Province[]> {
     return provinces;
   } catch (error: any) {
     console.error("Error fetching locations:", error);
-    if (error.code === 'unavailable') {
-        throw new Error("اتصال به سرور برای دریافت موقعیت‌ها برقرار نشد.");
-    }
-    if (error.code === 'failed-precondition') {
-        console.error("Firebase index missing for getLocations query:", error.message);
-        throw new Error("برای بارگذاری موقعیت‌ها، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
-    }
-    throw new Error("مشکلی در بارگذاری موقعیت‌ها پیش آمد. لطفاً صفحه را رفرش کنید.");
+    throw new Error("مشکلی در بارگذاری موقعیت‌ها پیش آمد.");
   }
 }
 
@@ -1222,7 +1187,6 @@ export async function updateCity(data: z.infer<typeof UpdateCitySchema>): Promis
     const { provinceId, cityId, name, neighborhoods } = validation;
     try {
         const cityRef = doc(db, `locations/${provinceId}/cities`, cityId);
-        // Ensure neighborhoods are unique
         const uniqueNeighborhoods = neighborhoods.filter((n, i, self) => i === self.findIndex(t => t.name === n.name));
         await updateDoc(cityRef, { name, neighborhoods: uniqueNeighborhoods });
     } catch (error) {
@@ -1256,293 +1220,6 @@ export async function deleteCity(provinceId: string, cityId: string): Promise<vo
     }
 }
 
-// --- START OF REALTIME DATABASE CHAT FUNCTIONS ---
-
-/**
- * Finds an existing conversation in REALTIME DATABASE or creates a new one.
- * @param currentUserId - The ID of the user initiating the chat.
- * @param companionId - The ID of the other user in the conversation.
- * @param adContext - Optional context about the ad this chat is about.
- * @returns The ID of the existing or newly created conversation.
- */
-export async function getOrCreateConversation(
-  currentUserId: string,
-  companionId: string,
-  adContext?: { requestId: string; requestTitle: string }
-): Promise<string> {
-  // Create a consistent, sorted ID for the conversation to avoid duplicates
-  const participants = [currentUserId, companionId].sort();
-  const conversationId = `${participants[0]}_${participants[1]}`;
-  const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-
-  try {
-    const snapshot = await get(conversationRef);
-
-    if (!snapshot.exists()) {
-      // If the conversation doesn't exist, create it
-      const newConversationPayload = {
-        participantIds: {
-          [participants[0]]: true,
-          [participants[1]]: true,
-        },
-        createdAt: rtdbServerTimestamp(),
-        updatedAt: rtdbServerTimestamp(),
-        lastMessage: null,
-        requestId: adContext?.requestId || null,
-        requestTitle: adContext?.requestTitle || null,
-        unreadCount: {
-            [currentUserId]: 0,
-            [companionId]: 0,
-        }
-      };
-      await set(conversationRef, newConversationPayload);
-
-      // Also create a reference for each user for easy lookup of their conversations
-      const user1ConvoRef = ref(rtdb, `userConversations/${participants[0]}/${conversationId}`);
-      const user2ConvoRef = ref(rtdb, `userConversations/${participants[1]}/${conversationId}`);
-      await set(user1ConvoRef, true);
-      await set(user2ConvoRef, true);
-    }
-
-    revalidatePath('/chat');
-    return conversationId;
-    
-  } catch (error: any) {
-    console.error("Error in getOrCreateConversation (RTDB):", error);
-    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
-  }
-}
-
-/**
- * Sends a message in a conversation and updates the conversation's metadata.
- * @param conversationId - The ID of the conversation.
- * @param senderId - The UID of the user sending the message.
- * @param text - The content of the message.
- * @returns An object indicating success or failure.
- */
-const SendMessageSchema = z.object({
-    conversationId: z.string(),
-    senderId: z.string(),
-    text: z.string(),
-    type: z.enum(['text', 'image', 'audio', 'video']).default('text'),
-    mediaUrl: z.string().url().optional().nullable(),
-    replyTo: z.object({
-        messageId: z.string(),
-        text: z.string(),
-        senderName: z.string(),
-    }).nullable().optional(),
-});
-type SendMessageData = z.infer<typeof SendMessageSchema>;
-
-export async function sendMessage(data: SendMessageData): Promise<{ success: boolean; error?: string; messageId?: string }> {
-    try {
-        const validation = SendMessageSchema.parse(data);
-        const { conversationId, senderId, ...messageData } = validation;
-
-        if (!messageData.text.trim() && !messageData.mediaUrl) {
-            return { success: false, error: "پیام نمی‌تواند خالی باشد." };
-        }
-
-        const messagesRef = ref(rtdb, `messages/${conversationId}`);
-        const newMessageRef = push(messagesRef);
-
-        const lastMessageText =
-            messageData.type === 'text'
-                ? messageData.text
-                : messageData.type === 'image'
-                ? '🖼️ تصویر'
-                : messageData.type === 'video'
-                ? '📹 ویدیو'
-                : '🎤 پیام صوتی';
-        
-        const conversationSnap = await get(ref(rtdb, `conversations/${conversationId}`));
-        if (!conversationSnap.exists()) {
-            throw new Error("مکالمه مورد نظر یافت نشد.");
-        }
-        const conversationData = conversationSnap.val();
-        const recipientId = Object.keys(conversationData.participantIds).find((p: string) => p !== senderId);
-
-        if (!recipientId) {
-            throw new Error("دریافت کننده پیام یافت نشد.");
-        }
-
-        const updates: { [key: string]: any } = {};
-        updates[`/messages/${conversationId}/${newMessageRef.key}`] = {
-            ...messageData,
-            senderId,
-            timestamp: rtdbServerTimestamp(),
-            readBy: { [senderId]: true }
-        };
-        updates[`/conversations/${conversationId}/lastMessage`] = {
-            id: newMessageRef.key,
-            text: lastMessageText,
-            senderId: senderId,
-            timestamp: rtdbServerTimestamp(),
-        };
-        updates[`/conversations/${conversationId}/updatedAt`] = rtdbServerTimestamp();
-        updates[`/conversations/${conversationId}/unreadCount/${recipientId}`] = (conversationData.unreadCount?.[recipientId] || 0) + 1;
-        updates[`/typingStatus/${conversationId}/${senderId}`] = false;
-
-        await update(ref(rtdb), updates);
-
-        revalidatePath(`/chat/${conversationId}`);
-        revalidatePath('/chat');
-
-        return { success: true, messageId: newMessageRef.key! };
-    } catch (error: any) {
-        console.error("Error sending message (RTDB):", error);
-        return { success: false, error: error.message || "مشکلی در ارسال پیام پیش آمد." };
-    }
-}
-// --- END OF REALTIME DATABASE CHAT FUNCTIONS ---
-
-
-const EditMessageSchema = z.object({
-    conversationId: z.string(),
-    messageId: z.string(),
-    newText: z.string().min(1, "متن پیام نمی‌تواند خالی باشد."),
-});
-type EditMessageData = z.infer<typeof EditMessageSchema>;
-
-export async function editMessage(data: EditMessageData): Promise<void> {
-    try {
-        const validation = EditMessageSchema.parse(data);
-        const { conversationId, messageId, newText } = validation;
-
-        const updates: { [key: string]: any } = {};
-        updates[`/messages/${conversationId}/${messageId}/text`] = newText;
-        updates[`/messages/${conversationId}/${messageId}/editedAt`] = rtdbServerTimestamp();
-
-        const conversationSnap = await get(ref(rtdb, `conversations/${conversationId}`));
-        if (conversationSnap.exists() && conversationSnap.val().lastMessage?.id === messageId) {
-            updates[`/conversations/${conversationId}/lastMessage/text`] = newText;
-        }
-
-        await update(ref(rtdb), updates);
-    } catch (error: any) {
-        console.error("Error editing message (RTDB):", error);
-        throw new Error("مشکلی در ویرایش پیام پیش آمد.");
-    }
-}
-
-
-export async function markConversationAsRead(conversationId: string, userId: string): Promise<void> {
-    try {
-        const unreadCountRef = ref(rtdb, `conversations/${conversationId}/unreadCount/${userId}`);
-        await set(unreadCountRef, 0);
-    } catch (error: any) {
-        console.error("Error marking conversation as read (RTDB):", error);
-    }
-}
-
-export async function setTypingStatus(conversationId: string, userId: string, isTyping: boolean): Promise<void> {
-    try {
-        const typingRef = ref(rtdb, `typingStatus/${conversationId}/${userId}`);
-        await set(typingRef, isTyping);
-    } catch (error: any) {
-        console.warn("Could not set typing status (RTDB):", error);
-    }
-}
-
-
-// --- NOTIFICATION ACTIONS ---
-
-const NotificationSubscriptionSchema = z.object({
-    userId: z.string(),
-    filters: FilterSchema.omit({ lastDocId: true }),
-});
-type NotificationSubscriptionData = z.infer<typeof NotificationSubscriptionSchema>;
-
-export async function createNotificationSubscription(data: NotificationSubscriptionData): Promise<void> {
-    try {
-        const validation = NotificationSubscriptionSchema.parse(data);
-        const { userId, filters } = validation;
-        const subscriptionsCollection = collection(db, 'notification_subscriptions');
-
-        // Check if a subscription with the exact same filters already exists for this user
-        const q = query(
-            subscriptionsCollection, 
-            where('userId', '==', userId), 
-            where('filters', '==', filters)
-        );
-        const existingSubscription = await getDocs(q);
-
-        if (!existingSubscription.empty) {
-            throw new Error("شما قبلاً برای این مجموعه فیلتر، اعلان ثبت کرده‌اید.");
-        }
-
-        await addDoc(subscriptionsCollection, {
-            userId,
-            filters,
-            createdAt: firestoreServerTimestamp(),
-        });
-    } catch (error: any) {
-        console.error("Error creating notification subscription:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
-         if (error.code === 'failed-precondition') {
-            console.error("Firebase index missing for notification subscription:", error.message);
-            throw new Error("برای اجرای این کوئری، نیاز به ساخت یک ایندکس در پایگاه داده است.");
-        }
-        throw error;
-    }
-}
-
-export async function getUserNotificationSubscriptions(userId: string): Promise<string[]> {
-    if (!userId) return [];
-    try {
-        const subscriptionsCollection = collection(db, 'notification_subscriptions');
-        const q = query(subscriptionsCollection, where('userId', '==', userId));
-        const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) return [];
-        
-        // Return a list of category slugs the user is subscribed to.
-        return querySnapshot.docs
-            .map(doc => doc.data().filters?.category)
-            .filter(Boolean); // Filter out any undefined/null categories
-
-    } catch (error: any) {
-        console.error("Error fetching user notification subscriptions:", error);
-         if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برای دریافت اعلان‌ها برقرار نشد.");
-        }
-        throw new Error("مشکلی در دریافت اعلان‌ها پیش آمد.");
-    }
-}
-
-
-// --- USER PROFILE ACTIONS ---
-
-export async function getUserProfileByUsername(username: string): Promise<UserProfile | null> {
-    if (!username) return null;
-    try {
-        const usersCollection = collection(db, 'users');
-        const q = query(usersCollection, where('username', '==', username), limit(1));
-        const querySnapshot = await getDocs(q);
-        
-        if (querySnapshot.empty) return null;
-
-        const userDoc = querySnapshot.docs[0];
-        const data = userDoc.data();
-        
-        return {
-            ...data,
-            uid: userDoc.id,
-            createdAt: data.createdAt?.toMillis() || Date.now(),
-        } as UserProfile;
-
-    } catch (error: any) {
-        console.error("Error fetching user profile by username:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برای دریافت پروفایل برقرار نشد.");
-        }
-        throw new Error("مشکلی در دریافت پروفایل کاربر پیش آمد.");
-    }
-}
-
-
 const UpdateProfileSchema = z.object({
   uid: z.string(),
   displayName: z.string().min(3, 'نام باید حداقل ۳ کاراکتر باشد.').max(50),
@@ -1560,7 +1237,6 @@ export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema
 
     if (!userDoc.exists()) throw new Error('کاربر یافت نشد.');
     
-    // Check for username uniqueness only if it has changed
     if (userDoc.data().username !== username) {
       const usernameQuery = query(collection(db, 'users'), where('username', '==', username));
       const querySnapshot = await getDocs(usernameQuery);
@@ -1570,18 +1246,13 @@ export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema
     }
     
     await updateDoc(userDocRef, { username, ...profileData });
-    revalidatePath(`/profile/${username}`); // Revalidate public profile
-    revalidatePath('/profile'); // Revalidate own profile page
+    revalidatePath(`/profile/${username}`);
+    revalidatePath('/profile');
   } catch (error: any) {
       console.error("Error updating user profile:", error);
-      if (error.code === 'unavailable') {
-        throw new Error("اتصال به سرور برقرار نشد.");
-      }
       throw error;
   }
 }
-
-// --- BOOKMARK ACTIONS ---
 
 export async function getBookmarkedRequests(userId: string): Promise<RequestData[]> {
     if (!userId) return [];
@@ -1597,19 +1268,18 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
 
         const requestPromises: Promise<RequestData[]>[] = [];
         
-        // Firestore 'in' queries are limited to 30 items
         for (let i = 0; i < requestIds.length; i += 30) {
             const chunkIds = requestIds.slice(i, i + 30);
             if (chunkIds.length === 0) continue;
             const requestsQuery = query(collection(db, 'requests'), where('__name__', 'in', chunkIds));
             const chunkPromise = getDocs(requestsQuery).then(snapshot => 
                 snapshot.docs
-                  .filter(docSnap => docSnap.exists()) // Ensure doc exists
-                  .map(docSnap => ({
-                    id: docSnap.id,
-                    ...docSnap.data(),
-                    timestamp: docSnap.data().timestamp.toMillis(),
-                } as RequestData))
+                    .filter(docSnap => docSnap.exists())
+                    .map(docSnap => ({
+                        id: docSnap.id,
+                        ...docSnap.data(),
+                        timestamp: docSnap.data().timestamp.toMillis(),
+                    } as RequestData))
             );
             requestPromises.push(chunkPromise);
         }
@@ -1617,15 +1287,11 @@ export async function getBookmarkedRequests(userId: string): Promise<RequestData
         const chunkResults = await Promise.all(requestPromises);
         const requests = chunkResults.flat();
         
-        // Order the results based on the original bookmark order
         const orderedRequests = requests.sort((a, b) => requestIds.indexOf(a.id) - requestIds.indexOf(b.id));
 
         return orderedRequests;
     } catch (error: any) {
         console.error("Error fetching bookmarked requests:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برای دریافت آگهی‌های ذخیره شده برقرار نشد.");
-        }
         throw new Error("مشکلی در بارگذاری آگهی‌های ذخیره شده پیش آمد.");
     }
 }
@@ -1645,9 +1311,6 @@ export async function toggleBookmark(userId: string, requestId: string): Promise
     }
   } catch (error: any) {
     console.error("Error toggling bookmark:", error);
-     if (error.code === 'unavailable') {
-        throw new Error("اتصال به سرور برقرار نشد.");
-    }
     throw new Error("مشکلی در ذخیره کردن آگهی پیش آمد.");
   }
 }
@@ -1658,7 +1321,6 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
   const status: Record<string, boolean> = {};
 
   try {
-    // Chunk the request IDs to stay within Firestore's limits
     const chunks: string[][] = [];
     for (let i = 0; i < requestIds.length; i += 30) {
         chunks.push(requestIds.slice(i, i + 30));
@@ -1676,12 +1338,10 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
     return status;
   } catch (error: any) {
     console.error("Error getting bookmark status:", error);
-    // This is a non-critical background operation, so we don't throw an error to the user.
     return {};
   }
 }
 
-// --- JUMP ACTIONS ---
 export async function purchaseJump(requestId: string, userId: string): Promise<void> {
     try {
         const requestRef = doc(db, 'requests', requestId);
@@ -1693,15 +1353,9 @@ export async function purchaseJump(requestId: string, userId: string): Promise<v
         await updateDoc(requestRef, { jumps: increment(1) });
     } catch (error: any) {
         console.error("Error purchasing jump:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
         throw new Error("مشکلی در اعمال پرش پیش آمد.");
     }
 }
-
-
-// --- REPORT ACTIONS ---
 
 const SubmitReportSchema = z.object({
   requestId: z.string(),
@@ -1732,9 +1386,6 @@ export async function submitReport(data: z.infer<typeof SubmitReportSchema>): Pr
     });
   } catch (error: any) {
     console.error("Error submitting report:", error);
-    if (error.code === 'unavailable') {
-        throw new Error("اتصال به سرور برقرار نشد.");
-    }
     throw new Error("مشکلی در ثبت گزارش پیش آمد.");
   }
 }
@@ -1753,7 +1404,6 @@ export async function getReportsForAdmin(): Promise<ReportData[]> {
         
         let requestsData: Record<string, RequestData> = {};
 
-        // Use chunks to avoid hitting 'in' query limits if there are many reports
         const idChunks: string[][] = [];
         for (let i = 0; i < requestIds.length; i += 30) {
             idChunks.push(requestIds.slice(i, i + 30));
@@ -1787,9 +1437,6 @@ export async function getReportsForAdmin(): Promise<ReportData[]> {
         return reports;
     } catch (error: any) {
         console.error("Error fetching reports for admin:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برای دریافت گزارش‌ها برقرار نشد.");
-        }
         throw new Error("مشکلی در بارگذاری گزارش‌ها پیش آمد.");
     }
 }
@@ -1811,15 +1458,9 @@ export async function resolveReport(reportId: string, action: 'dismiss' | 'delet
 
     } catch (error: any) {
         console.error("Error resolving report:", error);
-         if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
         throw new Error("مشکلی در پردازش گزارش پیش آمد.");
     }
 }
-
-
-// --- THEME SETTINGS ACTIONS ---
 
 export type ThemeSettings = {
     primary?: string;
@@ -1837,7 +1478,6 @@ export async function getThemeSettings(): Promise<ThemeSettings | null> {
         return null;
     } catch (error) {
         console.error("Error getting theme settings:", error);
-        // Don't throw to user, just return null and use default theme
         return null;
     }
 }
@@ -1848,90 +1488,24 @@ export async function updateThemeSettings(settings: ThemeSettings): Promise<void
         await setDoc(settingsRef, settings, { merge: true });
     } catch (error: any) {
         console.error("Error updating theme settings:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
         throw new Error("مشکلی در ذخیره تنظیمات پیش آمد.");
     }
 }
 
-
-// --- WebRTC Call Actions (RTDB) ---
-
-export async function createCallOffer(callerId: string, calleeId: string, conversationId: string, offer: any): Promise<string> {
-    try {
-        const callRef = push(ref(rtdb, 'calls'));
-        await set(callRef, {
-            callerId,
-            calleeId,
-            conversationId,
-            offer,
-            status: 'ringing',
-            createdAt: rtdbServerTimestamp(),
-        });
-        return callRef.key!;
-    } catch (error) {
-        console.error('Error creating call offer (RTDB):', error);
-        throw new Error('مشکلی در ایجاد تماس پیش آمد.');
-    }
-}
-
-export async function answerCall(callId: string, answer: any): Promise<void> {
-    try {
-        const callRef = ref(rtdb, `calls/${callId}`);
-        await update(callRef, { answer, status: 'connected' });
-    } catch (error) {
-        console.error('Error answering call (RTDB):', error);
-        throw new Error('مشکلی در پاسخ به تماس پیش آمد.');
-    }
-}
-
-export async function addIceCandidate(callId: string, candidate: any, userType: 'caller' | 'callee'): Promise<void> {
-    try {
-        const candidatesRef = ref(rtdb, `calls/${callId}/${userType}Candidates`);
-        await push(candidatesRef, candidate);
-    } catch (error) {
-        console.error(`Error adding ${userType} ICE candidate (RTDB):`, error);
-    }
-}
-
-export async function hangUp(callId: string): Promise<void> {
-    try {
-        const callRef = ref(rtdb, `calls/${callId}`);
-        const callDoc = await get(callRef);
-        if (callDoc.exists()) {
-            await update(callRef, { status: 'ended' });
-            setTimeout(async () => {
-                await remove(callRef);
-            }, 10000); 
-        }
-    } catch (error: any) {
-        console.error('Error hanging up call (RTDB):', error);
-    }
-}
-
-
-// --- PUSH NOTIFICATION ACTIONS ---
 export async function savePushSubscription(userId: string, token: string): Promise<void> {
     if (!userId || !token) {
         throw new Error("User ID and token are required.");
     }
     try {
         const pushTokenDocRef = doc(db, 'pushTokens', userId);
-        // Use set with merge and arrayUnion to add the token only if it doesn't already exist.
         await setDoc(pushTokenDocRef, {
             tokens: arrayUnion(token)
         }, { merge: true });
     } catch (error: any) {
         console.error("Error saving push subscription token:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برای ذخیره توکن برقرار نشد.");
-        }
         throw new Error("مشکلی در ذخیره اطلاعات نوتیفیکیشن پیش آمد.");
     }
 }
-
-// --- BUSINESS ACTIONS ---
 
 const businessesCollection = collection(db, 'businesses');
 const businessCategoriesCollection = collection(db, 'business_categories');
@@ -1959,7 +1533,6 @@ export async function createBusiness(data: CreateBusinessData): Promise<{ id: st
         const validatedData = CreateBusinessSchema.parse(data);
         const { user, ...businessData } = validatedData;
         
-        // Prevent user from creating more than one business
         const existingBusinessQuery = query(businessesCollection, where('userId', '==', user.userId), limit(1));
         const existingBusinessSnap = await getDocs(existingBusinessQuery);
         if (!existingBusinessSnap.empty) {
@@ -1980,7 +1553,7 @@ export async function createBusiness(data: CreateBusinessData): Promise<{ id: st
             avatarFallback,
             timestamp: firestoreServerTimestamp(),
             status: 'pending',
-            traits: {}, // Initialize with empty traits
+            traits: {},
         });
         
         revalidatePath('/businesses');
@@ -1990,9 +1563,6 @@ export async function createBusiness(data: CreateBusinessData): Promise<{ id: st
     } catch (error: any) {
         console.error("Error creating business:", error);
         if (error.message.includes("یک کسب‌وکار")) throw error;
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
         throw new Error("مشکلی در ثبت کسب‌وکار شما پیش آمد.");
     }
 }
@@ -2108,9 +1678,6 @@ export async function updateBusiness(data: z.infer<typeof UpdateBusinessSchema>)
     revalidatePath(`/profile`);
   } catch (error: any) {
     console.error("Error updating business:", error);
-    if (error.code === 'unavailable') {
-      throw new Error("اتصال به سرور برقرار نشد. تغییرات ذخیره نشد.");
-    }
     throw new Error("مشکلی در به‌روزرسانی اطلاعات کسب‌وکار پیش آمد.");
   }
 }
@@ -2134,9 +1701,6 @@ export async function getBusinessById(id: string): Promise<Business | null> {
         throw new Error("مشکلی در دریافت اطلاعات کسب‌وکار پیش آمد.");
     }
 }
-
-
-// --- BUSINESS CATEGORY ACTIONS ---
 
 async function seedInitialBusinessCategories() {
   console.log("Seeding business categories...");
@@ -2213,14 +1777,9 @@ export async function getBusinessCategories(): Promise<BusinessCategory[]> {
     return nestedCategories;
   } catch (error: any) {
     console.error("Error fetching business categories:", error);
-    if (error.code === 'failed-precondition') {
-      throw new Error('ایندکس موردنیاز برای دسته‌بندی کسب‌وکار وجود ندارد. لطفا با پشتیبانی تماس بگیرید.');
-    }
     throw new Error("مشکلی در بارگذاری دسته‌بندی‌های کسب‌وکار پیش آمد.");
   }
 }
-
-
 
 const CreateBusinessCategorySchema = z.object({
   name: z.string().min(1, 'نام الزامی است.'),
@@ -2287,7 +1846,7 @@ export async function updateBusinessCategory(data: z.infer<typeof UpdateBusiness
         if (parentDoc.exists()) {
             newFinalSlug = `${parentDoc.data().slug}/${slug}`;
         } else {
-             newFinalSlug = slug; // It's a top-level category now
+             newFinalSlug = slug;
         }
     }
 
@@ -2331,5 +1890,229 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
     } catch (error: any) {
         if (error instanceof Error) throw error;
         throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
+    }
+}
+
+// ==============================================================================
+// REALTIME DATABASE FUNCTIONS (Chat System)
+// ==============================================================================
+
+export async function getOrCreateConversation(
+  currentUserId: string,
+  companionId: string,
+  adContext?: { requestId: string; requestTitle: string }
+): Promise<string> {
+  const participants = [currentUserId, companionId].sort();
+  const conversationId = `${participants[0]}_${participants[1]}`;
+  const conversationRef = ref(rtdb, `conversations/${conversationId}`);
+
+  try {
+    const snapshot = await get(conversationRef);
+
+    if (!snapshot.exists()) {
+      const newConversationPayload = {
+        participantIds: {
+          [participants[0]]: true,
+          [participants[1]]: true,
+        },
+        createdAt: rtdbServerTimestamp(),
+        updatedAt: rtdbServerTimestamp(),
+        lastMessage: null,
+        requestId: adContext?.requestId || null,
+        requestTitle: adContext?.requestTitle || null,
+        unreadCount: {
+          [currentUserId]: 0,
+          [companionId]: 0,
+        }
+      };
+
+      const updates: { [key: string]: any } = {};
+      updates[`/conversations/${conversationId}`] = newConversationPayload;
+      updates[`/userConversations/${participants[0]}/${conversationId}`] = true;
+      updates[`/userConversations/${participants[1]}/${conversationId}`] = true;
+      
+      await update(ref(rtdb), updates);
+    }
+
+    revalidatePath('/chat');
+    return conversationId;
+    
+  } catch (error: any) {
+    console.error("Error in getOrCreateConversation (RTDB):", error);
+    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
+  }
+}
+
+const SendMessageSchema = z.object({
+    conversationId: z.string(),
+    senderId: z.string(),
+    text: z.string(),
+    type: z.enum(['text', 'image', 'audio', 'video']).default('text'),
+    mediaUrl: z.string().url().optional().nullable(),
+    replyTo: z.object({
+        messageId: z.string(),
+        text: z.string(),
+        senderName: z.string(),
+    }).nullable().optional(),
+});
+type SendMessageData = z.infer<typeof SendMessageSchema>;
+
+export async function sendMessage(data: SendMessageData): Promise<{ success: boolean; error?: string; messageId?: string }> {
+    try {
+        const validation = SendMessageSchema.parse(data);
+        const { conversationId, senderId, ...messageData } = validation;
+
+        if (!messageData.text.trim() && !messageData.mediaUrl) {
+            return { success: false, error: "پیام نمی‌تواند خالی باشد." };
+        }
+
+        const conversationSnap = await get(ref(rtdb, `conversations/${conversationId}`));
+        if (!conversationSnap.exists()) {
+            throw new Error("مکالمه مورد نظر یافت نشد.");
+        }
+        const conversationData = conversationSnap.val();
+        const recipientId = Object.keys(conversationData.participantIds).find((p: string) => p !== senderId);
+
+        if (!recipientId) {
+            throw new Error("دریافت کننده پیام یافت نشد.");
+        }
+
+        const newMessageRef = push(ref(rtdb, `messages/${conversationId}`));
+        const messageId = newMessageRef.key!;
+
+        const lastMessageText =
+            messageData.type === 'text'
+                ? messageData.text
+                : messageData.type === 'image'
+                ? '🖼️ تصویر'
+                : messageData.type === 'video'
+                ? '📹 ویدیو'
+                : '🎤 پیام صوتی';
+        
+        const updates: { [key: string]: any } = {};
+        
+        updates[`/messages/${conversationId}/${messageId}`] = {
+            ...messageData,
+            senderId,
+            timestamp: rtdbServerTimestamp(),
+            readBy: { [senderId]: true }
+        };
+        updates[`/conversations/${conversationId}/lastMessage`] = {
+            id: messageId,
+            text: lastMessageText,
+            senderId: senderId,
+            timestamp: rtdbServerTimestamp(),
+        };
+        updates[`/conversations/${conversationId}/updatedAt`] = rtdbServerTimestamp();
+        updates[`/conversations/${conversationId}/unreadCount/${recipientId}`] = (conversationData.unreadCount?.[recipientId] || 0) + 1;
+        updates[`/typingStatus/${conversationId}/${senderId}`] = false;
+
+        await update(ref(rtdb), updates);
+
+        revalidatePath(`/chat/${conversationId}`);
+        revalidatePath('/chat');
+
+        return { success: true, messageId: messageId };
+    } catch (error: any) {
+        console.error("Error sending message (RTDB):", error);
+        return { success: false, error: error.message || "مشکلی در ارسال پیام پیش آمد." };
+    }
+}
+
+const EditMessageSchema = z.object({
+    conversationId: z.string(),
+    messageId: z.string(),
+    newText: z.string().min(1, "متن پیام نمی‌تواند خالی باشد."),
+});
+type EditMessageData = z.infer<typeof EditMessageSchema>;
+
+export async function editMessage(data: EditMessageData): Promise<void> {
+    try {
+        const validation = EditMessageSchema.parse(data);
+        const { conversationId, messageId, newText } = validation;
+
+        const updates: { [key: string]: any } = {};
+        updates[`/messages/${conversationId}/${messageId}/text`] = newText;
+        updates[`/messages/${conversationId}/${messageId}/editedAt`] = rtdbServerTimestamp();
+
+        const conversationSnap = await get(ref(rtdb, `conversations/${conversationId}`));
+        if (conversationSnap.exists() && conversationSnap.val().lastMessage?.id === messageId) {
+            updates[`/conversations/${conversationId}/lastMessage/text`] = newText;
+        }
+
+        await update(ref(rtdb), updates);
+    } catch (error: any) {
+        console.error("Error editing message (RTDB):", error);
+        throw new Error("مشکلی در ویرایش پیام پیش آمد.");
+    }
+}
+
+export async function markConversationAsRead(conversationId: string, userId: string): Promise<void> {
+    try {
+        const unreadCountRef = ref(rtdb, `conversations/${conversationId}/unreadCount/${userId}`);
+        await set(unreadCountRef, 0);
+    } catch (error: any) {
+        console.error("Error marking conversation as read (RTDB):", error);
+    }
+}
+
+export async function setTypingStatus(conversationId: string, userId: string, isTyping: boolean): Promise<void> {
+    try {
+        const typingRef = ref(rtdb, `typingStatus/${conversationId}/${userId}`);
+        await set(typingRef, isTyping);
+    } catch (error: any) {
+        console.warn("Could not set typing status (RTDB):", error);
+    }
+}
+
+export async function createCallOffer(callerId: string, calleeId: string, conversationId: string, offer: any): Promise<string> {
+    try {
+        const callRef = push(ref(rtdb, 'calls'));
+        await set(callRef, {
+            callerId,
+            calleeId,
+            conversationId,
+            offer,
+            status: 'ringing',
+            createdAt: rtdbServerTimestamp(),
+        });
+        return callRef.key!;
+    } catch (error) {
+        console.error('Error creating call offer (RTDB):', error);
+        throw new Error('مشکلی در ایجاد تماس پیش آمد.');
+    }
+}
+
+export async function answerCall(callId: string, answer: any): Promise<void> {
+    try {
+        const callRef = ref(rtdb, `calls/${callId}`);
+        await update(callRef, { answer, status: 'connected' });
+    } catch (error) {
+        console.error('Error answering call (RTDB):', error);
+        throw new Error('مشکلی در پاسخ به تماس پیش آمد.');
+    }
+}
+
+export async function addIceCandidate(callId: string, candidate: any, userType: 'caller' | 'callee'): Promise<void> {
+    try {
+        const candidatesRef = ref(rtdb, `calls/${callId}/${userType}Candidates`);
+        await push(candidatesRef, candidate);
+    } catch (error) {
+        console.error(`Error adding ${userType} ICE candidate (RTDB):`, error);
+    }
+}
+
+export async function hangUp(callId: string): Promise<void> {
+    try {
+        const callRef = ref(rtdb, `calls/${callId}`);
+        const callDoc = await get(callRef);
+        if (callDoc.exists()) {
+            await update(callRef, { status: 'ended' });
+            setTimeout(async () => {
+                await remove(callRef);
+            }, 10000); 
+        }
+    } catch (error: any) {
+        console.error('Error hanging up call (RTDB):', error);
     }
 }
