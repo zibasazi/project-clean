@@ -1930,6 +1930,7 @@ export async function getOrCreateConversation(
   companionId: string,
   adContext?: { requestId: string; requestTitle: string }
 ): Promise<string> {
+  // Create a consistent, sorted ID for the conversation to avoid duplicates
   const participants = [currentUserId, companionId].sort();
   const conversationId = `${participants[0]}_${participants[1]}`;
   const conversationRef = ref(rtdb, `conversations/${conversationId}`);
@@ -1938,6 +1939,9 @@ export async function getOrCreateConversation(
     const snapshot = await get(conversationRef);
 
     if (!snapshot.exists()) {
+      // If the conversation doesn't exist, create it.
+      // We use separate 'set' calls to comply with security rules,
+      // as a user can only write to their own userConversations path.
       const newConversationPayload = {
         participantIds: {
           [participants[0]]: true,
@@ -1953,13 +1957,17 @@ export async function getOrCreateConversation(
           [companionId]: 0,
         }
       };
-
-      const updates: { [key: string]: any } = {};
-      updates[`/conversations/${conversationId}`] = newConversationPayload;
-      updates[`/userConversations/${participants[0]}/${conversationId}`] = true;
-      updates[`/userConversations/${participants[1]}/${conversationId}`] = true;
       
-      await update(ref(rtdb), updates);
+      // 1. Create the main conversation document
+      await set(conversationRef, newConversationPayload);
+
+      // 2. Create a reference for the first user
+      const user1ConvoRef = ref(rtdb, `userConversations/${participants[0]}/${conversationId}`);
+      await set(user1ConvoRef, true);
+      
+      // 3. Create a reference for the second user
+      const user2ConvoRef = ref(rtdb, `userConversations/${participants[1]}/${conversationId}`);
+      await set(user2ConvoRef, true);
     }
 
     revalidatePath('/chat');
@@ -2144,5 +2152,3 @@ export async function hangUp(callId: string): Promise<void> {
         console.error('Error hanging up call (RTDB):', error);
     }
 }
-
-    
