@@ -1927,59 +1927,6 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
 // REALTIME DATABASE FUNCTIONS (Chat System)
 // ==============================================================================
 
-/**
- * Gets or creates a conversation in the Realtime Database.
- * This is the single, authoritative function for starting a chat.
- * It's designed to be called from the client after a user action.
- *
- * @param currentUserId - The ID of the user initiating the chat.
- * @param companionId - The ID of the other user in the conversation.
- * @param adContext - Optional context about the ad this chat is about.
- * @returns The ID of the existing or newly created conversation.
- */
-export async function getOrCreateConversation(
-  currentUserId: string,
-  companionId: string,
-  adContext?: { requestId: string; requestTitle: string }
-): Promise<string> {
-  if (!currentUserId || !companionId) {
-    throw new Error("شناسه‌های کاربری معتبر نیستند.");
-  }
-  
-  const participants = [currentUserId, companionId].sort();
-  const conversationId = `${participants[0]}_${participants[1]}`;
-  
-  try {
-    const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-    const conversationSnap = await get(conversationRef);
-
-    if (!conversationSnap.exists()) {
-        const newConversationPayload = {
-            participantIds: { [currentUserId]: true, [companionId]: true },
-            createdAt: rtdbServerTimestamp(),
-            updatedAt: rtdbServerTimestamp(),
-            lastMessage: null,
-            requestId: adContext?.requestId || null,
-            requestTitle: adContext?.requestTitle || null,
-            unreadCount: { [currentUserId]: 0, [companionId]: 0 }
-        };
-        
-        // This is an atomic, multi-path update. It's safe.
-        const updates: { [key: string]: any } = {};
-        updates[`/conversations/${conversationId}`] = newConversationPayload;
-        updates[`/userConversations/${currentUserId}/${conversationId}`] = true;
-        updates[`/userConversations/${companionId}/${conversationId}`] = true;
-
-        await update(ref(rtdb), updates);
-    }
-    
-    return conversationId;
-  } catch (error: any) {
-    console.error("Error in getOrCreateConversation (RTDB):", error);
-    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
-  }
-}
-
 const SendMessageSchema = z.object({
     conversationId: z.string(),
     senderId: z.string(),

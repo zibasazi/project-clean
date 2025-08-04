@@ -1,6 +1,8 @@
 
 {
   "rules": {
+    ".read": false,
+    ".write": false,
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
@@ -20,9 +22,10 @@
       }
     },
     "conversations": {
+      ".read": "auth != null",
       "$conversationId": {
         ".read": "auth != null && data.child('participantIds').child(auth.uid).exists()",
-        ".write": "auth != null && (!data.exists() || data.child('participantIds').child(auth.uid).exists())",
+        ".write": "auth != null && (!data.exists() && newData.child('participantIds').child(auth.uid).exists()) || (data.exists() && data.child('participantIds').child(auth.uid).exists())",
         ".indexOn": "updatedAt"
       }
     },
@@ -31,7 +34,7 @@
         ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
         ".indexOn": "timestamp",
         "$messageId": {
-          ".write": "newData.child('senderId').val() === auth.uid"
+          ".write": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists() && newData.child('senderId').val() === auth.uid"
         }
       }
     },
