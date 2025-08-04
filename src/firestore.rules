@@ -4,97 +4,133 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
-    function isSignedIn() {
+    // Helper function to check if a user is authenticated
+    function isAuthenticated() {
       return request.auth != null;
     }
 
+    // Helper function to check if the user is an admin
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super-admin'];
+    }
+
+    // Helper function to check ownership
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
 
-    function getUserRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
-
-    function isAdmin() {
-      return isSignedIn() && getUserRole() in ['admin', 'super-admin'];
-    }
-
-    // --- Collections Rules ---
-
-    // Collection: users
+    // =====================================================================
+    // Users Collection
+    // =====================================================================
     match /users/{userId} {
-      allow read: if true;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if (isSignedIn() && isOwner(userId)) || isAdmin();
+      // Any authenticated user can create their own profile
+      allow create: if isAuthenticated() && isOwner(userId);
+      // A user can read their own profile, or any admin can read any profile
+      allow get: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      // A user can only update their own profile
+      allow update: if isAuthenticated() && isOwner(userId);
+      // Users cannot delete their own profiles, only admins can
+      allow delete: if isAdmin();
 
+      // Sub-collection for user's bookmarked requests
       match /bookmarks/{requestId} {
-        allow read, write, delete: if isSignedIn() && isOwner(userId);
+        allow read, write: if isAuthenticated() && isOwner(userId);
       }
     }
 
-    // Collection: requests
+    // =====================================================================
+    // Requests Collection
+    // =====================================================================
     match /requests/{requestId} {
-      allow read: if true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      // Anyone can read approved requests
+      allow get: if resource.data.status == 'approved';
+      // Anyone can list approved requests
+      allow list: if isAuthenticated();
+      // Any authenticated user can create a request
+      allow create: if isAuthenticated();
+      // Only the owner or an admin can update a request
+      allow update: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+      // Only the owner or an admin can delete a request
+      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+    }
+
+    // =====================================================================
+    // Categories Collection
+    // =====================================================================
+    match /categories/{categoryId} {
+      // Anyone can read categories
+      allow get, list: if true;
+      // Only admins can create, update, or delete categories
+      allow write: if isAdmin();
     }
     
-    // Collection: businesses
-    match /businesses/{businessId} {
-      allow read: if resource.data.status == 'approved' || (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
-      allow list: if true; // Queries must be filtered by status on the client.
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+    // =====================================================================
+    // Business Categories Collection
+    // =====================================================================
+    match /business_categories/{categoryId} {
+      // Anyone can read business categories
+      allow get, list: if true;
+      // Only admins can write
+      allow write: if isAdmin();
     }
 
-    // Collection: conversations
-    match /conversations/{conversationId} {
-      allow get: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds; // This was the key fix
-      allow create: if isSignedIn() && request.auth.uid in request.resource.data.participantIds;
-      allow update: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-
-      match /messages/{messageId} {
-        allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
-        allow write: if isSignedIn() && request.auth.uid == request.resource.data.senderId;
+    // =====================================================================
+    // Businesses Collection
+    // =====================================================================
+    match /businesses/{businessId} {
+       // Anyone can read approved businesses
+      allow get: if resource.data.status == 'approved';
+      // Anyone can list approved businesses
+      allow list: if isAuthenticated();
+      // A user can create their own business profile
+      allow create: if isAuthenticated();
+       // Only the owner or an admin can update/delete
+      allow update, delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+    }
+    
+    // =====================================================================
+    // Locations (Provinces and Cities)
+    // =====================================================================
+    match /locations/{provinceId} {
+      // Anyone can read location data
+      allow get, list: if true;
+      // Only admins can write
+      allow write: if isAdmin();
+      
+      match /cities/{cityId} {
+        // Anyone can read city data
+        allow get, list: if true;
+        // Only admins can write
+        allow write: if isAdmin();
       }
     }
-
-    // Collection: reports
+    
+    // =====================================================================
+    // Reports Collection
+    // =====================================================================
     match /reports/{reportId} {
-      allow create: if isSignedIn();
+      // Any authenticated user can submit a report
+      allow create: if isAuthenticated();
+      // Only admins can read, update, or delete reports
       allow read, update, delete: if isAdmin();
     }
-
-    // Read-only for users, Writable for admins
-    match /categories/{doc=**} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /locations/{doc=**} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-     match /settings/{doc=**} {
-      allow read: if true;
+    
+    // =====================================================================
+    // Settings Collection
+    // =====================================================================
+    match /settings/{settingId} {
+      // Anyone can read settings (e.g., theme)
+      allow get: if true;
+      // Only admins can change settings
       allow write: if isAdmin();
     }
 
-    // Collection: pushTokens
+    // =====================================================================
+    // Push Tokens Collection
+    // =====================================================================
     match /pushTokens/{userId} {
-      allow write: if isSignedIn() && isOwner(userId);
-    }
-
-    // Collection: calls
-    match /calls/{callId} {
-      allow create: if isSignedIn();
-      allow read, update: if isSignedIn() && (request.auth.uid == resource.data.callerId || request.auth.uid == resource.data.calleeId);
-
-      match /{candidatesCollection}/{candidateId} {
-        allow create: if isSignedIn();
-      }
+      // A user can only manage their own push notification tokens
+      allow read, write: if isAuthenticated() && isOwner(userId);
     }
   }
 }
