@@ -22,7 +22,6 @@
       }
     },
     "conversations": {
-      ".read": "auth != null",
       "$conversationId": {
         ".read": "auth != null && data.child('participantIds').child(auth.uid).exists()",
         ".write": "auth != null && (!data.exists() && newData.child('participantIds').child(auth.uid).exists()) || (data.exists() && data.child('participantIds').child(auth.uid).exists())",
@@ -55,3 +54,5 @@
     }
   }
 }
+
+    

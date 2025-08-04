@@ -14,7 +14,7 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
-import { getBookmarkStatus } from '@/app/actions';
+import { getBookmarkStatus, getOrCreateConversation } from '@/app/actions';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -88,43 +88,27 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         
         setIsStartingChat(true);
         try {
-            const participants = [userProfile.uid, request.userId].sort();
-            const conversationId = `${participants[0]}_${participants[1]}`;
-
-            const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-            const conversationSnap = await getRTDB(conversationRef);
-
-            if (!conversationSnap.exists()) {
-                const newConversationPayload = {
-                    participantIds: { [userProfile.uid]: true, [request.userId]: true },
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp(),
-                    lastMessage: null,
-                    requestId: request.id,
-                    requestTitle: request.title,
-                    unreadCount: { [userProfile.uid]: 0, [request.userId]: 0 }
-                };
-
-                const updates: { [key: string]: any } = {};
-                updates[`/conversations/${conversationId}`] = newConversationPayload;
-                updates[`/userConversations/${userProfile.uid}/${conversationId}`] = true;
-                updates[`/userConversations/${request.userId}/${conversationId}`] = true;
-
-                await update(ref(rtdb), updates);
-            }
+            // The Server Action now handles creation and returns the ID
+            const conversationId = await getOrCreateConversation(
+                userProfile.uid, 
+                request.userId,
+                request.id,
+                request.title
+            );
             
-            const [finalConversationSnap, companionSnap] = await Promise.all([
-                getRTDB(conversationRef),
+            // Fetch the newly created/found conversation and companion data
+            const [conversationSnap, companionSnap] = await Promise.all([
+                getRTDB(ref(rtdb, `conversations/${conversationId}`)),
                 getDoc(doc(db, 'users', request.userId))
             ]);
 
-            if (!finalConversationSnap.exists() || !companionSnap.exists()) {
+            if (!conversationSnap.exists() || !companionSnap.exists()) {
                 throw new Error("Failed to fetch created conversation data.");
             }
 
             const populatedConversation: PopulatedConversation = {
                 id: conversationId,
-                ...finalConversationSnap.val(),
+                ...conversationSnap.val(),
                 companion: companionSnap.data() as UserProfile,
             };
             
@@ -280,3 +264,5 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         </>
     );
 }
+
+    

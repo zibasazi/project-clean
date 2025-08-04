@@ -1927,6 +1927,60 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
 // REALTIME DATABASE FUNCTIONS (Chat System)
 // ==============================================================================
 
+/**
+ * Creates a conversation in RTDB if it doesn't exist.
+ * This function is designed to be called from a Server Action and is secure.
+ * @param userAId - The ID of the first user.
+ * @param userBId - The ID of the second user.
+ * @param requestId - The ID of the request being discussed.
+ * @param requestTitle - The title of the request.
+ * @returns The ID of the created or existing conversation.
+ */
+export async function getOrCreateConversation(
+  userAId: string,
+  userBId: string,
+  requestId: string,
+  requestTitle: string
+): Promise<string> {
+  if (!userAId || !userBId) {
+    throw new Error('شناسه‌ی هر دو کاربر برای ایجاد گفتگو الزامی است.');
+  }
+
+  const participants = [userAId, userBId].sort();
+  const conversationId = `${participants[0]}_${participants[1]}`;
+  const conversationRef = ref(rtdb, `conversations/${conversationId}`);
+
+  try {
+    const conversationSnap = await get(conversationRef);
+    if (conversationSnap.exists()) {
+      return conversationId;
+    }
+
+    // If it doesn't exist, create it along with user references in one atomic update.
+    const newConversationPayload = {
+      participantIds: { [userAId]: true, [userBId]: true },
+      createdAt: rtdbServerTimestamp(),
+      updatedAt: rtdbServerTimestamp(),
+      lastMessage: null,
+      requestId: requestId,
+      requestTitle: requestTitle,
+      unreadCount: { [userAId]: 0, [userBId]: 0 }
+    };
+
+    const updates: { [key: string]: any } = {};
+    updates[`/conversations/${conversationId}`] = newConversationPayload;
+    updates[`/userConversations/${userAId}/${conversationId}`] = true;
+    updates[`/userConversations/${userBId}/${conversationId}`] = true;
+
+    await update(ref(rtdb), updates);
+
+    return conversationId;
+  } catch (error: any) {
+    console.error("Error in getOrCreateConversation (RTDB):", error);
+    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
+  }
+}
+
 const SendMessageSchema = z.object({
     conversationId: z.string(),
     senderId: z.string(),
@@ -2100,3 +2154,5 @@ export async function hangUp(callId: string): Promise<void> {
         console.error('Error hanging up call (RTDB):', error);
     }
 }
+
+    
