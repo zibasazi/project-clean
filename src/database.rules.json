@@ -1,8 +1,6 @@
 
 {
   "rules": {
-    ".read": false,
-    ".write": false,
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
@@ -33,7 +31,7 @@
         ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
         ".indexOn": "timestamp",
         "$messageId": {
-          ".write": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists() && newData.child('senderId').val() === auth.uid"
+          ".write": "newData.child('senderId').val() === auth.uid"
         }
       }
     },
@@ -54,3 +52,5 @@
     }
   }
 }
+
+    

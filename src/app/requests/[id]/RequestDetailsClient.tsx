@@ -14,7 +14,7 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
-import { getBookmarkStatus } from '@/app/actions';
+import { getBookmarkStatus, getOrCreateConversation } from '@/app/actions';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,7 @@ import { useChat } from '@/contexts/ChatContext';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { PopulatedConversation } from '@/lib/chat-types';
-import { ref, get as getRTDB, update, serverTimestamp } from 'firebase/database';
+import { ref, get as getRTDB } from 'firebase/database';
 import { rtdb } from '@/lib/firebase';
 
 
@@ -88,44 +88,24 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         setIsStartingChat(true);
         
         try {
-            // Step 1: Determine the conversation ID locally.
-            const participants = [userProfile.uid, request.userId].sort();
-            const conversationId = `${participants[0]}_${participants[1]}`;
+            const { conversationId } = await getOrCreateConversation({
+                userId1: userProfile.uid,
+                userId2: request.userId,
+                requestId: request.id,
+                requestTitle: request.title,
+            });
+
             const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-            
-            // Step 2: Check if the conversation exists. If not, create it.
-            const conversationSnap = await getRTDB(conversationRef);
-            if (!conversationSnap.exists()) {
-                // The conversation node does not exist, so create it from the client
-                const newConversationPayload = {
-                    participantIds: { [userProfile.uid]: true, [request.userId]: true },
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp(),
-                    lastMessage: null,
-                    requestId: request.id,
-                    requestTitle: request.title,
-                    unreadCount: { [userProfile.uid]: 0, [request.userId]: 0 }
-                };
-
-                const updates: { [key: string]: any } = {};
-                updates[`/conversations/${conversationId}`] = newConversationPayload;
-                updates[`/userConversations/${userProfile.uid}/${conversationId}`] = true;
-                updates[`/userConversations/${request.userId}/${conversationId}`] = true;
-
-                await update(ref(rtdb), updates);
-            }
-            
-            // Step 3: Fetch the full conversation data to populate the chat context
-            const finalConversationSnap = await getRTDB(conversationRef);
             const companionSnap = await getDoc(doc(db, 'users', request.userId));
+            const conversationSnap = await getRTDB(conversationRef);
 
-            if (!finalConversationSnap.exists() || !companionSnap.exists()) {
+            if (!conversationSnap.exists() || !companionSnap.exists()) {
                 throw new Error("Failed to fetch created conversation data.");
             }
             
             const populatedConversation: PopulatedConversation = {
                 id: conversationId,
-                ...finalConversationSnap.val(),
+                ...conversationSnap.val(),
                 companion: companionSnap.data() as UserProfile,
             };
             
@@ -136,7 +116,7 @@ export default function RequestDetailsClient({ request }: { request: RequestData
             console.error("Failed to start chat:", error);
             toast({
                 title: "خطا در شروع گفتگو",
-                description: "مشکلی در شروع گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
+                description: error.message || "مشکلی در شروع گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
                 variant: "destructive"
             });
         } finally {

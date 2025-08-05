@@ -1927,6 +1927,60 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
 // REALTIME DATABASE FUNCTIONS (Chat System)
 // ==============================================================================
 
+const GetOrCreateConversationSchema = z.object({
+    userId1: z.string(),
+    userId2: z.string(),
+    requestId: z.string(),
+    requestTitle: z.string(),
+});
+type GetOrCreateConversationData = z.infer<typeof GetOrCreateConversationSchema>;
+
+
+export async function getOrCreateConversation(data: GetOrCreateConversationData): Promise<{ conversationId: string }> {
+  const { userId1, userId2, requestId, requestTitle } = GetOrCreateConversationSchema.parse(data);
+
+  if (!userId1 || !userId2) {
+      throw new Error("شناسه‌های کاربری معتبر نیستند.");
+  }
+  if (userId1 === userId2) {
+      throw new Error("کاربر نمی‌تواند با خودش گفتگو کند.");
+  }
+
+  const participants = [userId1, userId2].sort();
+  const conversationId = `${participants[0]}_${participants[1]}`;
+  
+  try {
+    const conversationRef = ref(rtdb, `conversations/${conversationId}`);
+    const conversationSnap = await get(conversationRef);
+
+    if (!conversationSnap.exists()) {
+        const newConversationPayload = {
+            participantIds: { [userId1]: true, [userId2]: true },
+            createdAt: rtdbServerTimestamp(),
+            updatedAt: rtdbServerTimestamp(),
+            requestId,
+            requestTitle,
+            lastMessage: null,
+            unreadCount: { [userId1]: 0, [userId2]: 0 }
+        };
+
+        const updates: { [key: string]: any } = {};
+        updates[`/conversations/${conversationId}`] = newConversationPayload;
+        updates[`/userConversations/${userId1}/${conversationId}`] = true;
+        updates[`/userConversations/${userId2}/${conversationId}`] = true;
+        
+        await update(ref(rtdb), updates);
+    }
+    
+    return { conversationId };
+
+  } catch (error: any) {
+    console.error("Error in getOrCreateConversation (RTDB):", error);
+    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
+  }
+}
+
+
 const SendMessageSchema = z.object({
     conversationId: z.string(),
     senderId: z.string(),
