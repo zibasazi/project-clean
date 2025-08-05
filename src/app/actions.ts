@@ -1927,60 +1927,6 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
 // REALTIME DATABASE FUNCTIONS (Chat System)
 // ==============================================================================
 
-const GetOrCreateConversationSchema = z.object({
-    userId1: z.string(),
-    userId2: z.string(),
-    requestId: z.string(),
-    requestTitle: z.string(),
-});
-type GetOrCreateConversationData = z.infer<typeof GetOrCreateConversationSchema>;
-
-
-export async function getOrCreateConversation(data: GetOrCreateConversationData): Promise<{ conversationId: string }> {
-  const { userId1, userId2, requestId, requestTitle } = GetOrCreateConversationSchema.parse(data);
-
-  if (!userId1 || !userId2) {
-      throw new Error("شناسه‌های کاربری معتبر نیستند.");
-  }
-  if (userId1 === userId2) {
-      throw new Error("کاربر نمی‌تواند با خودش گفتگو کند.");
-  }
-
-  const participants = [userId1, userId2].sort();
-  const conversationId = `${participants[0]}_${participants[1]}`;
-  
-  try {
-    const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-    const conversationSnap = await get(conversationRef);
-
-    if (!conversationSnap.exists()) {
-        const newConversationPayload = {
-            participantIds: { [userId1]: true, [userId2]: true },
-            createdAt: rtdbServerTimestamp(),
-            updatedAt: rtdbServerTimestamp(),
-            requestId,
-            requestTitle,
-            lastMessage: null,
-            unreadCount: { [userId1]: 0, [userId2]: 0 }
-        };
-
-        const updates: { [key: string]: any } = {};
-        updates[`/conversations/${conversationId}`] = newConversationPayload;
-        updates[`/userConversations/${userId1}/${conversationId}`] = true;
-        updates[`/userConversations/${userId2}/${conversationId}`] = true;
-        
-        await update(ref(rtdb), updates);
-    }
-    
-    return { conversationId };
-
-  } catch (error: any) {
-    console.error("Error in getOrCreateConversation (RTDB):", error);
-    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
-  }
-}
-
-
 const SendMessageSchema = z.object({
     conversationId: z.string(),
     senderId: z.string(),
@@ -2002,6 +1948,10 @@ export async function sendMessage(data: SendMessageData): Promise<{ success: boo
 
         if (!messageData.text.trim() && !messageData.mediaUrl) {
             return { success: false, error: "پیام نمی‌تواند خالی باشد." };
+        }
+        
+        if (!senderId) {
+             throw new Error("برای ارسال پیام باید وارد شوید.");
         }
 
         const conversationSnap = await get(ref(rtdb, `conversations/${conversationId}`));
@@ -2086,6 +2036,7 @@ export async function editMessage(data: EditMessageData): Promise<void> {
 }
 
 export async function markConversationAsRead(conversationId: string, userId: string): Promise<void> {
+    if (!userId || !conversationId) return;
     try {
         const unreadCountRef = ref(rtdb, `conversations/${conversationId}/unreadCount/${userId}`);
         await set(unreadCountRef, 0);
@@ -2095,6 +2046,7 @@ export async function markConversationAsRead(conversationId: string, userId: str
 }
 
 export async function setTypingStatus(conversationId: string, userId: string, isTyping: boolean): Promise<void> {
+    if (!userId || !conversationId) return;
     try {
         const typingRef = ref(rtdb, `typingStatus/${conversationId}/${userId}`);
         await set(typingRef, isTyping);
@@ -2104,6 +2056,7 @@ export async function setTypingStatus(conversationId: string, userId: string, is
 }
 
 export async function createCallOffer(callerId: string, calleeId: string, conversationId: string, offer: any): Promise<string> {
+    if (!callerId || !calleeId || !conversationId) throw new Error("شناسه‌های تماس نامعتبر است.");
     try {
         const callRef = push(ref(rtdb, 'calls'));
         await set(callRef, {
@@ -2122,6 +2075,7 @@ export async function createCallOffer(callerId: string, calleeId: string, conver
 }
 
 export async function answerCall(callId: string, answer: any): Promise<void> {
+    if (!callId) return;
     try {
         const callRef = ref(rtdb, `calls/${callId}`);
         await update(callRef, { answer, status: 'connected' });
@@ -2132,6 +2086,7 @@ export async function answerCall(callId: string, answer: any): Promise<void> {
 }
 
 export async function addIceCandidate(callId: string, candidate: any, userType: 'caller' | 'callee'): Promise<void> {
+    if (!callId) return;
     try {
         const candidatesRef = ref(rtdb, `calls/${callId}/${userType}Candidates`);
         await push(candidatesRef, candidate);
@@ -2141,6 +2096,7 @@ export async function addIceCandidate(callId: string, candidate: any, userType: 
 }
 
 export async function hangUp(callId: string): Promise<void> {
+    if (!callId) return;
     try {
         const callRef = ref(rtdb, `calls/${callId}`);
         const callDoc = await get(callRef);
