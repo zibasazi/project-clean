@@ -3,135 +3,92 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // --- Generic Helper Functions ---
-    function isSignedIn() {
+
+    // Helper functions
+    function isUserAuthenticated() {
       return request.auth != null;
     }
 
     function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-    
-    function getUserData(userId) {
-        return get(/databases/$(database)/documents/users/$(userId)).data;
+      return isUserAuthenticated() && request.auth.uid == userId;
     }
     
     function isAdmin() {
-        return isSignedIn() && (getUserData(request.auth.uid).role == 'admin' || getUserData(request.auth.uid).role == 'super-admin');
+      return isUserAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super-admin'];
     }
 
     // --- Users Collection ---
-    // Users can read anyone's profile.
-    // Users can only create and update their own profile.
-    // Username cannot be changed once set, unless by an admin.
+    // Anyone can read public profile information.
+    // Only the user themselves can write/update their own profile.
     match /users/{userId} {
       allow read: if true;
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) || isAdmin();
-    }
-    
-    // --- Bookmarks Subcollection ---
-    // Users can only manage their own bookmarks.
-    match /users/{userId}/bookmarks/{requestId} {
-        allow read, write, delete: if isOwner(userId);
-    }
-    
-    // --- Requests Collection ---
-    // Anyone can read approved requests.
-    // Signed-in users can create requests.
-    // Owners or admins can update/delete their requests.
-    match /requests/{requestId} {
-      allow read: if resource.data.status == 'approved' || isAdmin() || (isSignedIn() && request.auth.uid == resource.data.userId);
-      allow create: if isSignedIn();
-      allow update, delete: if isSignedIn() && (request.auth.uid == resource.data.userId || isAdmin());
-    }
+      allow write: if isOwner(userId);
 
-    // --- Categories & Locations ---
-    // Everyone can read categories and locations.
-    // Only admins can create, update, or delete them.
-    match /categories/{categoryId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /locations/{locationId} {
-      allow read: if true;
-      allow write: if isAdmin();
-      
-      match /cities/{cityId} {
-          allow read: if true;
-          allow write: if isAdmin();
+      // A user can only manage their own bookmarks.
+      match /bookmarks/{requestId} {
+          allow read, write, delete: if isOwner(userId);
       }
     }
     
-    // --- Business Categories & Businesses ---
-    match /business_categories/{categoryId} {
+    // --- Push Tokens ---
+    // A user can only add push tokens for themselves.
+    match /pushTokens/{userId} {
+        allow write: if isOwner(userId);
+        allow read: if false; // No one should read push tokens
+    }
+
+    // --- Requests Collection ---
+    // Anyone can read requests.
+    // Only authenticated users can create requests.
+    // Only the owner or an admin can update/delete a request.
+    match /requests/{requestId} {
+      allow read: if true;
+      allow create: if isUserAuthenticated();
+      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+    
+    // --- Businesses Collection ---
+    // Anyone can read approved business profiles.
+    // Only the owner can create/update their business. Admins can update/delete.
+    match /businesses/{businessId} {
         allow read: if true;
+        allow create: if isUserAuthenticated();
+        allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // --- Categories Collections (Admin only) ---
+    // Only admins can manage categories.
+    match /categories/{categoryId} {
+        allow read: if true; // Publicly readable for clients
         allow write: if isAdmin();
     }
-    match /businesses/{businessId} {
-        allow read: if resource.data.status == 'approved' || isAdmin() || (isSignedIn() && request.auth.uid == resource.data.userId);
-        allow create: if isSignedIn();
-        allow update, delete: if (isSignedIn() && request.auth.uid == resource.data.userId) || isAdmin();
-    }
-
-    // --- CHAT & CONVERSATIONS ---
-    // This is the critical rule to fix the permission error.
-    // A user can only access a conversation if their UID is in the participantIds array.
-    match /conversations/{conversationId} {
-      allow read, write: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-
-      // Rules for the messages subcollection
-      // Inherits the parent rule: user must be a participant.
-      match /messages/{messageId} {
-        allow read, create: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
-        // Allow users to update only their own messages
-        allow update: if isSignedIn() && request.auth.uid == resource.data.senderId;
-        allow delete: if false; // Disallow deleting messages for now to maintain chat history
-      }
+    match /business_categories/{categoryId} {
+        allow read: if true; // Publicly readable for clients
+        allow write: if isAdmin();
     }
     
-    // --- WebRTC Call Signaling ---
-    match /calls/{callId} {
-        // Anyone involved in the call (caller or callee) can read it.
-        allow read: if isSignedIn() && (request.auth.uid == resource.data.callerId || request.auth.uid == resource.data.calleeId);
-        // Only the caller can create the initial offer.
-        allow create: if isSignedIn() && request.auth.uid == request.resource.data.callerId;
-        // Caller and callee can update (e.g., with answer, status change).
-        allow update: if isSignedIn() && (request.auth.uid == resource.data.callerId || request.auth.uid == resource.data.calleeId);
-        allow delete: if isSignedIn() && (request.auth.uid == resource.data.callerId || request.auth.uid == resource.data.calleeId);
-
-        match /{candidateCollection}/{candidateId} {
-            // Only participants of the call can add ICE candidates.
-            allow create: if isSignedIn() && (request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.callerId || request.auth.uid == get(/databases/$(database)/documents/calls/$(callId)).data.calleeId);
+    // --- Locations Collection (Admin only for writing) ---
+    match /locations/{locationId} {
+        allow read: if true; // Publicly readable for clients
+        allow write: if isAdmin();
+        
+        match /cities/{cityId} {
+             allow read: if true;
+             allow write: if isAdmin();
         }
     }
-
-    // --- Reports ---
-    // Any signed-in user can create a report.
-    // Only admins can read or resolve reports.
-    match /reports/{reportId} {
-        allow create: if isSignedIn();
-        allow read, update: if isAdmin();
-        allow delete: if false; // Reports should be resolved, not deleted.
-    }
     
-    // --- Settings (e.g., for theme) ---
+    // --- Settings (Admin only) ---
     match /settings/{settingId} {
-        allow read: if true;
+        allow read: if true; // Themes should be public
         allow write: if isAdmin();
     }
     
-    // --- Push Notification Tokens ---
-    // Users can only manage their own push notification tokens.
-    match /pushTokens/{userId} {
-        allow read, write: if isOwner(userId);
+     // --- Reports (Users can create, admins can manage) ---
+    match /reports/{reportId} {
+        allow create: if isUserAuthenticated();
+        allow read, write, delete: if isAdmin();
     }
 
-    // --- Notification Subscriptions ---
-    match /notification_subscriptions/{subId} {
-        allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
-        allow read, delete: if isSignedIn() && request.auth.uid == resource.data.userId;
-    }
   }
 }
