@@ -1,65 +1,80 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions
-    function isSignedIn() {
-      return request.auth != null;
-    }
-    
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-    
-    function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super-admin'];
+  
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
     }
 
-    // --- User Profiles ---
+    // Allow users to read/write their own profile data
     match /users/{userId} {
-      // Allow anyone to read public profiles, but only owner to write.
-      allow read: if true;
-      allow write: if isOwner(userId);
-      
-      // Allow users to read their own bookmarks
-      match /bookmarks/{requestId} {
-        allow read, write, delete: if isOwner(userId);
-      }
+      allow read: if true; // Public profiles can be read by anyone
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
-
-    // --- Requests ---
+    
+    // Allow users to read/write their own subcollections (e.g., bookmarks)
+    match /users/{userId}/{subcollection}/{docId} {
+       allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Allow anyone to read approved requests
+    // Allow authenticated users to create requests
+    // Allow only the owner to update/delete their own requests
     match /requests/{requestId} {
-      // Anyone can read approved requests.
-      // Only owner can create.
-      // Owner or admin can update/delete.
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+
+    // Allow anyone to read categories
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
     
-    // --- Businesses ---
-    match /businesses/{businessId} {
-        allow read: if true;
-        allow create: if isSignedIn();
-        allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+    // Allow anyone to read business categories
+    match /business_categories/{categoryId} {
+      allow read: if true;
+      allow write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Categories, Locations, Reports, Settings (Admin only) ---
-    match /{collection}/{docId} {
-      allow read, write, create, delete: if isAdmin() && (collection == 'categories' || collection == 'business_categories' || collection == 'locations' || collection == 'reports' || collection == 'settings' );
+    // Allow anyone to read locations
+    match /locations/{locationId} {
+      allow read: if true;
+      allow write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-
-    // --- Subcollections for locations ---
     match /locations/{provinceId}/cities/{cityId} {
-        allow read, write, create, delete: if isAdmin();
+        allow read: if true;
+        allow write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
     
-    // --- Push Tokens ---
-    // Only the owner of the user document can manage their push tokens
+    // Allow authenticated users to submit reports
+    match /reports/{reportId} {
+      allow create: if request.auth != null;
+      // Only admins can read/update/delete reports
+      allow read, update, delete: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Settings can be read by anyone, but only written by admins
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Push tokens can only be written by the user themselves
     match /pushTokens/{userId} {
-        allow read, write: if isOwner(userId);
+        allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Businesses can be read by anyone
+    // Created by authenticated users, updated by owners, deleted by admins
+    match /businesses/{businessId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow delete: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
   }
 }

@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -47,7 +46,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
   const [oldestMessageKey, setOldestMessageKey] = React.useState<string | null>(null);
   const [isCompanionTyping, setIsCompanionTyping] = React.useState(false);
   const [activeMessageId, setActiveMessageId] = React.useState<string | null>(null);
-  const companionId = Object.keys(conversation.participantIds).find(p => p !== currentUser.uid);
+  const companionId = conversation.companion?.uid;
 
   const [uploads, setUploads] = React.useState<Upload[]>([]);
 
@@ -153,7 +152,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
   const handleSendMessage = React.useCallback(async (text: string, currentReplyTo: Message | null, media?: { type: 'image' | 'video' | 'audio', url: string }) => {
     if ((!text || !text.trim()) && !media) return;
-    if (!currentUser) return;
+    if (!currentUser || !conversation.companion) return;
     
     setReplyTo(null);
     setActiveMessageId(null);
@@ -193,6 +192,9 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         await sendMessage({
           conversationId: conversation.id,
           senderId: currentUser.uid,
+          recipientId: conversation.companion.uid,
+          requestId: conversation.requestId,
+          requestTitle: conversation.requestTitle,
           text: text,
           type: media?.type || 'text',
           mediaUrl: media?.url,
@@ -208,7 +210,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m));
         }
     }
-  }, [currentUser, conversation.id, conversation.companion, isOnline, toast]);
+  }, [currentUser, conversation, isOnline, toast]);
 
     const handleEditMessage = React.useCallback(async (message: Message, newText: string) => {
         if (!message || message.text === newText) {
@@ -453,5 +455,3 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
         </>
     );
 }
-
-    

@@ -13,7 +13,7 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
-import { getBookmarkStatus, getOrCreateConversation } from '@/app/actions';
+import { getBookmarkStatus } from '@/app/actions';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -25,9 +25,6 @@ import { useChat } from '@/contexts/ChatContext';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { PopulatedConversation } from '@/lib/chat-types';
-import { ref, get as getRTDB, update, serverTimestamp } from 'firebase/database';
-import { rtdb } from '@/lib/firebase';
-
 
 dayjs.extend(jalaliday);
 dayjs.extend(relativeTime);
@@ -70,61 +67,60 @@ export default function RequestDetailsClient({ request }: { request: RequestData
     }, [userProfile, request.id]);
     
    const handleStartChat = async () => {
-    if (!userProfile) {
-      openAuthModal();
-      return;
-    }
+        if (!userProfile) {
+            openAuthModal();
+            return;
+        }
 
-    if (userProfile.uid === request.userId) {
-      toast({
-        title: "خطا",
-        description: "شما نمی‌توانید با خودتان چت کنید.",
-        variant: "destructive",
-      });
-      return;
-    }
+        if (userProfile.uid === request.userId) {
+            toast({
+                title: "خطا",
+                description: "شما نمی‌توانید با خودتان چت کنید.",
+                variant: "destructive",
+            });
+            return;
+        }
 
-    setIsStartingChat(true);
+        setIsStartingChat(true);
 
-    try {
-      // The server action now handles both checking and creation.
-      const { conversationId } = await getOrCreateConversation(
-        userProfile.uid,
-        request.userId,
-        request.id,
-        request.title,
-      );
-      
-      const companionDoc = await getDoc(doc(db, 'users', request.userId));
-      if (!companionDoc.exists()) {
-        throw new Error("اطلاعات کاربر مقابل یافت نشد.");
-      }
-      
-      const populatedConversation: PopulatedConversation = {
-        id: conversationId,
-        participantIds: { [userProfile.uid]: true, [request.userId]: true },
-        companion: companionDoc.data() as UserProfile,
-        updatedAt: Date.now(),
-        unreadCount: {},
-        lastMessage: null,
-        requestId: request.id,
-        requestTitle: request.title,
-      };
+        try {
+            // New architecture: Don't create the conversation here.
+            // Just set the active conversation in the state and navigate.
+            // The conversation will be created on the first message sent.
+            const companionDoc = await getDoc(doc(db, 'users', request.userId));
+            if (!companionDoc.exists()) {
+                throw new Error("اطلاعات کاربر مقابل یافت نشد.");
+            }
+            const companion = companionDoc.data() as UserProfile;
+            
+            // Construct a temporary/potential conversation object to pass to the chat page
+            const conversationId = [userProfile.uid, request.userId].sort().join('_');
+            
+            const populatedConversation: PopulatedConversation = {
+                id: conversationId,
+                participantIds: { [userProfile.uid]: true, [request.userId]: true },
+                companion: companion,
+                updatedAt: Date.now(),
+                unreadCount: {},
+                lastMessage: null,
+                requestId: request.id,
+                requestTitle: request.title,
+            };
 
-      setActiveConversation(populatedConversation);
-      router.push('/chat');
+            setActiveConversation(populatedConversation);
+            router.push('/chat');
 
-    } catch (error: any) {
-      console.error("Failed to start chat:", error);
-      toast({
-        title: "خطا در شروع گفتگو",
-        description: error.message || "مشکلی در شروع گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsStartingChat(false);
-    }
-  };
+        } catch (error: any) {
+            console.error("Failed to start chat:", error);
+            toast({
+                title: "خطا در شروع گفتگو",
+                description: error.message || "مشکلی در آماده‌سازی گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsStartingChat(false);
+        }
+    };
 
 
     const handleShowContactInfo = () => {

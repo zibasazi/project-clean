@@ -1,4 +1,3 @@
-
 {
   "rules": {
     "users": {
@@ -21,8 +20,12 @@
     },
     "conversations": {
       "$conversationId": {
-        ".read": "data.child('participantIds').child(auth.uid).exists()",
-        ".write": "auth != null && (!data.exists() || data.child('participantIds').child(auth.uid).exists())",
+        // Any authenticated user can check for the existence of a conversation
+        ".read": "auth != null && data.child('participantIds').child(auth.uid).exists()",
+        // A user can write to a conversation if:
+        // 1. They are creating a NEW conversation (!data.exists()) and their auth.uid is one of the participants.
+        // 2. They are updating an EXISTING conversation (data.exists()) and they are already a participant.
+        ".write": "auth != null && ((!data.exists() && newData.child('participantIds').child(auth.uid).exists()) || (data.exists() && data.child('participantIds').child(auth.uid).exists()))",
         ".indexOn": "updatedAt"
       }
     },

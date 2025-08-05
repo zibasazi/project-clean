@@ -1926,54 +1926,12 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
 // REALTIME DATABASE FUNCTIONS (Chat System)
 // ==============================================================================
 
-export async function getOrCreateConversation(
-  user1Id: string,
-  user2Id: string,
-  requestId: string,
-  requestTitle: string
-): Promise<{ conversationId: string }> {
-  if (!user1Id || !user2Id) {
-    throw new Error("شناسه کاربران برای ایجاد گفتگو نامعتبر است.");
-  }
-  
-  const participants = [user1Id, user2Id].sort();
-  const conversationId = `${participants[0]}_${participants[1]}`;
-
-  try {
-    const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-    const conversationSnap = await get(conversationRef);
-
-    if (!conversationSnap.exists()) {
-      const newConversationPayload = {
-        participantIds: { [user1Id]: true, [user2Id]: true },
-        createdAt: rtdbServerTimestamp(),
-        updatedAt: rtdbServerTimestamp(),
-        requestId: requestId,
-        requestTitle: requestTitle,
-        lastMessage: null,
-        unreadCount: { [user1Id]: 0, [user2Id]: 0 },
-      };
-
-      const updates: { [key: string]: any } = {};
-      updates[`/conversations/${conversationId}`] = newConversationPayload;
-      updates[`/userConversations/${user1Id}/${conversationId}`] = true;
-      updates[`/userConversations/${user2Id}/${conversationId}`] = true;
-
-      await update(ref(rtdb), updates);
-    }
-    
-    return { conversationId };
-
-  } catch (error: any) {
-    console.error("Error in getOrCreateConversation (RTDB):", error);
-    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
-  }
-}
-
-
 const SendMessageSchema = z.object({
     conversationId: z.string(),
     senderId: z.string(),
+    recipientId: z.string(),
+    requestId: z.string().optional(),
+    requestTitle: z.string().optional(),
     text: z.string(),
     type: z.enum(['text', 'image', 'audio', 'video']).default('text'),
     mediaUrl: z.string().url().optional().nullable(),
@@ -1988,26 +1946,19 @@ type SendMessageData = z.infer<typeof SendMessageSchema>;
 export async function sendMessage(data: SendMessageData): Promise<{ success: boolean; error?: string; messageId?: string }> {
     try {
         const validation = SendMessageSchema.parse(data);
-        const { conversationId, senderId, ...messageData } = validation;
+        const { conversationId, senderId, recipientId, requestId, requestTitle, ...messageData } = validation;
 
+        // --- Guard Clauses for required IDs ---
+        if (!senderId) throw new Error("برای ارسال پیام باید وارد شوید.");
+        if (!recipientId) throw new Error("مخاطب پیام مشخص نیست.");
+        if (!conversationId) throw new Error("شناسه گفتگو نامعتبر است.");
+        
         if (!messageData.text.trim() && !messageData.mediaUrl) {
             return { success: false, error: "پیام نمی‌تواند خالی باشد." };
         }
         
-        if (!senderId) {
-             throw new Error("برای ارسال پیام باید وارد شوید.");
-        }
-
-        const conversationSnap = await get(ref(rtdb, `conversations/${conversationId}`));
-        if (!conversationSnap.exists()) {
-            throw new Error("مکالمه مورد نظر یافت نشد.");
-        }
-        const conversationData = conversationSnap.val();
-        const recipientId = Object.keys(conversationData.participantIds).find((p: string) => p !== senderId);
-
-        if (!recipientId) {
-            throw new Error("دریافت کننده پیام یافت نشد.");
-        }
+        const conversationRef = ref(rtdb, `conversations/${conversationId}`);
+        const conversationSnap = await get(conversationRef);
 
         const newMessageRef = push(ref(rtdb, `messages/${conversationId}`));
         const messageId = newMessageRef.key!;
@@ -2023,20 +1974,44 @@ export async function sendMessage(data: SendMessageData): Promise<{ success: boo
         
         const updates: { [key: string]: any } = {};
         
+        // Create new message
         updates[`/messages/${conversationId}/${messageId}`] = {
             ...messageData,
             senderId,
             timestamp: rtdbServerTimestamp(),
             readBy: { [senderId]: true }
         };
-        updates[`/conversations/${conversationId}/lastMessage`] = {
+
+        // Update conversation metadata
+        const lastMessagePayload = {
             id: messageId,
             text: lastMessageText,
             senderId: senderId,
             timestamp: rtdbServerTimestamp(),
         };
-        updates[`/conversations/${conversationId}/updatedAt`] = rtdbServerTimestamp();
-        updates[`/conversations/${conversationId}/unreadCount/${recipientId}`] = (conversationData.unreadCount?.[recipientId] || 0) + 1;
+
+        if (!conversationSnap.exists()) {
+            // If conversation doesn't exist, create it along with user-conversation links
+            updates[`/conversations/${conversationId}`] = {
+                participantIds: { [senderId]: true, [recipientId]: true },
+                createdAt: rtdbServerTimestamp(),
+                updatedAt: rtdbServerTimestamp(),
+                requestId: requestId || null,
+                requestTitle: requestTitle || null,
+                lastMessage: lastMessagePayload,
+                unreadCount: { [senderId]: 0, [recipientId]: 1 },
+            };
+            updates[`/userConversations/${senderId}/${conversationId}`] = true;
+            updates[`/userConversations/${recipientId}/${conversationId}`] = true;
+        } else {
+            // If it exists, just update it
+            const currentUnreadCount = conversationSnap.val().unreadCount?.[recipientId] || 0;
+            updates[`/conversations/${conversationId}/lastMessage`] = lastMessagePayload;
+            updates[`/conversations/${conversationId}/updatedAt`] = rtdbServerTimestamp();
+            updates[`/conversations/${conversationId}/unreadCount/${recipientId}`] = currentUnreadCount + 1;
+        }
+
+        // Always clear sender's typing status after sending a message
         updates[`/typingStatus/${conversationId}/${senderId}`] = false;
 
         await update(ref(rtdb), updates);
