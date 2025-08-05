@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { Request as RequestData, UserProfile } from '@/lib/mock-requests';
@@ -14,7 +13,7 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthModal } from '@/hooks/useAuthModal';
-import { getBookmarkStatus } from '@/app/actions';
+import { getBookmarkStatus, getOrCreateConversation } from '@/app/actions';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -70,76 +69,62 @@ export default function RequestDetailsClient({ request }: { request: RequestData
         }
     }, [userProfile, request.id]);
     
-    const handleStartChat = async () => {
-        if (!userProfile) {
-            openAuthModal();
-            return;
-        }
-
-        if (userProfile.uid === request.userId) {
-            toast({
-                title: "خطا",
-                description: "شما نمی‌توانید با خودتان چت کنید.",
-                variant: "destructive"
-            });
-            return;
-        }
-        
-        setIsStartingChat(true);
-        
-        try {
-            const participants = [userProfile.uid, request.userId].sort();
-            const conversationId = `${participants[0]}_${participants[1]}`;
-            
-            const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-            const conversationSnap = await getRTDB(conversationRef);
-
-            if (!conversationSnap.exists()) {
-                const newConversationPayload = {
-                    participantIds: { [userProfile.uid]: true, [request.userId]: true },
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp(),
-                    requestId: request.id,
-                    requestTitle: request.title,
-                    lastMessage: null,
-                    unreadCount: { [userProfile.uid]: 0, [request.userId]: 0 }
-                };
-
-                const updates: { [key: string]: any } = {};
-                updates[`/conversations/${conversationId}`] = newConversationPayload;
-                updates[`/userConversations/${userProfile.uid}/${conversationId}`] = true;
-                updates[`/userConversations/${request.userId}/${conversationId}`] = true;
-
-                await update(ref(rtdb), updates);
-            }
-
-            const finalConversationSnap = await getRTDB(conversationRef);
-            const companionSnap = await getDoc(doc(db, 'users', request.userId));
-
-            if (!finalConversationSnap.exists() || !companionSnap.exists()) {
-                throw new Error("Failed to fetch created conversation data.");
-            }
-            
-            const populatedConversation: PopulatedConversation = {
-                id: conversationId,
-                ...finalConversationSnap.val(),
-                companion: companionSnap.data() as UserProfile,
-            };
-            
-            setActiveConversation(populatedConversation);
-            router.push(`/chat`);
-
-        } catch (error: any) {
-            console.error("Failed to start chat:", error);
-            toast({
-                title: "خطا در شروع گفتگو",
-                description: error.message || "مشکلی در شروع گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
-                variant: "destructive"
-            });
-        } finally {
-            setIsStartingChat(false);
-        }
+   const handleStartChat = async () => {
+    if (!userProfile) {
+      openAuthModal();
+      return;
     }
+
+    if (userProfile.uid === request.userId) {
+      toast({
+        title: "خطا",
+        description: "شما نمی‌توانید با خودتان چت کنید.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsStartingChat(true);
+
+    try {
+      // The server action now handles both checking and creation.
+      const { conversationId } = await getOrCreateConversation(
+        userProfile.uid,
+        request.userId,
+        request.id,
+        request.title,
+      );
+      
+      const companionDoc = await getDoc(doc(db, 'users', request.userId));
+      if (!companionDoc.exists()) {
+        throw new Error("اطلاعات کاربر مقابل یافت نشد.");
+      }
+      
+      const populatedConversation: PopulatedConversation = {
+        id: conversationId,
+        participantIds: { [userProfile.uid]: true, [request.userId]: true },
+        companion: companionDoc.data() as UserProfile,
+        updatedAt: Date.now(),
+        unreadCount: {},
+        lastMessage: null,
+        requestId: request.id,
+        requestTitle: request.title,
+      };
+
+      setActiveConversation(populatedConversation);
+      router.push('/chat');
+
+    } catch (error: any) {
+      console.error("Failed to start chat:", error);
+      toast({
+        title: "خطا در شروع گفتگو",
+        description: error.message || "مشکلی در شروع گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsStartingChat(false);
+    }
+  };
 
 
     const handleShowContactInfo = () => {

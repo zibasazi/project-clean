@@ -1,4 +1,3 @@
-
 'use server';
 
 // --- Firestore Imports ---
@@ -1926,6 +1925,51 @@ export async function deleteBusinessCategory(id: string): Promise<void> {
 // ==============================================================================
 // REALTIME DATABASE FUNCTIONS (Chat System)
 // ==============================================================================
+
+export async function getOrCreateConversation(
+  user1Id: string,
+  user2Id: string,
+  requestId: string,
+  requestTitle: string
+): Promise<{ conversationId: string }> {
+  if (!user1Id || !user2Id) {
+    throw new Error("شناسه کاربران برای ایجاد گفتگو نامعتبر است.");
+  }
+  
+  const participants = [user1Id, user2Id].sort();
+  const conversationId = `${participants[0]}_${participants[1]}`;
+
+  try {
+    const conversationRef = ref(rtdb, `conversations/${conversationId}`);
+    const conversationSnap = await get(conversationRef);
+
+    if (!conversationSnap.exists()) {
+      const newConversationPayload = {
+        participantIds: { [user1Id]: true, [user2Id]: true },
+        createdAt: rtdbServerTimestamp(),
+        updatedAt: rtdbServerTimestamp(),
+        requestId: requestId,
+        requestTitle: requestTitle,
+        lastMessage: null,
+        unreadCount: { [user1Id]: 0, [user2Id]: 0 },
+      };
+
+      const updates: { [key: string]: any } = {};
+      updates[`/conversations/${conversationId}`] = newConversationPayload;
+      updates[`/userConversations/${user1Id}/${conversationId}`] = true;
+      updates[`/userConversations/${user2Id}/${conversationId}`] = true;
+
+      await update(ref(rtdb), updates);
+    }
+    
+    return { conversationId };
+
+  } catch (error: any) {
+    console.error("Error in getOrCreateConversation (RTDB):", error);
+    throw new Error("مشکلی در شروع گفتگو پیش آمد.");
+  }
+}
+
 
 const SendMessageSchema = z.object({
     conversationId: z.string(),

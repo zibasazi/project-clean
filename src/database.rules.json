@@ -21,7 +21,7 @@
     },
     "conversations": {
       "$conversationId": {
-        ".read": "auth != null && data.child('participantIds').child(auth.uid).exists()",
+        ".read": "data.child('participantIds').child(auth.uid).exists()",
         ".write": "auth != null && (!data.exists() || data.child('participantIds').child(auth.uid).exists())",
         ".indexOn": "updatedAt"
       }
