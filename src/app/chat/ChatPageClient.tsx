@@ -8,9 +8,9 @@ import { Loader2, MessageSquare } from 'lucide-react';
 import ChatLayout from '@/components/chat/chat-layout';
 import type { Conversation, PopulatedConversation } from '@/lib/chat-types';
 import { useChat } from '@/contexts/ChatContext';
-import { ref, onValue, get, child, query as rtdbQuery, orderByChild, equalTo } from 'firebase/database';
-import { rtdb, db } from '@/lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+// Firebase imports removed - using local backend only
+import { USE_LOCAL_BACKEND, LOCAL_API_BASE } from '@/lib/runtime-config';
+import { getSocket } from '@/lib/socket';
 import { useAuthModal } from '@/hooks/useAuthModal';
 import { Button } from '@/components/ui/button';
 import type { UserProfile } from '@/lib/mock-requests';
@@ -31,7 +31,7 @@ export default function ChatPageClient() {
     setIsLoading
   } = useChat();
 
-  // Fetches the user's conversations from RTDB.
+  // Fetch user's conversations
   React.useEffect(() => {
     if (authLoading || !userProfile) {
         setIsLoading(false);
@@ -40,43 +40,53 @@ export default function ChatPageClient() {
     }
 
     setIsLoading(true);
-    const userConvRef = ref(rtdb, `userConversations/${userProfile.uid}`);
-    
-    const unsubscribe = onValue(userConvRef, async (snapshot) => {
-        if (!snapshot.exists()) {
-            setConversations([]);
-            setIsLoading(false);
-            return;
-        }
-
-        const conversationIds = Object.keys(snapshot.val());
-        const conversationPromises = conversationIds.map(id => 
-            get(child(ref(rtdb, 'conversations'), id))
-        );
-        
+    if (USE_LOCAL_BACKEND) {
+      // Use local backend: derive conversations from messages and participants
+      const fetchConversations = async () => {
         try {
-            const conversationSnapshots = await Promise.all(conversationPromises);
-            const userConversations = conversationSnapshots
-                .map(snap => ({ id: snap.key, ...snap.val() }))
-                .filter(conv => conv.id); // Filter out any null/undefined conversations
-            
-            userConversations.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-
-            setConversations(userConversations as Conversation[]);
-            setError(null);
-        } catch (err: any) {
-            console.error("Error fetching conversation details:", err);
-            setError('خطا در بارگذاری جزئیات گفتگوها.');
+          console.log(`Fetching conversations for user: ${userProfile.uid}`);
+          const res = await fetch(`${LOCAL_API_BASE}/conversations/${userProfile.uid}`, { 
+            cache: 'no-store',
+            headers: {
+              'Content-Type': 'application/json',
+            }
+          });
+          
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+          }
+          
+          const list = await res.json();
+          console.log('Fetched conversations:', list);
+          setConversations(list as unknown as Conversation[]);
+          setError(null);
+        } catch (e) {
+          console.error("Error fetching conversations:", e);
+          setError('خطا در بارگذاری گفتگوها.');
+          setConversations([]);
         } finally {
-            setIsLoading(false);
+          setIsLoading(false);
         }
-    }, (err: any) => {
-        console.error("Error fetching user conversation list:", err);
-        setError('خطا در بارگذاری لیست گفتگوها. لطفاً قوانین امنیتی را بررسی کنید.');
-        setIsLoading(false);
-    });
+      };
+      
+      fetchConversations();
+      
+      // Initialize socket connection
+      try {
+        const socket = getSocket();
+        if (socket) {
+          socket.emit('join', { uid: userProfile.uid });
+        }
+      } catch (error) {
+        console.error('Socket connection error:', error);
+      }
+      return;
+    }
 
-    return () => unsubscribe();
+    // Firebase mode is disabled - only local backend is supported
+    console.warn("Firebase mode is not supported in this configuration");
+    setConversations([]);
+    setIsLoading(false);
   }, [userProfile, authLoading, setConversations, setIsLoading, setError]);
 
 
@@ -95,16 +105,28 @@ export default function ChatPageClient() {
     }
 
     try {
-        const userDoc = await getDoc(doc(db, 'users', companionId));
-        if (userDoc.exists()) {
-            const populatedConversation: PopulatedConversation = {
-                ...conversation,
-                companion: userDoc.data() as UserProfile,
-            };
-            setActiveConversation(populatedConversation);
-        } else {
-            throw new Error("پروفایل مخاطب یافت نشد.");
-        }
+        // Always use local backend mode - create a mock companion profile
+        const companion: UserProfile = {
+          uid: companionId,
+          userName: `User ${companionId.slice(0, 8)}`,
+          email: `${companionId}@example.com`,
+          avatarImage: undefined,
+          avatarFallback: companionId.slice(0, 2).toUpperCase(),
+          username: companionId,
+          displayName: `User ${companionId.slice(0, 8)}`,
+          bio: '',
+          location: '',
+          phoneNumber: '',
+          isVerified: false,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+        
+        const populatedConversation: PopulatedConversation = {
+          ...conversation,
+          companion: companion,
+        };
+        setActiveConversation(populatedConversation);
     } catch (err: any) {
         console.error("Failed to populate companion info:", err);
         setError("خطا در بارگذاری اطلاعات مخاطب.");

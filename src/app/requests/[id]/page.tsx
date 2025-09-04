@@ -4,10 +4,18 @@ import type { Request as RequestData } from '@/lib/mock-requests';
 import { notFound } from 'next/navigation';
 import type { Metadata, ResolvingMetadata } from 'next';
 import RequestDetailsClient from './RequestDetailsClient';
+import { USE_LOCAL_BACKEND, LOCAL_API_BASE } from '@/lib/runtime-config';
 
 // Helper function to fetch request data
 async function getRequest(id: string): Promise<RequestData | null> {
     try {
+        if (USE_LOCAL_BACKEND) {
+            const res = await fetch(`${LOCAL_API_BASE}/requests/${id}`, { cache: 'no-store' });
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (!data) return null;
+            return { ...data, timestamp: data.createdAt || Date.now(), status: data.status || 'approved' } as RequestData;
+        }
         const docRef = doc(db, 'requests', id);
         const docSnap = await getDoc(docRef);
 
@@ -20,7 +28,7 @@ async function getRequest(id: string): Promise<RequestData | null> {
             return {
                 id: docSnap.id,
                 ...data,
-                timestamp: data.timestamp.toMillis(),
+                timestamp: data.timestamp?.toMillis?.() || Date.now(),
             } as RequestData;
         } else {
             return null;
@@ -33,10 +41,11 @@ async function getRequest(id: string): Promise<RequestData | null> {
 
 // Function to generate dynamic metadata for SEO
 export async function generateMetadata(
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
   parent: ResolvingMetadata
 ): Promise<Metadata> {
-  const request = await getRequest(params.id);
+  const { id } = await params;
+  const request = await getRequest(id);
 
   if (!request) {
     return {
@@ -95,8 +104,9 @@ export async function generateMetadata(
 
 
 // The main page component
-export default async function RequestDetailsPage({ params }: { params: { id: string } }) {
-    const request = await getRequest(params.id);
+export default async function RequestDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = await params;
+    const request = await getRequest(id);
 
     if (!request) {
         notFound();

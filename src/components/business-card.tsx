@@ -8,12 +8,91 @@ import dayjs from 'dayjs';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { MapPin } from 'lucide-react';
+import { MapPin, MessageSquare } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/hooks/useAuth';
+import { useAuthModal } from '@/hooks/useAuthModal';
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
+// Firebase imports removed - using local backend only
+import { useChat } from '@/contexts/ChatContext';
+import type { PopulatedConversation } from '@/lib/chat-types';
+import type { UserProfile } from '@/lib/mock-requests';
 
 export function BusinessCard({ business }: { business: Business }) {
+  const { userProfile } = useAuth();
+  const { openAuthModal } = useAuthModal();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { setActiveConversation } = useChat();
+  
+  const [isStartingChat, setIsStartingChat] = React.useState(false);
+  
   const formattedDate = dayjs(business.timestamp).fromNow();
-
   const traitEntries = Object.entries(business.traits || {}).slice(0, 3);
+
+  const handleStartChat = async () => {
+    if (!userProfile) {
+      openAuthModal();
+      return;
+    }
+
+    if (userProfile.uid === business.userId) {
+      toast({
+        title: "خطا",
+        description: "شما نمی‌توانید با خودتان چت کنید.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsStartingChat(true);
+
+    try {
+      // Create a mock companion profile from business data
+      const companion: UserProfile = {
+        uid: business.userId,
+        userName: business.userName,
+        email: business.email || `${business.username}@example.com`,
+        avatarImage: business.avatarImage,
+        avatarFallback: business.avatarFallback,
+        username: business.username,
+        displayName: business.userName,
+        bio: business.bio || '',
+        location: business.location || '',
+        phoneNumber: business.phoneNumber || '',
+        isVerified: business.isVerified || false,
+        createdAt: business.createdAt || Date.now(),
+        updatedAt: business.updatedAt || Date.now(),
+      };
+      
+      const conversationId = [userProfile.uid, business.userId].sort().join('_');
+      
+      const populatedConversation: PopulatedConversation = {
+        id: conversationId,
+        participantIds: { [userProfile.uid]: true, [business.userId]: true },
+        companion: companion,
+        updatedAt: Date.now(),
+        unreadCount: {},
+        lastMessage: null,
+        requestId: business.id,
+        requestTitle: business.businessName,
+      };
+
+      setActiveConversation(populatedConversation);
+      router.push('/chat');
+
+    } catch (error: any) {
+      console.error("Failed to start chat:", error);
+      toast({
+        title: "خطا در شروع گفتگو",
+        description: error.message || "مشکلی در آماده‌سازی گفتگو پیش آمد. لطفاً دوباره تلاش کنید.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsStartingChat(false);
+    }
+  };
 
   return (
     <div className="block focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl rounded-tl-sm">
@@ -21,7 +100,7 @@ export function BusinessCard({ business }: { business: Business }) {
         <CardHeader className="flex flex-row items-center gap-4 p-4">
           <Link href={`/profile/${business.username}`} onClick={(e) => e.stopPropagation()} className="relative z-10">
             <Avatar>
-              <AvatarImage src={business.avatarImage} alt={business.userName} data-ai-hint="person avatar" />
+              <AvatarImage src={business.avatarImage || undefined} alt={business.userName} data-ai-hint="person avatar" />
               <AvatarFallback>{business.avatarFallback}</AvatarFallback>
             </Avatar>
           </Link>
@@ -57,7 +136,18 @@ export function BusinessCard({ business }: { business: Business }) {
                 <MapPin className="w-4 h-4" />
                 <span>{business.province}, {business.city}</span>
             </div>
-            <span className="text-xs text-muted-foreground">{formattedDate}</span>
+            <div className="flex items-center gap-2">
+                <Button 
+                    size="sm" 
+                    onClick={handleStartChat} 
+                    disabled={isStartingChat}
+                    className="flex items-center gap-1"
+                >
+                    <MessageSquare className="w-4 h-4" />
+                    چت
+                </Button>
+                <span className="text-xs text-muted-foreground">{formattedDate}</span>
+            </div>
         </CardFooter>
       </Card>
     </div>

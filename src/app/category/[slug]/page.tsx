@@ -4,17 +4,14 @@ import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
 import CategoryPageClient from './CategoryPageClient';
 
-type PageProps = {
-  params: {
-    slug: string;
-  };
-};
+type CategoryPageParams = { params: { slug: string } };
 
 export async function generateMetadata(
-  { params }: PageProps,
+  { params }: { params: Promise<{ slug: string }> },
   parent: ResolvingMetadata
 ): Promise<Metadata> {
-  const data = await getCategoryDataBySlug(params.slug);
+  const { slug } = await params;
+  const data = await getCategoryDataBySlug(slug);
 
   if (!data) {
     return {
@@ -54,8 +51,9 @@ export async function generateMetadata(
   };
 }
 
-export default async function CategoryPage({ params }: PageProps) {
-  const categoryData = await getCategoryDataBySlug(params.slug);
+export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const categoryData = await getCategoryDataBySlug(slug);
 
   if (!categoryData) {
     notFound();

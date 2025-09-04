@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { getRequests, createNotificationSubscription, getUserNotificationSubscriptions, getBookmarkStatus, getLocations } from '@/app/actions';
+import { getRequests, getBookmarkStatus, getLocations, getUserNotificationSubscriptions, createNotificationSubscription } from '@/app/actions';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -54,7 +54,7 @@ function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, i
             </Link>
             <p className="text-xs text-muted-foreground">{formattedDate}</p>
           </div>
-          {request.jumps > 0 && (
+          {request.jumps && request.jumps > 0 && (
              <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-400 shrink-0 gap-1 pl-2 pr-1.5">
                 <Rocket className="h-3.5 w-3.5" />
                 <span>پرش</span>

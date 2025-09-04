@@ -3,7 +3,8 @@
 
 import * as React from 'react';
 import { getBusinesses, getBusinessCategories, getLocations } from '@/app/actions';
-import type { Business, BusinessCategory, Province } from '@/lib/mock-requests';
+import type { Business, BusinessCategory } from '@/lib/mock-requests';
+import type { Province } from '@/lib/constants';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Home, MessageSquare, User, Briefcase, PlusCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';

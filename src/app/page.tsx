@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { getRequests, getCategories, createNotificationSubscription, getUserNotificationSubscriptions, getBookmarkStatus, getLocations } from '@/app/actions';
+import { getRequests, getCategories, getBookmarkStatus, getLocations } from '@/app/actions';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -97,6 +97,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter
 import { CategorySelector } from '@/components/category-selector';
 import { BookmarkButton } from '@/components/bookmark-button';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
+const DebugPanelDynamic = dynamic(() => import('@/components/debug-panel').then(m => m.DebugPanel), { ssr: false });
 
 
 dayjs.extend(jalaliday);
@@ -122,7 +124,7 @@ function RequestCard({ request, isBookmarkedInitial }: { request: RequestData, i
             </Link>
             <p className="text-xs text-muted-foreground">{formattedDate}</p>
           </div>
-          {request.jumps > 0 && (
+          {request.jumps && request.jumps > 0 && (
              <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-400 shrink-0 gap-1 pl-2 pr-1.5">
                 <Rocket className="h-3.5 w-3.5" />
                 <span>پرش</span>
@@ -542,6 +544,7 @@ export default function HomePage() {
   };
 
   return (
+    <>
     <div dir="rtl">
       <div className="sticky top-16 z-40 w-full border-b bg-background/95 backdrop-blur-sm">
         <div className="container mx-auto flex h-auto min-h-16 max-w-7xl items-center gap-2 px-4 flex-wrap py-2">
@@ -607,5 +610,7 @@ export default function HomePage() {
         }}
       />
     </div>
+    {process.env.NODE_ENV !== 'production' && <DebugPanelDynamic />}
+    </>
   );
 }

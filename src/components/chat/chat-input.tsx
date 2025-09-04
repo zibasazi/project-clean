@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
-import { Paperclip, Mic, Send, X, Loader2, Smile, Edit } from 'lucide-react';
+import { Paperclip, Mic, Send, X, Loader2, Smile, Edit, MapPin } from 'lucide-react';
 import type { Message, Upload } from '@/lib/chat-types';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Textarea } from '../ui/textarea';
@@ -44,6 +44,12 @@ export function ChatInput({
 }: ChatInputProps) {
   const [value, setValue] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isRecording, setIsRecording] = React.useState(false);
+  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = React.useRef<Blob[]>([]);
+  const recorderStreamRef = React.useRef<MediaStream | null>(null);
+  const [recordSeconds, setRecordSeconds] = React.useState(0);
+  const recordTimerRef = React.useRef<number | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -68,6 +74,78 @@ export function ChatInput({
         onTyping(true);
         debouncedSetTyping(false);
     }
+  };
+
+  const stopRecordingTimer = () => {
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+  };
+
+  const startRecording = async () => {
+    if (isRecording) return;
+    try {
+      if (!navigator.mediaDevices || !window.MediaRecorder) {
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recorderStreamRef.current = stream;
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      recordedChunksRef.current = [];
+      mediaRecorderRef.current = mediaRecorder;
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          recordedChunksRef.current.push(event.data);
+        }
+      };
+      mediaRecorder.onstop = () => {
+        stopRecordingTimer();
+        setRecordSeconds(0);
+        const blob = new Blob(recordedChunksRef.current, { type: 'audio/webm' });
+        if (blob.size > 0) {
+          const file = new File([blob], `voice-${Date.now()}.webm`, { type: 'audio/webm' });
+          onSelectFiles([file]);
+        }
+        // cleanup
+        recorderStreamRef.current?.getTracks().forEach((t) => t.stop());
+        recorderStreamRef.current = null;
+        mediaRecorderRef.current = null;
+      };
+      mediaRecorder.start();
+      setIsRecording(true);
+      setRecordSeconds(0);
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      // silently ignore
+    }
+  };
+
+  const stopRecording = () => {
+    if (!isRecording) return;
+    setIsRecording(false);
+    mediaRecorderRef.current?.stop();
+  };
+
+  const formatSeconds = (total: number) => {
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  }
+
+  const handleShareLocation = () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        const url = `https://maps.google.com/?q=${latitude},${longitude}`;
+        onSendMessage(`📍 موقعیت: ${url}`, null);
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+    );
   };
   
   const handleSubmit = async (e?: React.FormEvent) => {
@@ -146,6 +224,21 @@ export function ChatInput({
                     </div>
                 </motion.div>
             )}
+            {isRecording && (
+                <motion.div
+                    key="recording-view"
+                    className="p-2 border-b bg-background/50 text-destructive flex items-center gap-2"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                >
+                    <span className="inline-block w-2 h-2 rounded-full bg-destructive animate-pulse" />
+                    <span className="text-sm font-semibold">در حال ضبط...</span>
+                    <span className="text-xs">{formatSeconds(recordSeconds)}</span>
+                    <Button variant="destructive" size="sm" className="ml-auto" onClick={stopRecording}>توقف و ارسال</Button>
+                </motion.div>
+            )}
             {editingMessage && (
                  <motion.div
                     className="p-2 border-b bg-background/50"
@@ -172,7 +265,7 @@ export function ChatInput({
                     transition={{ duration: 0.2 }}
                 >
                     <div className="relative p-2 pl-3 rounded-lg bg-background border-l-4 border-primary overflow-hidden">
-                        <p className="font-semibold text-primary text-sm">{replyTo.senderId === "YOU" ? "شما" : replyTo.senderName}</p>
+                        <p className="font-semibold text-primary text-sm">{replyTo.senderId === "YOU" ? "شما" : (replyTo as any).senderName}</p>
                         <p className="text-muted-foreground text-sm mt-0.5">{replyTo.text ? (replyTo.text.length > 50 ? `${replyTo.text.substring(0, 50)}...` : replyTo.text) : ''}</p>
                          <Button variant="ghost" size="icon" onClick={onClearReply} className="absolute h-7 w-7 top-1/2 -translate-y-1/2 left-1"><X className="h-4 w-4"/></Button>
                     </div>
@@ -213,6 +306,12 @@ export function ChatInput({
                     <>
                     <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,video/*,audio/*" multiple />
                     <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="text-muted-foreground hover:text-foreground" aria-label="الصاق فایل"><Paperclip className="size-5" /></Button>
+                    <Button variant={isRecording ? 'destructive' : 'ghost'} size="icon" type="button" onClick={() => (isRecording ? stopRecording() : startRecording())} className="text-muted-foreground hover:text-foreground" aria-label={isRecording ? 'توقف ضبط' : 'ضبط صوت'}>
+                        <Mic className="size-5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" type="button" onClick={handleShareLocation} className="text-muted-foreground hover:text-foreground" aria-label="ارسال موقعیت">
+                        <MapPin className="size-5" />
+                    </Button>
                     </>
                 )}
 

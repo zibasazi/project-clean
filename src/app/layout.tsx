@@ -15,7 +15,9 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { getThemeSettings } from './actions';
 import { FcmInitializer } from '@/components/fcm-initializer';
 import { InstallPwaButton } from '@/components/install-pwa-button';
+import { PresenceListener } from '@/components/presence-listener';
 import { ChatProvider } from '@/contexts/ChatContext';
+import { ChatWidget } from '@/components/chat-widget';
 
 const vazirmatn = Vazirmatn({
   subsets: ['latin', 'arabic'],
@@ -110,6 +112,9 @@ export default async function RootLayout({
                       <AuthModal />
                       <InstallPwaButton />
                       <FcmInitializer />
+                      <PresenceListener />
+                      <ChatWidget />
+                      {/* Debug panel is injected dynamically in pages during development */}
                     </BusinessFilterProvider>
                   </FilterProvider>
                 </ChatProvider>

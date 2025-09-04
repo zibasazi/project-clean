@@ -4,7 +4,11 @@
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && auth.uid === $uid",
+        "status": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid"
+        }
       },
       "usernames": {
         ".read": "auth != null",
@@ -13,33 +17,58 @@
         }
       }
     },
+    "status": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['state','lastChanged']) && (newData.child('state').val() == 'online' || newData.child('state').val() == 'offline')"
+      }
+    },
     "userConversations": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && auth.uid === $uid",
+        "$conversationId": {
+          ".validate": "newData.val() === true"
+        }
       }
     },
     "conversations": {
       "$conversationId": {
         ".read": "auth != null && data.child('participantIds').child(auth.uid).exists()",
         ".write": "auth != null && (!data.exists() || data.child('participantIds').child(auth.uid).exists())",
-        ".indexOn": "updatedAt"
+        ".indexOn": "updatedAt",
+        "participantIds": {
+          "$uid": {
+            ".validate": "auth.uid === $uid || root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()"
+          }
+        },
+        "lastMessage": {
+          ".validate": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()"
+        },
+        "unreadCount": {
+          "$uid": {
+            ".validate": "auth.uid === $uid || root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()"
+          }
+        }
       }
     },
     "messages": {
       "$conversationId": {
-        ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+        ".read": "auth != null && root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
         ".indexOn": "timestamp",
         "$messageId": {
-          ".write": "newData.child('senderId').val() === auth.uid"
+          ".write": "auth != null && newData.child('senderId').val() === auth.uid && root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+          ".validate": "newData.hasChildren(['senderId', 'timestamp', 'type']) && newData.child('senderId').val() === auth.uid"
         }
       }
     },
     "typingStatus": {
       "$conversationId": {
-        ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+        ".read": "auth != null && root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid"
+          ".write": "auth != null && auth.uid === $uid && root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+          ".validate": "newData.isBoolean()"
         }
       }
     },
@@ -47,10 +76,26 @@
       "$callId": {
         ".read": "auth != null && (data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)",
         ".write": "auth != null && (!data.exists() || data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)",
-        ".indexOn": "calleeId"
+        ".indexOn": "calleeId",
+        ".validate": "newData.hasChildren(['callerId', 'calleeId', 'conversationId', 'status'])"
       }
-    }
+    },
+    "notificationSubscriptions": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId",
+        "$subscriptionId": {
+          ".validate": "newData.hasChildren(['userId', 'enabled']) && newData.child('userId').val() === auth.uid"
+        }
+      }
+    },
+    "conversation_perms": {
+      "$conversationId": {
+        ".read": "auth != null && data.child('participantIds').child(auth.uid).exists()",
+        ".write": "auth != null && (data.child('participantIds').child(auth.uid).exists() || newData.child('participantIds').child(auth.uid).exists())"
+      }
+    },
+    ".read": false,
+    ".write": false
   }
 }
-
-    

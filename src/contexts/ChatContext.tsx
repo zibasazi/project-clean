@@ -25,7 +25,7 @@ export const useChat = create<ChatStore>((set) => ({
   // State
   activeConversation: null,
   conversations: [],
-  isLoading: true,
+  isLoading: false,
   error: null,
 
   // Actions

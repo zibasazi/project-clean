@@ -71,7 +71,7 @@ const UserTableRow = ({
       </TableCell>
       <TableCell className="hidden lg:table-cell">{user.formattedDate || '...'}</TableCell>
       <TableCell>
-        {roleBadges[user.role] || <Badge variant="secondary">{user.role}</Badge>}
+        {roleBadges[user.role as keyof typeof roleBadges] || <Badge variant="secondary">{user.role}</Badge>}
       </TableCell>
       <TableCell>
         <DropdownMenu>

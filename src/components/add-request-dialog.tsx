@@ -228,7 +228,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
               userName: userProfile.displayName || 'کاربر',
               username: userProfile.username,
               avatarImage: userProfile.photoURL,
-              avatarFallback: userProfile.displayName?.charAt(0).toUpperCase() || 'ک',
+              // avatarFallback: userProfile.displayName?.charAt(0).toUpperCase() || 'ک',
               email: userProfile.email || null,
             },
         });
@@ -315,7 +315,7 @@ export function AddRequestDialog({ open, onOpenChange, onSuccess }: AddRequestDi
     <CategorySelector 
         isDesktop={isDesktop}
         nestedCategories={categories}
-        onSelect={handleCategorySelect}
+        onSelect={(category) => category && handleCategorySelect(category)}
         onClose={() => setCategorySelectorOpen(false)}
         categoryIcons={categoryIcons}
     />

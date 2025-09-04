@@ -61,7 +61,8 @@ import {
   getThemeSettings,
   updateThemeSettings
 } from '@/app/actions';
-import type { Category, BusinessCategory, Province, City, ThemeSettings, CategoryTrait } from '@/lib/mock-requests';
+import type { Category, BusinessCategory, CategoryTrait } from '@/lib/mock-requests';
+import type { Province, City, ThemeSettings } from '@/lib/constants';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
@@ -408,7 +409,8 @@ function BusinessCategoryManagement() {
         ));
     };
 
-    const { fields, append, remove } = useForm({
+    // For dynamic traits list management
+    const { fields, append, remove } = (require('react-hook-form') as typeof import('react-hook-form')).useFieldArray({
         control: form.control,
         name: "traits",
     });

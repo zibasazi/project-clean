@@ -4,6 +4,7 @@ import type { UserProfile } from './mock-requests';
 export interface Message {
   id: string;
   senderId: string;
+  recipientId?: string; // Optional: used for offline queue and API reconstruction
   text?: string;
   timestamp: number; // RTDB uses number for timestamps
   editedAt?: number;
@@ -18,6 +19,9 @@ export interface Message {
   progress?: number;
   readBy: { [userId: string]: boolean }; // RTDB structure for read status
   conversationId?: string; // Only used for queueing
+  // Request context for conversation creation
+  requestId?: string | null;
+  requestTitle?: string | null;
 }
 
 // Base conversation type, as stored in RTDB

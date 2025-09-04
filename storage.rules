@@ -1,26 +1,20 @@
-
 rules_version = '2';
 
+// Craft rules based on data in your Firestore database
+// allow write: if firestore.get(
+//    /databases/(default)/documents/users/$(request.auth.uid)).data.isAdmin;
 service firebase.storage {
   match /b/{bucket}/o {
-    // Default rules: Deny all reads and writes
-    // match /{allPaths=**} {
-    //   allow read, write: if false;
-    // }
-
-    // Allow public read access to all files
-    match /{allPaths=**} {
-      allow read;
+    // Allow media only under conversations and only to participants mirrored in Firestore
+    match /conversations/{conversationId}/media/{fileName} {
+      allow read, write: if request.auth != null &&
+        firestore.exists(/databases/$(database)/documents/conversation_perms/$(conversationId)) &&
+        firestore.get(/databases/$(database)/documents/conversation_perms/$(conversationId)).data.participantIds[request.auth.uid] == true;
     }
 
-    // Allow write access only for authenticated users
-    // and for files smaller than 5MB.
-    // We can add more specific path-based rules later, e.g.,
-    // match /users/{userId}/{allPaths=**} {
-    //   allow write: if request.auth != null && request.auth.uid == userId;
-    // }
+    // Deny everything else
     match /{allPaths=**} {
-      allow write: if request.auth != null && request.resource.size < 5 * 1024 * 1024;
+      allow read, write: if false;
     }
   }
 }

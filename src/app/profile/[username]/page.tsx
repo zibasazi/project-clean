@@ -11,17 +11,14 @@ import { Separator } from '@/components/ui/separator';
 import type { Request as RequestData } from '@/lib/mock-requests';
 import { Badge } from '@/components/ui/badge';
 
-type PageProps = {
-  params: {
-    username: string;
-  };
-};
+type PublicProfileParams = { params: { username: string } };
 
 export async function generateMetadata(
-  { params }: PageProps,
+  { params }: { params: Promise<{ username: string }> },
   parent: ResolvingMetadata
 ): Promise<Metadata> {
-  const userProfile = await getUserProfileByUsername(params.username);
+  const { username } = await params;
+  const userProfile = await getUserProfileByUsername(username);
 
   if (!userProfile) {
     return {
@@ -29,7 +26,7 @@ export async function generateMetadata(
     };
   }
 
-  const title = `پروفایل ${userProfile.displayName || params.username} | نیازفایندر`;
+  const title = `پروفایل ${userProfile.displayName || username} | نیازفایندر`;
   const description = userProfile.bio || `مشاهده آگهی‌ها و اطلاعات کاربر ${userProfile.displayName} در سایت نیازفایندر.`;
 
   return {
@@ -60,7 +57,7 @@ function ProfileRequestItem({ request }: { request: RequestData }) {
                     <p className="text-xs text-muted-foreground mt-1">{request.categoryPath || 'دسته‌بندی نشده'}</p>
                 </div>
                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                    {request.jumps > 0 && (
+                    {request.jumps && request.jumps > 0 && (
                          <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-400 gap-1 text-xs">
                             <Rocket className="h-3 w-3" />
                             <span>{request.jumps} پرش</span>
@@ -98,8 +95,9 @@ function RequestList({ requests }: { requests: RequestData[] }) {
     );
 }
 
-export default async function PublicProfilePage({ params }: PageProps) {
-    const userProfile = await getUserProfileByUsername(params.username);
+export default async function PublicProfilePage({ params }: { params: Promise<{ username: string }> }) {
+    const { username } = await params;
+    const userProfile = await getUserProfileByUsername(username);
 
     if (!userProfile) {
         notFound();

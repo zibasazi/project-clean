@@ -8,7 +8,8 @@ import * as z from 'zod';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { getBusinessCategories, getLocations, createBusiness } from '@/app/actions';
-import type { BusinessCategory, Province } from '@/lib/mock-requests';
+import type { BusinessCategory } from '@/lib/mock-requests';
+import type { Province } from '@/lib/constants';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -157,7 +158,7 @@ export function AddBusinessDialog({ open, onOpenChange, onSuccess }: AddBusiness
                     <Select dir="rtl" onValueChange={field.onChange} value={field.value} disabled={!watchedProvince}>
                         <FormControl><SelectTrigger><SelectValue placeholder="شهر..." /></SelectTrigger></FormControl>
                         <SelectContent>
-                            {citiesForSelectedProvince.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                            {citiesForSelectedProvince.map((c: any) => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
                         </SelectContent>
                     </Select>
                     <FormMessage /></FormItem>

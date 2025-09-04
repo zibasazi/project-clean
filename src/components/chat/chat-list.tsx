@@ -14,8 +14,8 @@ import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fa';
 import { Badge } from '../ui/badge';
-import { getDoc, doc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+// Firebase imports removed - using local backend only
+import { USE_LOCAL_BACKEND } from '@/lib/runtime-config';
 import { Skeleton } from '../ui/skeleton';
 
 dayjs.extend(relativeTime);
@@ -40,10 +40,15 @@ const ChatListItem = ({
 
   React.useEffect(() => {
     if (companionId) {
-      getDoc(doc(db, 'users', companionId)).then(docSnap => {
-        if (docSnap.exists()) {
-          setCompanion(docSnap.data() as UserProfile);
-        }
+      // Always use local backend mode - create a mock companion profile
+      setCompanion({
+        uid: companionId,
+        userName: `User ${companionId.slice(0, 8)}`,
+        email: `${companionId}@example.com`,
+        avatarImage: undefined,
+        avatarFallback: companionId.slice(0, 2).toUpperCase(),
+        username: companionId,
+        displayName: `User ${companionId.slice(0, 8)}`,
       });
     }
   }, [companionId]);

@@ -13,17 +13,26 @@ export function FcmInitializer() {
   const { toast } = useToast();
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator && userProfile) {
+    // Only initialize FCM in production with active service worker and when user is logged in
+    if (
+      typeof window !== 'undefined' &&
+      process.env.NODE_ENV === 'production' &&
+      'serviceWorker' in navigator &&
+      userProfile
+    ) {
       const initFcm = async () => {
         try {
           const messaging = getMessaging(app);
+          // Ensure a service worker is active and ready before attempting push subscription
+          const registration = await navigator.serviceWorker.ready;
           const permission = await Notification.requestPermission();
           
           if (permission === 'granted') {
             console.log('Notification permission granted.');
             // Get token. Replace with your VAPID key.
-            const currentToken = await getToken(messaging, { 
-              vapidKey: 'BMw_eL-u1r4E7fG7d1qL8c1z9Y2b6V4k-Jp3H_s5o8O7a_i9G0n_p2Q-R1m_c7X_k4V-b8H_i6O_e1A' 
+            const currentToken = await getToken(messaging, {
+              vapidKey: 'BMw_eL-u1r4E7fG7d1qL8c1z9Y2b6V4k-Jp3H_s5o8O7a_i9G0n_p2Q-R1m_c7X_k4V-b8H_i6O_e1A',
+              serviceWorkerRegistration: registration,
             });
 
             if (currentToken) {

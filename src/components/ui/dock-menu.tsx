@@ -28,13 +28,13 @@ const DockItem = ({
   isActive
 }: {
   item: DockMenuItem;
-  mouseX: ReturnType<typeof useMotionValue>;
+  mouseX: ReturnType<typeof useMotionValue<number>>;
   onItemClick: () => void;
   isActive: boolean;
 }) => {
   const itemRef = React.useRef<HTMLDivElement>(null);
 
-  const distance = useTransform(mouseX, (val) => {
+  const distance = useTransform(mouseX, (val: number) => {
     const bounds = itemRef.current?.getBoundingClientRect() ?? { x: 0, width: 0 };
     return val - bounds.x - bounds.width / 2;
   });

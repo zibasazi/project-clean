@@ -9,8 +9,9 @@ import { ChatMessagesList } from './chat-messages-list';
 import { ChatInput } from './chat-input';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { ref, onValue, off, query, orderByChild, limitToLast, endBefore, get } from 'firebase/database';
-import { rtdb } from '@/lib/firebase';
+// Firebase imports removed - using local backend only
+import { USE_LOCAL_BACKEND, LOCAL_API_BASE } from '@/lib/runtime-config';
+import { getSocket } from '@/lib/socket';
 import { CallModal } from '@/components/call-modal';
 import { offlineMessageQueue } from '@/lib/db';
 import { useIsOnline } from '@/hooks/useIsOnline';
@@ -50,6 +51,25 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
 
   const [uploads, setUploads] = React.useState<Upload[]>([]);
 
+  // Flush offline queue when going back online
+  React.useEffect(() => {
+    if (!isOnline) return;
+    (async () => {
+      try {
+        const pending = await offlineMessageQueue.getAll();
+        if (!pending || pending.length === 0) return;
+        await fetch('/api/send-queued-messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(pending),
+        });
+        await offlineMessageQueue.clear();
+      } catch (err) {
+        // keep queued; retry on next online
+      }
+    })();
+  }, [isOnline]);
+
   // --- Call State ---
   const peerConnectionRef = React.useRef<RTCPeerConnection | null>(null);
   const localStreamRef = React.useRef<MediaStream | null>(null);
@@ -64,90 +84,80 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     }
     
     setLoading(true);
-    const messagesRef = ref(rtdb, `messages/${conversation.id}`);
-    const messagesQuery = query(messagesRef, orderByChild('timestamp'), limitToLast(MESSAGES_PER_PAGE));
     
-    const unsubscribe = onValue(messagesQuery, (snapshot) => {
-        const fetchedMessages: Message[] = [];
-        snapshot.forEach(childSnapshot => {
-            fetchedMessages.push({ id: childSnapshot.key!, ...childSnapshot.val() });
-        });
-        
-        setMessages(fetchedMessages);
-        if (fetchedMessages.length > 0) {
-            setOldestMessageKey(fetchedMessages[0].id);
-        }
-        setHasMoreMessages(fetchedMessages.length === MESSAGES_PER_PAGE);
-        setLoading(false);
-    }, (error) => {
-        console.error("Conversation snapshot error:", error);
-        toast({ title: "خطا", description: "ارتباط با سرور چت قطع شد.", variant: "destructive" });
-        setLoading(false);
-    });
+    // Always use local backend mode
+    const socket = getSocket();
+    if (!socket) {
+      setLoading(false);
+      return;
+    }
+    
+    const onAck = (payload: any) => {
+      if (!payload || payload.conversationId !== conversation.id) return;
+      const { clientTempId, message } = payload;
+      setMessages((prev) => prev.map(m => m.id === clientTempId ? { ...message, status: 'sent' } : m));
+    };
+    const onNewMessage = (payload: any) => {
+      if (!payload || payload.conversationId !== conversation.id) return;
+      setMessages((prev) => [...prev, payload.message]);
+    };
+    
+    socket.emit('join', { uid: currentUser.uid });
+    socket.emit('join-conversation', { conversationId: conversation.id });
+    socket.on('message-ack', onAck);
+    socket.on('new-message', onNewMessage);
 
-    return () => off(messagesQuery, 'value', unsubscribe);
-  }, [conversation.id, toast]);
+    // initial load
+    (async () => {
+      try {
+        const res = await fetch(`${LOCAL_API_BASE}/messages/${conversation.id}`);
+        const list = await res.json();
+        setMessages(list);
+        setOldestMessageKey(list[0]?.id || null);
+        setHasMoreMessages(list.length === MESSAGES_PER_PAGE);
+      } catch (error) {
+        console.error('Error loading messages:', error);
+        setMessages([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+
+    return () => {
+      try { socket.off('message-ack', onAck); } catch {}
+      try { socket.off('new-message', onNewMessage); } catch {}
+    };
+  }, [conversation.id, currentUser.uid, toast]);
 
   React.useEffect(() => {
     if (!conversation.id || !companionId) return;
-    const typingRef = ref(rtdb, `typingStatus/${conversation.id}/${companionId}`);
-    const unsubscribe = onValue(typingRef, (snapshot) => {
-        setIsCompanionTyping(snapshot.val() === true);
-    });
-    return () => off(typingRef, 'value', unsubscribe);
+    
+    if (USE_LOCAL_BACKEND) {
+      const socket = getSocket();
+      if (!socket) return;
+      const onTyping = (payload: any) => {
+        if (payload && payload.uid === companionId) setIsCompanionTyping(Boolean(payload.isTyping));
+      };
+      socket.on('typing', onTyping);
+      return () => {
+        try { socket.off('typing', onTyping); } catch {}
+      };
+    } else {
+      // Firebase mode is disabled - only local backend is supported
+      console.warn("Firebase mode is not supported in this configuration");
+    }
   }, [conversation.id, companionId]);
 
-   // Listener for incoming calls
+   // Call functionality disabled in local backend mode
     React.useEffect(() => {
         if (!currentUser) return;
-        const callsRef = ref(rtdb, 'calls');
-        const q = query(callsRef, orderByChild('calleeId'), equalTo(currentUser.uid));
-        
-        const unsubscribe = onValue(q, (snapshot) => {
-            snapshot.forEach((childSnapshot) => {
-                const call = childSnapshot.val();
-                if (call.conversationId === conversation.id && call.status === 'ringing') {
-                    setCallData({ id: childSnapshot.key, ...call });
-                }
-            });
-        });
-
-        return () => off(q, 'value', unsubscribe);
+        console.log("Call functionality is disabled in local backend mode");
     }, [currentUser.uid, conversation.id]);
 
+    // Call functionality disabled in local backend mode
     React.useEffect(() => {
         if (!callData?.id) return;
-        const callRef = ref(rtdb, `calls/${callData.id}`);
-        const unsubscribe = onValue(callRef, async (callDoc) => {
-            if (!callDoc.exists()) {
-                handleHangUp();
-                return;
-            }
-            const updatedCallData = callDoc.val();
-            setCallData({ id: callDoc.key, ...updatedCallData });
-
-            if (!peerConnectionRef.current) return;
-            
-            if (updatedCallData.answer && !peerConnectionRef.current.currentRemoteDescription) {
-                await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(updatedCallData.answer));
-            }
-        });
-
-        const callerCandidatesRef = ref(rtdb, `calls/${callData.id}/callerCandidates`);
-        const calleeCandidatesRef = ref(rtdb, `calls/${callData.id}/calleeCandidates`);
-        const remoteCandidatesRef = callData.callerId === currentUser.uid ? calleeCandidatesRef : callerCandidatesRef;
-
-        const unsubCandidates = onValue(remoteCandidatesRef, (snapshot) => {
-             snapshot.forEach((childSnapshot) => {
-                const candidate = new RTCIceCandidate(childSnapshot.val());
-                peerConnectionRef.current?.addIceCandidate(candidate);
-            });
-        });
-
-        return () => {
-            off(callRef, 'value', unsubscribe);
-            off(remoteCandidatesRef, 'value', unsubCandidates);
-        };
+        console.log("Call functionality is disabled in local backend mode");
     }, [callData?.id, currentUser?.uid]);
 
   const handleSendMessage = React.useCallback(async (text: string, currentReplyTo: Message | null, media?: { type: 'image' | 'video' | 'audio', url: string }) => {
@@ -161,6 +171,7 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     const optimisticMessage: Message = {
         id: tempId,
         senderId: currentUser.uid,
+        recipientId: conversation.companion.uid,
         text: text,
         timestamp: Date.now(),
         type: media?.type || 'text',
@@ -169,15 +180,16 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
             messageId: currentReplyTo.id,
             text: currentReplyTo.text || '',
             senderName: currentReplyTo.senderId === currentUser.uid ? 'شما' : conversation.companion.displayName || 'کاربر'
-        } : null,
+        } : undefined,
         status: isOnline ? 'sending' : 'pending',
         readBy: { [currentUser.uid]: true },
         conversationId: conversation.id,
+        requestId: conversation.requestId || null,
+        requestTitle: conversation.requestTitle || null,
     };
 
-    if (!media) { 
-      setMessages(prev => [...prev, optimisticMessage]);
-    }
+    // Always append optimistic message (text or media)
+    setMessages(prev => [...prev, optimisticMessage]);
 
     if (!isOnline) {
         toast({
@@ -189,17 +201,30 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     }
 
     try {
-        await sendMessage({
-          conversationId: conversation.id,
-          senderId: currentUser.uid,
-          recipientId: conversation.companion.uid,
-          requestId: conversation.requestId,
-          requestTitle: conversation.requestTitle,
-          text: text,
-          type: media?.type || 'text',
-          mediaUrl: media?.url,
-          replyTo: optimisticMessage.replyTo,
-        });
+        if (USE_LOCAL_BACKEND) {
+          const socket = getSocket();
+          socket?.emit('send-message', {
+            conversationId: conversation.id,
+            senderId: currentUser.uid,
+            recipientId: conversation.companion.uid,
+            text,
+            type: media?.type || 'text',
+            mediaUrl: media?.url,
+            clientTempId: tempId,
+          });
+        } else {
+          await sendMessage({
+            conversationId: conversation.id,
+            senderId: currentUser.uid,
+            recipientId: conversation.companion.uid,
+            requestId: conversation.requestId || undefined,
+            requestTitle: conversation.requestTitle || undefined,
+            text: text,
+            type: media?.type || 'text',
+            mediaUrl: media?.url,
+            replyTo: optimisticMessage.replyTo,
+          });
+        }
     } catch (err: any) {
         toast({
             title: 'خطا در ارسال پیام',
@@ -296,8 +321,12 @@ export function ChatPanel({ conversation, currentUser, onBack }: ChatPanelProps)
     };
   
     const handleTyping = (isTyping: boolean) => {
-        if (conversation.id && currentUser?.uid) {
-            setTypingStatus(conversation.id, currentUser.uid, isTyping);
+        if (!conversation.id || !currentUser?.uid) return;
+        if (USE_LOCAL_BACKEND) {
+          const socket = getSocket();
+          socket?.emit('typing', { conversationId: conversation.id, uid: currentUser.uid, isTyping });
+        } else {
+          setTypingStatus(conversation.id, currentUser.uid, isTyping);
         }
     };
     

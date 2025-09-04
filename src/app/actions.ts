@@ -26,20 +26,8 @@ import {
   arrayUnion,
 } from 'firebase/firestore';
 
-// --- Realtime Database Imports ---
-import {
-  ref,
-  set,
-  push,
-  serverTimestamp as rtdbServerTimestamp,
-  get,
-  update,
-  remove,
-  child
-} from 'firebase/database';
-
 // --- Firebase Initialization ---
-import { db, rtdb } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 
 // --- Other Imports ---
 import type { Request as RequestData, UserProfile, Business, Category, BusinessCategory } from '@/lib/mock-requests';
@@ -48,7 +36,7 @@ import type { Province, City } from '@/lib/constants';
 import { IRAN_PROVINCES_CITIES_INITIAL_DATA } from '@/lib/iran-locations';
 import { initialBusinessCategories } from '@/lib/initial-business-categories';
 import { revalidatePath } from 'next/cache';
-
+import { USE_LOCAL_BACKEND, LOCAL_API_BASE } from '@/lib/runtime-config';
 
 const PAGE_SIZE = 15;
 const FILTER_RESULT_LIMIT = 50;
@@ -74,1278 +62,153 @@ export async function getRequests(params: GetRequestsParams): Promise<{
   hasMore: boolean;
 }> {
   try {
-    const requestsCollection = collection(db, 'requests');
+    const validatedParams = FilterSchema.parse(params);
+    const { lastDocId, category, location, neighborhood, sort, specificFilters } = validatedParams;
 
-    const validatedParams = FilterSchema.safeParse(params);
-    if (!validatedParams.success) {
-      throw new Error('پارامترهای درخواست نامعتبر است.');
-    }
-    const { lastDocId, category, location, neighborhood, sort, specificFilters } = validatedParams.data;
+    const requestsRef = collection(db, 'requests');
+    const filterConstraints: QueryConstraint[] = [];
 
-    let filterConstraints: QueryConstraint[] = [where('status', '==', 'approved')];
-
-    if (category && category !== 'all') {
+    // Category filter
+    if (category) {
       filterConstraints.push(where('category', '>=', category));
       filterConstraints.push(where('category', '<=', category + '\uf8ff'));
     }
     
+    // Location filter
     if (location && location.length > 0) {
-      const locationsToFilter = location.map(loc => loc.replace(/\s+/g, ' '));
+      const locationsToFilter = location.length > 10 ? location.slice(0, 10) : location;
       filterConstraints.push(where('city', 'in', locationsToFilter));
     }
     
+    // Neighborhood filter
     if (neighborhood) {
         filterConstraints.push(where('neighborhood', '==', neighborhood));
     }
     
-    if (specificFilters && Object.keys(specificFilters).length > 0) {
-        for (const [key, value] of Object.entries(specificFilters)) {
-            if (value) { // Only add filter if value is not empty
+    // Specific filters (traits)
+    if (specificFilters) {
+      Object.entries(specificFilters).forEach(([key, value]) => {
+        if (value) {
                 filterConstraints.push(where(`specifics.${key}`, '==', value));
             }
-        }
+      });
     }
     
+    // Sort order
     filterConstraints.push(orderBy('timestamp', sort === 'newest' ? 'desc' : 'asc'));
+    filterConstraints.push(limit(PAGE_SIZE + 1));
     
-    let paginatedQuery = query(requestsCollection, ...filterConstraints);
+    let q: Query = query(requestsRef, ...filterConstraints);
     
+    // Handle pagination
     if (lastDocId) {
       const lastDocRef = doc(db, 'requests', lastDocId);
-      const lastDocSnapshot = await getDoc(lastDocRef);
-      if (lastDocSnapshot.exists()) {
-        paginatedQuery = query(paginatedQuery, startAfter(lastDocSnapshot));
+      const lastDocSnap = await getDoc(lastDocRef);
+      if (lastDocSnap.exists()) {
+        filterConstraints.pop(); // Remove limit
+        filterConstraints.push(startAfter(lastDocSnap));
+        filterConstraints.push(limit(PAGE_SIZE + 1));
+        q = query(requestsRef, ...filterConstraints);
       }
     }
 
-    const finalQuery = query(paginatedQuery, limit(PAGE_SIZE));
+    const snapshot = await getDocs(q);
+    const requests: RequestData[] = [];
+    
+    snapshot.forEach((doc) => {
+      requests.push({ id: doc.id, ...doc.data() } as RequestData);
+    });
 
-    const querySnapshot = await getDocs(finalQuery);
+    const hasMore = requests.length > PAGE_SIZE;
+    const requestsToReturn = hasMore ? requests.slice(0, PAGE_SIZE) : requests;
+    const nextCursor = hasMore ? requestsToReturn[requestsToReturn.length - 1]?.id || null : null;
 
-    const requests = querySnapshot.docs.map((docSnapshot) => {
-      const data = docSnapshot.data();
-      return {
-        ...data,
-        id: docSnapshot.id,
-        timestamp: data.timestamp.toMillis(),
-        specifics: data.specifics || {},
-      } as RequestData;
+        return {
+      requests: requestsToReturn,
+      nextCursor,
+      hasMore,
+    };
+  } catch (error) {
+    console.error('Error fetching requests:', error);
+            return {
+      requests: [],
+      nextCursor: null,
+      hasMore: false,
+    };
+  }
+}
+
+export async function getRequestById(id: string): Promise<RequestData | null> {
+  try {
+    const requestRef = doc(db, 'requests', id);
+    const requestSnap = await getDoc(requestRef);
+    
+    if (requestSnap.exists()) {
+      return { id: requestSnap.id, ...requestSnap.data() } as RequestData;
+    }
+    
+    return null;
+  } catch (error) {
+    console.error('Error fetching request by ID:', error);
+    return null;
+  }
+}
+
+export async function createRequest(requestData: Omit<RequestData, 'id' | 'timestamp'>): Promise<string> {
+  try {
+    const requestsRef = collection(db, 'requests');
+    const docRef = await addDoc(requestsRef, {
+            ...requestData,
+            timestamp: firestoreServerTimestamp(),
     });
     
-    const hasMore = requests.length === PAGE_SIZE;
-    const nextCursor = hasMore && requests.length > 0 ? querySnapshot.docs[querySnapshot.docs.length - 1].id : null;
-    
-    return { requests, nextCursor, hasMore };
-
-  } catch (error: any) {
-    console.error("Error in getRequests:", error);
-    if (error.code === 'unavailable') {
-        throw new Error("خطا در اتصال به شبکه. لطفاً اینترنت خود را بررسی کنید.");
-    }
-    if (error.code === 'failed-precondition') {
-        console.error("Firebase index missing for query:", error.message);
-        throw new Error("برای اجرای این فیلتر، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
-    }
-    throw new Error("یک خطای پیش‌بینی نشده در بارگذاری آگهی‌ها رخ داد.");
+    revalidatePath('/');
+    return docRef.id;
+  } catch (error) {
+    console.error('Error creating request:', error);
+    throw new Error('خطا در ایجاد آگهی');
   }
 }
 
-
-const SearchRequestSchema = z.object({
-  query: z.string(),
-});
-
-export async function searchRequests(params: z.infer<typeof SearchRequestSchema>): Promise<RequestData[]> {
-  const { query: searchQuery } = SearchRequestSchema.parse(params);
-
-  if (!searchQuery || searchQuery.trim().length < 2) {
-    return [];
-  }
-
+export async function updateRequest(id: string, updates: Partial<RequestData>): Promise<void> {
   try {
-    const requestsCollection = collection(db, 'requests');
-    const dbQuery: Query = query(
-      requestsCollection,
-      where('status', '==', 'approved'),
-      where('title', '>=', searchQuery),
-      where('title', '<=', searchQuery + '\uf8ff'),
-      orderBy('title'),
-      limit(10)
-    );
-
-    const querySnapshot = await getDocs(dbQuery);
-
-    const requests = querySnapshot.docs
-      .map((docSnapshot) => {
-        const data = docSnapshot.data();
-        return {
-          ...data,
-          id: docSnapshot.id,
-          timestamp: data.timestamp.toMillis(),
-          specifics: data.specifics || {},
-        } as RequestData;
-      });
-
-    return requests;
-  } catch (error: any) {
-    console.error("Error searching requests:", error);
-     if (error.code === 'unavailable') {
-        throw new Error("جستجو به دلیل مشکل در اتصال به شبکه انجام نشد.");
-    }
-    throw new Error("خطایی در هنگام جستجو رخ داد.");
+    const requestRef = doc(db, 'requests', id);
+    await updateDoc(requestRef, {
+      ...updates,
+      updatedAt: firestoreServerTimestamp(),
+    });
+    
+    revalidatePath('/');
+    } catch (error) {
+    console.error('Error updating request:', error);
+    throw new Error('خطا در به‌روزرسانی آگهی');
   }
 }
-
-
-export async function getUserRequests(userId: string): Promise<RequestData[]> {
-    if (!userId) {
-        return [];
-    }
-    try {
-        const requestsCollection = collection(db, 'requests');
-        const q = query(
-          requestsCollection, 
-          where('userId', '==', userId),
-          orderBy('timestamp', 'desc')
-        );
-
-        const querySnapshot = await getDocs(q);
-
-        const requests = querySnapshot.docs.map((docSnapshot) => {
-            const data = docSnapshot.data();
-            return {
-                ...data,
-                id: docSnapshot.id,
-                timestamp: data.timestamp.toMillis(),
-                specifics: data.specifics || {},
-            } as RequestData;
-        });
-        
-        return requests;
-    } catch (error: any) {
-        console.error("Error fetching user requests:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برای دریافت درخواست‌های شما برقرار نشد.");
-        }
-        if (error.code === 'failed-precondition') {
-            console.error("Firebase index missing for getUserRequests:", error.message);
-            throw new Error("برای اجرای این کوئری، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید یا منتظر آپدیت بعدی بمانید.");
-        }
-        throw new Error("مشکلی در بارگذاری درخواست‌های شما پیش آمد.");
-    }
-}
-
-export async function getAdminDashboardStats(): Promise<{
-  totalRequests: number;
-  totalUsers: number;
-  activeRequests: number;
-  pendingRequests: number;
-  recentPendingRequests: RequestData[];
-}> {
-  try {
-    const requestsCollection = collection(db, 'requests');
-    const usersCollection = collection(db, 'users');
-    
-    const [requestsCountSnapshot, usersCountSnapshot] = await Promise.all([
-        getCountFromServer(requestsCollection),
-        getCountFromServer(usersCollection)
-    ]);
-
-    const thirtyDaysAgo = Timestamp.fromMillis(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const activeRequestsQuery = query(requestsCollection, where('timestamp', '>', thirtyDaysAgo));
-    const pendingRequestsQuery = query(requestsCollection, where('status', '==', 'pending'));
-    
-    const [activeRequestsCountSnapshot, pendingRequestsCountSnapshot] = await Promise.all([
-        getCountFromServer(activeRequestsQuery),
-        getCountFromServer(pendingRequestsQuery)
-    ]);
-      
-    const recentPendingQuery = query(requestsCollection, where('status', '==', 'pending'), orderBy('timestamp', 'desc'), limit(5));
-    const recentPendingSnapshot = await getDocs(recentPendingQuery);
-    const recentPendingRequests = recentPendingSnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-      timestamp: doc.data().timestamp.toMillis()
-    } as RequestData));
-
-    return {
-      totalRequests: requestsCountSnapshot.data().count,
-      totalUsers: usersCountSnapshot.data().count,
-      activeRequests: activeRequestsCountSnapshot.data().count,
-      pendingRequests: pendingRequestsCountSnapshot.data().count,
-      recentPendingRequests: recentPendingRequests,
-    };
-  } catch (error: any) {
-    console.error("Error getting admin dashboard stats:", error);
-    if (error.code === 'unavailable') {
-        throw new Error("اتصال به سرور برقرار نشد. آمار قابل بارگذاری نیست.");
-    }
-     if (error.code === 'failed-precondition') {
-        console.error("Firebase index missing for admin dashboard query:", error.message);
-        throw new Error("برای اجرای این کوئری، نیاز به ساخت یک ایندکس در پایگاه داده است.");
-    }
-    throw new Error("متاسفانه در بارگذاری آمار مشکلی پیش آمد.");
-  }
-}
-
-const getDocumentById = async (collectionName: string, id: string): Promise<QueryDocumentSnapshot | null> => {
-    const docRef = doc(db, collectionName, id);
-    const docSnap = await getDoc(docRef);
-    return docSnap.exists() ? (docSnap as QueryDocumentSnapshot) : null;
-};
-
-const UserPaginationSchema = z.object({
-  pageSize: z.number().min(1).max(100).default(20),
-  lastDocId: z.string().optional().nullable(),
-  searchQuery: z.string().optional().nullable(),
-});
-
-type GetUsersParams = z.infer<typeof UserPaginationSchema>;
-
-export async function getUsers(params: GetUsersParams): Promise<{
-  users: UserProfile[];
-  nextCursor: string | null;
-  hasMore: boolean;
-}> {
-    const { pageSize, lastDocId, searchQuery } = UserPaginationSchema.parse(params);
-    try {
-        const usersCollection = collection(db, 'users');
-        let constraints: QueryConstraint[] = [];
-
-        const isSearching = !!(searchQuery && searchQuery.trim());
-
-        if (isSearching) {
-            const sq = searchQuery.trim();
-            constraints.push(where('displayName', '>=', sq), where('displayName', '<=', sq + '\uf8ff'));
-            constraints.push(orderBy('displayName'));
-            constraints.push(limit(100));
-        } else {
-            constraints.push(orderBy('createdAt', 'desc'));
-            if (lastDocId) {
-                const lastDoc = await getDocumentById('users', lastDocId);
-                if (lastDoc) {
-                    constraints.push(startAfter(lastDoc));
-                }
-            }
-            constraints.push(limit(pageSize));
-        }
-
-        const finalQuery = query(usersCollection, ...constraints);
-        const querySnapshot = await getDocs(finalQuery);
-
-        let users = querySnapshot.docs.map((docSnapshot) => {
-            const data = docSnapshot.data();
-            return {
-                ...data,
-                uid: docSnapshot.id,
-                createdAt: data.createdAt?.toMillis() || Date.now(),
-            } as UserProfile;
-        });
-
-        const hasMore = isSearching ? false : querySnapshot.docs.length === pageSize;
-        const nextCursor = isSearching || !hasMore || querySnapshot.docs.length === 0
-            ? null
-            : querySnapshot.docs[querySnapshot.docs.length - 1].id;
-
-        return { users, nextCursor, hasMore };
-    } catch (error: any) {
-        console.error("Error fetching users:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("عدم اتصال به سرور. لطفاً اینترنت خود را بررسی کنید.");
-        }
-        if (error.code === 'failed-precondition') {
-             console.error("Firebase index missing for users query:", error.message);
-             throw new Error("برای اجرای این فیلتر، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
-        }
-        throw new Error("مشکلی در دریافت لیست کاربران پیش آمد.");
-    }
-}
-
-
-export async function updateUserRole(uid: string, role: 'admin' | 'user'): Promise<void> {
-    try {
-        const userDocRef = doc(db, 'users', uid);
-        await updateDoc(userDocRef, { role });
-    } catch (error: any) {
-        console.error("Error updating user role:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
-        throw new Error("مشکلی در به‌روزرسانی نقش کاربر پیش آمد.");
-    }
-}
-
-const RequestPaginationSchema = z.object({
-    pageSize: z.number().min(1).max(100).default(20),
-    lastDocId: z.string().optional().nullable(),
-    status: z.enum(['pending', 'approved', 'rejected', 'all']).default('all'),
-    searchQuery: z.string().optional().nullable(),
-});
-
-type GetAdminRequestsParams = z.infer<typeof RequestPaginationSchema>;
-
-export async function getAdminRequests(params: GetAdminRequestsParams): Promise<{
-  requests: RequestData[];
-  nextCursor: string | null;
-  hasMore: boolean;
-}> {
-    const { pageSize, lastDocId, status, searchQuery } = RequestPaginationSchema.parse(params);
-    try {
-        const requestsCollection = collection(db, 'requests');
-        let constraints: QueryConstraint[] = [];
-        
-        const isSearching = !!(searchQuery && searchQuery.trim());
-
-        if (status !== 'all') {
-            constraints.push(where('status', '==', status));
-        }
-
-        if (isSearching) {
-            const sq = searchQuery.trim();
-            constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
-            constraints.push(orderBy('title'));
-            constraints.push(limit(FILTER_RESULT_LIMIT));
-        } else {
-            constraints.push(orderBy('timestamp', 'desc'));
-            if (lastDocId) {
-                const lastDoc = await getDocumentById('requests', lastDocId);
-                if (lastDoc) {
-                    constraints.push(startAfter(lastDoc));
-                }
-            }
-            constraints.push(limit(pageSize));
-        }
-        
-        const finalQuery = query(requestsCollection, ...constraints);
-        const querySnapshot = await getDocs(finalQuery);
-
-        let requests = querySnapshot.docs.map((docSnapshot) => {
-            const data = docSnapshot.data();
-            return {
-                ...data,
-                id: docSnapshot.id,
-                timestamp: data.timestamp.toMillis(),
-            } as RequestData;
-        });
-        
-        const hasMore = isSearching ? false : querySnapshot.docs.length === pageSize;
-        const nextCursor = isSearching || !hasMore || querySnapshot.docs.length === 0
-            ? null
-            : querySnapshot.docs[querySnapshot.docs.length - 1].id;
-
-        return { requests, nextCursor, hasMore };
-    } catch (error: any) {
-        console.error("Error fetching admin requests:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("عدم اتصال به سرور. لطفاً اینترنت خود را بررسی کنید.");
-        }
-        if (error.code === 'failed-precondition') {
-            console.error("Firebase index missing for admin query:", error.message);
-            throw new Error("برای اجرای این فیلتر، نیاز به ساخت یک ایندکس در پایگاه داده است. لطفاً با پشتیبانی تماس بگیرید.");
-        }
-        throw new Error("مشکلی در دریافت درخواست‌ها پیش آمد.");
-    }
-}
-
 
 export async function deleteRequest(id: string): Promise<void> {
-    try {
-        await deleteDoc(doc(db, 'requests', id));
-    } catch (error: any) {
-        console.error("Error deleting request:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد.");
-        }
-        throw new Error("مشکلی در حذف درخواست پیش آمد.");
-    }
-}
-
-export async function updateRequestStatus(id: string, status: 'approved' | 'rejected'): Promise<void> {
   try {
-    const requestDocRef = doc(db, 'requests', id);
-    await updateDoc(requestDocRef, { status });
-  } catch (error: any) {
-    console.error("Error updating request status:", error);
-     if (error.code === 'unavailable') {
-        throw new Error("اتصال به سرور برقرار نشد.");
-    }
-    throw new Error("مشکلی در به‌روزرسانی وضعیت درخواست پیش آمد.");
-  }
-}
-
-
-const CreateRequestSchema = z.object({
-    title: z.string().min(3, 'عنوان آگهی باید حداقل ۳ کاراکتر باشد.').max(100),
-    category: z.string(),
-    categoryPath: z.string(),
-    description: z.string().min(10, 'توضیحات آگهی باید حداقل ۱۰ کاراکتر باشد.').max(5000),
-    province: z.string().min(1, 'استان الزامی است.'),
-    city: z.string().min(1, 'شهر الزامی است.'),
-    neighborhood: z.string().optional(),
-    specifics: z.record(z.any()),
-    jumps: z.number().default(0),
-    user: z.object({
-        userId: z.string(),
-        userName: z.string(),
-        username: z.string(),
-        avatarImage: z.string().url().optional().nullable(),
-        email: z.string().email().optional().nullable(),
-    }),
-});
-
-
-export async function createRequest(data: z.infer<typeof CreateRequestSchema>): Promise<{ id: string }> {
-    try {
-        const validatedData = CreateRequestSchema.safeParse(data);
-        if (!validatedData.success) {
-            throw new Error(validatedData.error.errors.map(e => e.message).join('\n'));
-        }
-        
-        const { user, ...requestData } = validatedData.data;
-        const displayName = user.userName || 'کاربر';
-        const avatarFallback = displayName.match(/[a-zA-Z]/) 
-            ? displayName.replace(/[^a-zA-Z]/g, '').charAt(0).toUpperCase() 
-            : displayName.trim().charAt(0) || 'ک';
-
-
-        const docRef = await addDoc(collection(db, 'requests'), {
-            ...requestData,
-            userId: user.userId,
-            userName: displayName,
-            username: user.username,
-            avatarImage: user.avatarImage || null,
-            avatarFallback: avatarFallback,
-            email: user.email || null,
-            timestamp: firestoreServerTimestamp(),
-            status: 'pending', // New requests need approval
-        });
-        return { id: docRef.id };
-    } catch (error: any) {
-        console.error("Error creating request:", error);
-        if (error.code === 'unavailable') {
-            throw new Error("اتصال به سرور برقرار نشد. لطفاً دوباره تلاش کنید.");
-        }
-        throw new Error("مشکلی در هنگام ثبت درخواست شما پیش آمد. لطفاً دوباره تلاش کنید.");
-    }
-}
-
-// --- CATEGORY ACTIONS ---
-const categoryCollection = collection(db, 'categories');
-
-const initialCategories: Omit<Category, 'id' | 'value' | 'label'>[] = [
-  {
-    name: 'املاک',
-    slug: 'real-estate',
-    subCategories: [
-      {
-        name: 'فروش مسکونی',
-        slug: 'residential-sale',
-        subCategories: [
-          { 
-            name: 'آپارتمان',
-            slug: 'apartment-sale',
-            specificFields: [
-              { name: 'area', label: 'متراژ (متر مربع)', type: 'number', placeholder: 'مثلاً: ۱۲۰' },
-              { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
-                  { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
-                  { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
-              ]},
-              { name: 'year', label: 'سال ساخت', type: 'number', placeholder: 'مثلاً: ۱۳۹۵' },
-              { name: 'floor', label: 'طبقه', type: 'number', placeholder: 'مثلاً: ۳'},
-            ]
-          },
-          { 
-            name: 'خانه و ویلا',
-            slug: 'villa-sale',
-            specificFields: [
-              { name: 'buildingArea', label: 'متراژ بنا (متر)', type: 'number', placeholder: 'مثلاً: ۲۵۰' },
-              { name: 'landArea', label: 'متراژ زمین (متر)', type: 'number', placeholder: 'مثلاً: ۱۰۰۰' },
-              { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
-                  { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
-                  { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
-              ]},
-            ]
-          },
-          { 
-            name: 'زمین و کلنگی',
-            slug: 'land-sale',
-            specificFields: [
-              { name: 'area', label: 'متراژ (متر مربع)', type: 'number', placeholder: 'مثلاً: ۵۰۰' },
-              { name: 'zoning', label: 'نوع کاربری', type: 'text', placeholder: 'مثلاً: مسکونی' },
-            ]
-          },
-        ],
-      },
-      {
-        name: 'اجاره مسکونی',
-        slug: 'residential-rent',
-        subCategories: [
-          { 
-            name: 'آپارتمان', 
-            slug: 'apartment-rent',
-            specificFields: [
-              { name: 'area', label: 'متراژ (متر مربع)', type: 'number', placeholder: 'مثلاً: ۱۲۰' },
-              { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
-                  { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
-                  { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
-              ]},
-            ]
-          },
-          { 
-            name: 'خانه و ویلا', 
-            slug: 'villa-rent',
-              specificFields: [
-              { name: 'buildingArea', label: 'متراژ بنا (متر)', type: 'number', placeholder: 'مثلاً: ۲۵۰' },
-              { name: 'rooms', label: 'تعداد اتاق', type: 'select', options: [
-                  { value: '1', label: 'یک' }, { value: '2', label: 'دو' },
-                  { value: '3', label: 'سه' }, { value: '4', label: 'چهار یا بیشتر' },
-              ]},
-            ]
-          },
-        ],
-      },
-      {
-        name: 'فروش اداری و تجاری',
-        slug: 'commercial-sale',
-        subCategories: [
-            { name: 'دفتر کار، اتاق اداری و مطب', slug: 'office-sale' },
-            { name: 'مغازه و غرفه', slug: 'shop-sale' },
-            { name: 'صنعتی، کشاورزی و تجاری', slug: 'industrial-sale' }
-        ]
-      },
-      {
-        name: 'اجاره اداری و تجاری',
-        slug: 'commercial-rent',
-        subCategories: [
-            { name: 'دفتر کار، اتاق اداری و مطب', slug: 'office-rent' },
-            { name: 'مغازه و غرفه', slug: 'shop-rent' },
-            { name: 'صنعتی، کشاورزی و تجاری', slug: 'industrial-rent' }
-        ]
-      },
-      {
-        name: 'خدمات املاک',
-        slug: 'real-estate-services',
-        subCategories: [
-            { name: 'آژانس املاک', slug: 'agency' },
-            { name: 'مشارکت در ساخت', slug: 'construction-partnership' },
-            { name: 'پیش‌فروش', slug: 'pre-sale' }
-        ]
-      }
-    ],
-  },
-  {
-    name: 'استخدام و کاریابی',
-    slug: 'jobs',
-    subCategories: [
-      { name: 'اداری و مدیریت', slug: 'admin-management' },
-      { name: 'رایانه و فناوری اطلاعات', slug: 'it' },
-      { name: 'مالی و حسابداری و حقوقی', slug: 'finance-legal' },
-      { name: 'بازاریابی و فروش', slug: 'marketing-sales' },
-      { name: 'فنی و مهندسی', slug: 'engineering' },
-      { name: 'هنر و رسانه', slug: 'art-media' },
-      { name: 'درمانی، زیبایی و بهداشتی', slug: 'health-beauty' },
-    ]
-  },
-  {
-    name: 'وسایل نقلیه',
-    slug: 'vehicles',
-    subCategories: [
-        {
-            name: 'خودرو',
-            slug: 'car',
-            subCategories: [
-                { 
-                    name: 'سواری',
-                    slug: 'car-ride',
-                    specificFields: [
-                        { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: پژو' },
-                        { name: 'model', label: 'مدل', type: 'text', placeholder: 'مثلاً: پارس' },
-                        { name: 'mileage', label: 'کارکرد (کیلومتر)', type: 'number', placeholder: 'مثلاً: ۱۰۰۰۰۰' },
-                        { name: 'color', label: 'رنگ', type: 'text', placeholder: 'مثلاً: سفید' },
-                    ]
-                },
-                { name: 'سنگین', slug: 'car-heavy' },
-                { name: 'کلاسیک', slug: 'car-classic' },
-                { name: 'اجاره‌ای', slug: 'car-rental' },
-            ]
-        },
-        { 
-            name: 'موتورسیکلت', 
-            slug: 'motorcycle',
-            specificFields: [
-                { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: هوندا' },
-                { name: 'model', label: 'مدل', type: 'text', placeholder: 'مثلاً: کلیک' },
-                { name: 'mileage', label: 'کارکرد (کیلومتر)', type: 'number', placeholder: 'مثلاً: ۲۰۰۰۰' },
-            ]
-        },
-        { name: 'قطعات یدکی و لوازم جانبی', slug: 'spare-parts' },
-        { name: 'قایق و لوازم جانبی', slug: 'boat' }
-    ]
-  },
-  {
-    name: 'لوازم الکترونیکی',
-    slug: 'electronics',
-    subCategories: [
-        {
-            name: 'موبایل و تبلت',
-            slug: 'mobile-tablet',
-            subCategories: [
-                { 
-                    name: 'گوشی موبایل',
-                    slug: 'mobile-phone',
-                    specificFields: [
-                        { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Apple' },
-                        { name: 'storage', label: 'حافظه داخلی', type: 'text', placeholder: 'مثلاً: 256GB' },
-                        { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 8GB' },
-                    ]
-                },
-                { name: 'تبلت', slug: 'tablet' },
-                { name: 'لوازم جانبی', slug: 'mobile-accessories' },
-            ]
-        },
-        {
-            name: 'رایانه',
-            slug: 'computer',
-            subCategories: [
-                { name: 'رایانه رومیزی', slug: 'desktop-computer' },
-                { 
-                    name: 'لپ‌تاپ',
-                    slug: 'laptop',
-                    specificFields: [
-                        { name: 'brand', label: 'برند', type: 'text', placeholder: 'مثلاً: Asus' },
-                        { name: 'cpu', label: 'پردازنده', type: 'text', placeholder: 'مثلاً: Core i7' },
-                        { name: 'ram', label: 'مقدار RAM', type: 'text', placeholder: 'مثلاً: 16GB' },
-                    ]
-                },
-                { name: 'قطعات و لوازم جانبی', slug: 'computer-parts' },
-            ]
-        },
-        { 
-            name: 'کنسول، بازی‌ ویدئویی و آنلاین', 
-            slug: 'game-console',
-            specificFields: [
-                { name: 'platform', label: 'پلتفرم', type: 'select', options: [
-                    { value: 'ps5', label: 'PlayStation 5' },
-                    { value: 'ps4', label: 'PlayStation 4' },
-                    { value: 'xbox', label: 'Xbox' },
-                    { value: 'nintendo', label: 'Nintendo Switch' },
-                    { value: 'pc', label: 'PC' },
-                ]}
-            ]
-        },
-        { name: 'صوتی و تصویری', slug: 'audio-video' },
-        { name: 'دوربین عکاسی و فیلم‌برداری', slug: 'camera' },
-    ]
-  },
-  {
-    name: 'مربوط به خانه',
-    slug: 'home-appliances',
-    subCategories: [
-        {
-            name: 'وسایل آشپزخانه',
-            slug: 'kitchen-appliances',
-            subCategories: [
-                { name: 'یخچال و فریزر', slug: 'refrigerator' },
-                { name: 'ماشین لباسشویی و ظرفشویی', slug: 'washing-machine' },
-                { name: 'اجاق گاز و مایکروویو', slug: 'stove-microwave' },
-                { name: 'لوازم پخت و پز', slug: 'cooking-utensils' },
-            ]
-        },
-        {
-            name: 'مبلمان و دکوراسیون',
-            slug: 'furniture-decor',
-            subCategories: [
-                { name: 'مبل و صندلی', slug: 'sofa-chair' },
-                { name: 'میز و کمد', slug: 'table-closet' },
-                { name: 'نور و روشنایی', slug: 'lighting' },
-                { name: 'تزیینی و آثار هنری', slug: 'decorative-art' },
-            ]
-        },
-        { name: 'فرش و موکت', slug: 'rugs' },
-        { name: 'لوازم ساختمانی و صنعتی', slug: 'building-industrial' }
-    ]
-  },
-  {
-    name: 'خدمات',
-    slug: 'services',
-    subCategories: [
-        { name: 'نظافت', slug: 'cleaning' },
-        { name: 'تعمیرات', slug: 'repairs' },
-        { name: 'حمل و نقل', slug: 'transportation' },
-        { name: 'زیبایی و سلامت', slug: 'beauty-health' },
-        { name: 'مراسم و پذیرایی', slug: 'events-catering' },
-        { name: 'آموزش', slug: 'education' },
-    ]
-  },
-  {
-    name: 'وسایل شخصی',
-    slug: 'personal-items',
-    subCategories: [
-        { name: 'کیف، کفش و لباس', slug: 'clothing' },
-        { name: 'زیورآلات و ساعت', slug: 'jewelry-watches' },
-        { name: 'آرایشی، بهداشتی و درمانی', slug: 'cosmetics-health' },
-        { name: 'کودک و نوزاد', slug: 'kids-baby' },
-    ]
-  },
-  {
-    name: 'سرگرمی و فراغت',
-    slug: 'entertainment',
-    subCategories: [
-        { name: 'کتاب و مجله', slug: 'books' },
-        { name: 'بلیط (کنسرت، سینما و...)' , slug: 'tickets' },
-        { name: 'تور و چارتر', slug: 'tours' },
-        { name: 'ورزش و تناسب اندام', slug: 'sports-fitness' },
-        { name: 'حیوانات خانگی', slug: 'pets' },
-        { name: 'آلات موسیقی', slug: 'musical-instruments' },
-    ]
-  },
-  { 
-    name: 'اجتماعی', 
-    slug: 'social',
-    subCategories: [
-        { name: 'رویداد', slug: 'events',
-          subCategories: [
-            { name: 'فرهنگی و هنری', slug: 'cultural-artistic' },
-            { name: 'همایش و کنفرانس', slug: 'conference' },
-            { name: 'ورزشی', slug: 'sporting' },
-          ]
-        },
-        { name: 'داوطلبانه', slug: 'volunteering' },
-        { name: 'گم‌شده‌ها', slug: 'lost-found' },
-    ]
-  },
-];
-
-async function seedInitialCategories() {
-  const batch = writeBatch(db);
-
-  const addCategoryRecursive = (categoryData: any, parentId: string | null = null, parentSlug: string = '') => {
-    const newDocRef = doc(categoryCollection);
-    const currentSlug = parentSlug ? `${parentSlug}-${categoryData.slug}` : categoryData.slug;
-
-    const newCategory = {
-      name: categoryData.name,
-      label: categoryData.name,
-      value: currentSlug,
-      slug: currentSlug,
-      parentId: parentId,
-      description: categoryData.description || null,
-      specificFields: categoryData.specificFields || [],
-    };
-    batch.set(newDocRef, newCategory);
-
-    if (categoryData.subCategories) {
-      categoryData.subCategories.forEach((subCat: any) => {
-        addCategoryRecursive(subCat, newDocRef.id, currentSlug);
-      });
-    }
-  };
-
-  initialCategories.forEach(cat => addCategoryRecursive(cat));
-  
-  await batch.commit();
-  console.log("Firestore categories seeded successfully.");
-}
-
-export async function getCategories(): Promise<Category[]> {
-  try {
-    const countSnapshot = await getCountFromServer(categoryCollection);
-    if (countSnapshot.data().count === 0) {
-      console.log("Categories collection is empty, attempting to seed...");
-      try {
-        await seedInitialCategories();
-      } catch (seedError: any) {
-        console.warn("Seeding categories failed. Error:", seedError.message);
-        return [];
-      }
-    }
+    const requestRef = doc(db, 'requests', id);
+    await deleteDoc(requestRef);
     
-    const querySnapshot = await getDocs(query(categoryCollection, orderBy('name', 'asc')));
-    const allCategories: Category[] = querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-    } as Category));
-    
-    const orderedTopLevelSlugs = initialCategories.map(cat => cat.slug);
-    const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as Category[] }]));
-    
-    let nestedCategories: Category[] = [];
-
-    allCategories.forEach(cat => {
-      const catWithSubcategories = categoryMap.get(cat.id)!;
-      if (cat.parentId && categoryMap.has(cat.parentId)) {
-        const parent = categoryMap.get(cat.parentId)!;
-        parent.subCategories.push(catWithSubcategories);
-        parent.subCategories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
-      } else {
-        nestedCategories.push(catWithSubcategories);
-      }
-    });
-    
-    nestedCategories.sort((a, b) => {
-        const indexA = orderedTopLevelSlugs.indexOf(a.slug);
-        const indexB = orderedTopLevelSlugs.indexOf(b.slug);
-        if (indexA === -1) return 1;
-        if (indexB === -1) return -1;
-        return indexA - indexB;
-    });
-
-    return nestedCategories;
-  } catch (error: any) {
-    console.error("Error fetching categories:", error);
-    throw new Error("مشکلی در بارگذاری دسته‌بندی‌ها پیش آمد.");
-  }
-}
-
-export async function getCategoryDataBySlug(slug: string): Promise<{ category: Category; breadcrumbs: { name: string; slug: string }[] } | null> {
-    try {
-        const categoriesCollection = collection(db, 'categories');
-        const q = query(categoriesCollection, where('slug', '==', slug), limit(1));
-        const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) {
-            return null;
-        }
-
-        const categoryDoc = querySnapshot.docs[0];
-        const category = { id: categoryDoc.id, ...categoryDoc.data() } as Category;
-
-        const breadcrumbs: { name: string; slug: string }[] = [];
-        let current: Category | null = category;
-
-        const allCategoriesSnapshot = await getDocs(collection(db, 'categories'));
-        const allCategoriesMap = new Map(allCategoriesSnapshot.docs.map(doc => [doc.id, { id: doc.id, ...doc.data() } as Category]));
-
-        while (current) {
-            breadcrumbs.unshift({ name: current.name, slug: current.slug });
-            if (current.parentId) {
-                 current = allCategoriesMap.get(current.parentId) || null;
-            } else {
-                current = null;
-            }
-        }
-        
-        return { category, breadcrumbs };
-    } catch (error: any) {
-        console.error("Error fetching category data by slug:", error);
-        throw new Error("مشکلی در دریافت اطلاعات دسته‌بندی پیش آمد.");
-    }
-}
-
-
-const CreateCategorySchema = z.object({
-  name: z.string().min(1, 'نام الزامی است.'),
-  slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
-  parentId: z.string().nullable().optional(),
-  description: z.string().optional(),
-});
-
-export async function createCategory(data: z.infer<typeof CreateCategorySchema>): Promise<void> {
-  try {
-    const validatedData = CreateCategorySchema.parse(data);
-    
-    const { name, slug, parentId, description } = validatedData;
-
-    let finalSlug = slug;
-    if (parentId && parentId !== 'none') {
-      const parentDoc = await getDoc(doc(db, 'categories', parentId));
-      if (parentDoc.exists()) {
-        const parentSlug = parentDoc.data().slug;
-        finalSlug = `${parentSlug}-${slug}`;
-      } else {
-        throw new Error('دسته والد انتخاب شده معتبر نیست.');
-      }
-    }
-    
-    const slugQuery = query(categoryCollection, where('slug', '==', finalSlug));
-    const slugSnapshot = await getDocs(slugQuery);
-    if (!slugSnapshot.empty) {
-      throw new Error('این نامک قبلاً در این مسیر استفاده شده است.');
-    }
-    
-    await addDoc(categoryCollection, {
-      name: name,
-      label: name,
-      value: finalSlug,
-      slug: finalSlug,
-      parentId: parentId || null,
-      description: description || null,
-      specificFields: [],
-    });
-  } catch (error: any) {
-      console.error("Error creating category:", error);
-      throw error;
-  }
-}
-
-const UpdateCategorySchema = z.object({
-  id: z.string(),
-  name: z.string().min(1, 'نام الزامی است.'),
-  slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
-  parentId: z.string().nullable().optional(),
-  description: z.string().optional(),
-});
-
-
-export async function updateCategory(data: z.infer<typeof UpdateCategorySchema>): Promise<void> {
-  try {
-    const validatedData = UpdateCategorySchema.parse(data);
-    
-    const { id, name, slug, parentId, description } = validatedData;
-    
-    const docRef = doc(db, 'categories', id);
-    const docSnap = await getDoc(docRef);
-    if (!docSnap.exists()) {
-      throw new Error('دسته مورد نظر برای ویرایش یافت نشد.');
-    }
-    const oldData = docSnap.data() as Category;
-    
-    let newFinalSlug = slug;
-    if (parentId && parentId !== 'none') {
-      if (parentId === id) {
-          throw new Error('یک دسته‌بندی نمی‌تواند والد خودش باشد.');
-      }
-      const parentDoc = await getDoc(doc(db, 'categories', parentId));
-      if (parentDoc.exists()) {
-        const parentSlug = parentDoc.data().slug;
-        newFinalSlug = `${parentSlug}-${slug}`;
-      } else {
-        throw new Error('دسته والد انتخاب شده معتبر نیست.');
-      }
-    }
-
-    if (newFinalSlug !== oldData.slug) {
-        const slugQuery = query(categoryCollection, where('slug', '==', newFinalSlug));
-        const slugSnapshot = await getDocs(slugQuery);
-        if (!slugSnapshot.empty) {
-            const conflictingDoc = slugSnapshot.docs[0];
-            if (conflictingDoc.id !== id) {
-                throw new Error('این نامک قبلاً در این مسیر استفاده شده است.');
-            }
-        }
-    }
-    
-    const batch = writeBatch(db);
-
-    batch.update(docRef, {
-      name: name,
-      label: name,
-      value: newFinalSlug,
-      slug: newFinalSlug,
-      parentId: parentId || null,
-      description: description || null,
-    });
-    
-    if (newFinalSlug !== oldData.slug) {
-        const descendantsQuery = query(categoryCollection, where('slug', '>=', oldData.slug), where('slug', '<', oldData.slug + '\uf8ff'));
-        const descendantsSnapshot = await getDocs(descendantsQuery);
-
-        for (const childDoc of descendantsSnapshot.docs) {
-            if (childDoc.id === id) continue;
-            const childData = childDoc.data();
-            const newChildSlug = childData.slug.replace(oldData.slug, newFinalSlug);
-            batch.update(childDoc.ref, { slug: newChildSlug, value: newChildSlug });
-        }
-    }
-
-    await batch.commit();
-  } catch (error: any) {
-      console.error("Error updating category:", error);
-      throw error;
-  }
-}
-
-export async function deleteCategory(id: string): Promise<void> {
-    try {
-        const childrenQuery = query(categoryCollection, where('parentId', '==', id));
-        const childrenSnapshot = await getDocs(childrenQuery);
-        if (!childrenSnapshot.empty) {
-            throw new Error('نمی‌توانید دسته‌بندی‌ای که دارای فرزند است را حذف کنید.');
-        }
-        await deleteDoc(doc(db, 'categories', id));
-    } catch (error: any) {
-        console.error("Error deleting category:", error);
-        if (error instanceof Error) throw error;
-        throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
-    }
-}
-
-
-const locationsCollection = collection(db, 'locations');
-
-async function seedInitialLocations() {
-    console.log("Seeding initial locations into Firestore...");
-    const batch = writeBatch(db);
-    
-    for (const provinceData of IRAN_PROVINCES_CITIES_INITIAL_DATA) {
-        const provinceRef = doc(locationsCollection);
-        batch.set(provinceRef, { name: provinceData.name, type: 'province' });
-        
-        for (const cityData of provinceData.cities) {
-            const cityRef = doc(collection(db, `locations/${provinceRef.id}/cities`));
-            const cityPayload = {
-                name: cityData.name,
-                neighborhoods: cityData.neighborhoods || []
-            };
-            batch.set(cityRef, cityPayload);
-        }
-    }
-    
-    await batch.commit();
-    console.log("Firestore locations seeded successfully.");
-}
-
-export async function getLocations(): Promise<Province[]> {
-  try {
-    const countSnapshot = await getCountFromServer(locationsCollection);
-    if (countSnapshot.data().count === 0) {
-      console.log("Locations collection is empty, attempting to seed...");
-      try {
-        await seedInitialLocations();
-      } catch (seedError: any) {
-        console.warn("Seeding locations failed. Error:", seedError.message);
-        return [];
-      }
-    }
-    
-    const provinceQuery = query(locationsCollection, where('type', '==', 'province'));
-    const provinceDocsSnapshot = await getDocs(provinceQuery);
-    
-    const provinceDocs = provinceDocsSnapshot.docs.sort((a, b) => {
-        const nameA = a.data().name || '';
-        const nameB = b.data().name || '';
-        return nameA.localeCompare(nameB, 'fa');
-    });
-
-    const provinces: Province[] = await Promise.all(
-      provinceDocs.map(async (provinceDoc) => {
-        const citiesQuery = query(collection(db, `locations/${provinceDoc.id}/cities`), orderBy('name', 'asc'));
-        const citiesSnapshot = await getDocs(citiesQuery);
-        const cities: City[] = citiesSnapshot.docs.map(cityDoc => ({
-          id: cityDoc.id,
-          name: cityDoc.data().name,
-          provinceId: provinceDoc.id,
-          neighborhoods: cityDoc.data().neighborhoods || [],
-        }));
-        return {
-          id: provinceDoc.id,
-          name: provinceDoc.data().name,
-          cities: cities,
-        };
-      })
-    );
-    
-    return provinces;
-  } catch (error: any) {
-    console.error("Error fetching locations:", error);
-    throw new Error("مشکلی در بارگذاری موقعیت‌ها پیش آمد.");
-  }
-}
-
-const provinceSchema = z.string().min(2, 'نام استان باید حداقل ۲ کاراکتر باشد.');
-export async function addProvince(name: string): Promise<void> {
-    provinceSchema.parse(name);
-    try {
-        await addDoc(locationsCollection, { name, type: 'province' });
-    } catch (error: any) {
-        console.error("Error adding province:", error);
-        throw new Error("مشکلی در افزودن استان پیش آمد.");
-    }
-}
-
-const citySchema = z.string().min(2, 'نام شهر باید حداقل ۲ کاراکتر باشد.');
-export async function addCity(provinceId: string, name: string): Promise<void> {
-    citySchema.parse(name);
-    if (!provinceId) throw new Error("برای افزودن شهر، انتخاب استان الزامی است.");
-    try {
-        const citiesColRef = collection(db, `locations/${provinceId}/cities`);
-        await addDoc(citiesColRef, { name, neighborhoods: [] });
-    } catch (error: any) {
-        console.error("Error adding city:", error);
-        throw new Error("مشکلی در افزودن شهر پیش آمد.");
-    }
-}
-
-export async function updateProvince(provinceId: string, name: string): Promise<void> {
-    provinceSchema.parse(name);
-    try {
-        await updateDoc(doc(db, 'locations', provinceId), { name });
-    } catch (error: any) {
-         console.error("Error updating province:", error);
-         throw new Error("مشکلی در به‌روزرسانی استان پیش آمد.");
-    }
-}
-
-const UpdateCitySchema = z.object({
-  provinceId: z.string(),
-  cityId: z.string(),
-  name: z.string().min(2, 'نام شهر باید حداقل ۲ کاراکتر باشد.'),
-  neighborhoods: z.array(z.object({ name: z.string().min(2, 'نام محله نمی‌تواند خالی باشد.') })),
-});
-
-export async function updateCity(data: z.infer<typeof UpdateCitySchema>): Promise<void> {
-    const validation = UpdateCitySchema.parse(data);
-    const { provinceId, cityId, name, neighborhoods } = validation;
-    try {
-        const cityRef = doc(db, `locations/${provinceId}/cities`, cityId);
-        const uniqueNeighborhoods = neighborhoods.filter((n, i, self) => i === self.findIndex(t => t.name === n.name));
-        await updateDoc(cityRef, { name, neighborhoods: uniqueNeighborhoods });
+    revalidatePath('/');
     } catch (error) {
-        console.error("Error updating city:", error);
-        throw new Error("مشکلی در به‌روزرسانی شهر و محله‌های آن پیش آمد.");
-    }
-}
-
-export async function deleteProvince(provinceId: string): Promise<void> {
-    try {
-        const citiesColRef = collection(db, `locations/${provinceId}/cities`);
-        const citiesSnap = await getDocs(query(citiesColRef, limit(1)));
-        if (!citiesSnap.empty) {
-            throw new Error('برای حذف استان، ابتدا باید تمام شهرهای آن را حذف کنید.');
-        }
-        await deleteDoc(doc(db, 'locations', provinceId));
-    } catch (error: any) {
-        console.error("Error deleting province:", error);
-        if (error instanceof Error) throw error;
-        throw new Error("مشکلی در حذف استان پیش آمد.");
-    }
-}
-
-export async function deleteCity(provinceId: string, cityId: string): Promise<void> {
-    try {
-        const cityRef = doc(db, `locations/${provinceId}/cities`, cityId);
-        await deleteDoc(cityRef);
-    } catch (error: any) {
-        console.error("Error deleting city:", error);
-        throw new Error('مشکلی در حذف شهر پیش آمد.');
-    }
-}
-
-const UpdateProfileSchema = z.object({
-  uid: z.string(),
-  displayName: z.string().min(3, 'نام باید حداقل ۳ کاراکتر باشد.').max(50),
-  username: z.string().min(3, 'نام کاربری باید حداقل ۳ کاراکتر باشد.').max(20).regex(/^[a-z0-9_.]+$/, 'نام کاربری فقط می‌تواند شامل حروف کوچک انگلیسی، اعداد، نقطه و زیرخط باشد.'),
-  bio: z.string().max(160, 'بیوگرافی نمی‌تواند بیشتر از ۱۶۰ کاراکتر باشد.').optional(),
-});
-
-export async function updateUserProfile(data: z.infer<typeof UpdateProfileSchema>): Promise<void> {
-  try {
-    const validation = UpdateProfileSchema.parse(data);
-    const { uid, username, ...profileData } = validation;
-    
-    const userDocRef = doc(db, 'users', uid);
-    const userDoc = await getDoc(userDocRef);
-
-    if (!userDoc.exists()) throw new Error('کاربر یافت نشد.');
-    
-    if (userDoc.data().username !== username) {
-      const usernameQuery = query(collection(db, 'users'), where('username', '==', username));
-      const querySnapshot = await getDocs(usernameQuery);
-      if (!querySnapshot.empty) {
-        throw new Error('این نام کاربری قبلاً توسط شخص دیگری انتخاب شده است.');
-      }
-    }
-    
-    await updateDoc(userDocRef, { username, ...profileData });
-    revalidatePath(`/profile/${username}`);
-    revalidatePath('/profile');
-  } catch (error: any) {
-      console.error("Error updating user profile:", error);
-      throw error;
-  }
-}
-
-export async function getUserProfileByUsername(username: string): Promise<UserProfile | null> {
-    try {
-        const q = query(collection(db, 'users'), where('username', '==', username), limit(1));
-        const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) {
-            return null;
-        }
-
-        const userDoc = querySnapshot.docs[0];
-        const data = userDoc.data();
-        
-        return {
-            ...data,
-            uid: userDoc.id,
-            createdAt: data.createdAt?.toMillis() || Date.now(),
-        } as UserProfile;
-
-    } catch (error) {
-        console.error("Error fetching user profile by username:", error);
-        return null;
-    }
-}
-
-export async function getBookmarkedRequests(userId: string): Promise<RequestData[]> {
-    if (!userId) return [];
-    try {
-        const bookmarksColRef = collection(db, `users/${userId}/bookmarks`);
-        const bookmarksSnapshot = await getDocs(query(bookmarksColRef, orderBy('bookmarkedAt', 'desc')));
-        
-        if (bookmarksSnapshot.empty) return [];
-        
-        const requestIds = bookmarksSnapshot.docs.map(doc => doc.id);
-        
-        if (requestIds.length === 0) return [];
-
-        const requestPromises: Promise<RequestData[]>[] = [];
-        
-        for (let i = 0; i < requestIds.length; i += 30) {
-            const chunkIds = requestIds.slice(i, i + 30);
-            if (chunkIds.length === 0) continue;
-            const requestsQuery = query(collection(db, 'requests'), where('__name__', 'in', chunkIds));
-            const chunkPromise = getDocs(requestsQuery).then(snapshot => 
-                snapshot.docs
-                    .filter(docSnap => docSnap.exists())
-                    .map(docSnap => ({
-                        id: docSnap.id,
-                        ...docSnap.data(),
-                        timestamp: docSnap.data().timestamp.toMillis(),
-                    } as RequestData))
-            );
-            requestPromises.push(chunkPromise);
-        }
-        
-        const chunkResults = await Promise.all(requestPromises);
-        const requests = chunkResults.flat();
-        
-        const orderedRequests = requests.sort((a, b) => requestIds.indexOf(a.id) - requestIds.indexOf(b.id));
-
-        return orderedRequests;
-    } catch (error: any) {
-        console.error("Error fetching bookmarked requests:", error);
-        throw new Error("مشکلی در بارگذاری آگهی‌های ذخیره شده پیش آمد.");
-    }
-}
-
-
-export async function toggleBookmark(userId: string, requestId: string): Promise<{ bookmarked: boolean }> {
-  try {
-    const bookmarkRef = doc(db, `users/${userId}/bookmarks`, requestId);
-  
-    const docSnap = await getDoc(bookmarkRef);
-    if (docSnap.exists()) {
-      await deleteDoc(bookmarkRef);
-      return { bookmarked: false };
-    } else {
-      await setDoc(bookmarkRef, { bookmarkedAt: firestoreServerTimestamp() });
-      return { bookmarked: true };
-    }
-  } catch (error: any) {
-    console.error("Error toggling bookmark:", error);
-    throw new Error("مشکلی در ذخیره کردن آگهی پیش آمد.");
+    console.error('Error deleting request:', error);
+    throw new Error('خطا در حذف آگهی');
   }
 }
 
 export async function getBookmarkStatus(userId: string | undefined, requestIds: string[]): Promise<Record<string, boolean>> {
   if (!userId || requestIds.length === 0) return {};
+  
+  try {
+    if (USE_LOCAL_BACKEND) {
+      // In local backend mode, return empty status for now
+      return {};
+    }
+    
   const bookmarksRef = collection(db, `users/${userId}/bookmarks`);
   const status: Record<string, boolean> = {};
 
-  try {
     const chunks: string[][] = [];
     for (let i = 0; i < requestIds.length; i += 30) {
         chunks.push(requestIds.slice(i, i + 30));
@@ -1367,765 +230,425 @@ export async function getBookmarkStatus(userId: string | undefined, requestIds: 
   }
 }
 
-export async function purchaseJump(requestId: string, userId: string): Promise<void> {
-    try {
-        const requestRef = doc(db, 'requests', requestId);
-        const requestSnap = await getDoc(requestRef);
-        if (!requestSnap.exists() || requestSnap.data().userId !== userId) {
-            throw new Error('شما فقط می‌توانید آگهی‌های خودتان را پرش دهید.');
-        }
-
-        await updateDoc(requestRef, { jumps: increment(1) });
-    } catch (error: any) {
-        console.error("Error purchasing jump:", error);
-        throw new Error("مشکلی در اعمال پرش پیش آمد.");
-    }
-}
-
-const SubmitReportSchema = z.object({
-  requestId: z.string(),
-  reporterId: z.string(),
-  reason: z.string().min(1, "دلیل گزارش الزامی است."),
-});
-
-type ReportData = {
-    id: string;
-    requestId: string;
-    reporterId: string;
-    reason: string;
-    status: 'new' | 'resolved';
-    createdAt: number;
-    requestTitle?: string;
-};
-
-
-export async function submitReport(data: z.infer<typeof SubmitReportSchema>): Promise<void> {
+export async function toggleBookmark(userId: string, requestId: string): Promise<boolean> {
   try {
-    const validation = SubmitReportSchema.parse(data);
+    if (USE_LOCAL_BACKEND) {
+      // In local backend mode, return false for now
+      return false;
+    }
     
-    const reportsCollection = collection(db, 'reports');
-    await addDoc(reportsCollection, {
-      ...validation,
-      status: 'new',
+    const bookmarkRef = doc(db, `users/${userId}/bookmarks`, requestId);
+    const bookmarkSnap = await getDoc(bookmarkRef);
+    
+    if (bookmarkSnap.exists()) {
+      await deleteDoc(bookmarkRef);
+      return false;
+    } else {
+      await setDoc(bookmarkRef, {
+        requestId,
       createdAt: firestoreServerTimestamp(),
     });
+      return true;
+    }
   } catch (error: any) {
-    console.error("Error submitting report:", error);
-    throw new Error("مشکلی در ثبت گزارش پیش آمد.");
-  }
-}
-
-
-export async function getReportsForAdmin(): Promise<ReportData[]> {
-    try {
-        const reportsQuery = query(collection(db, 'reports'), orderBy('createdAt', 'desc'));
-        const reportsSnapshot = await getDocs(reportsQuery);
-
-        if (reportsSnapshot.empty) {
-            return [];
-        }
-
-        const requestIds = Array.from(new Set(reportsSnapshot.docs.map(doc => doc.data().requestId)));
-        
-        let requestsData: Record<string, RequestData> = {};
-
-        const idChunks: string[][] = [];
-        for (let i = 0; i < requestIds.length; i += 30) {
-            idChunks.push(requestIds.slice(i, i + 30));
-        }
-
-        for (const chunk of idChunks) {
-            if (chunk.length > 0) {
-                const requestsQuery = query(collection(db, 'requests'), where('__name__', 'in', chunk));
-                const requestsSnapshot = await getDocs(requestsQuery);
-                requestsSnapshot.forEach(doc => {
-                    requestsData[doc.id] = { id: doc.id, ...doc.data() } as RequestData;
-                });
-            }
-        }
-
-        const reports: ReportData[] = reportsSnapshot.docs.map(reportDoc => {
-            const reportData = reportDoc.data();
-            const associatedRequest = requestsData[reportData.requestId];
-            
-            return {
-                id: reportDoc.id,
-                requestId: reportData.requestId,
-                reporterId: reportData.reporterId,
-                reason: reportData.reason,
-                status: reportData.status,
-                createdAt: reportData.createdAt.toMillis(),
-                requestTitle: associatedRequest ? associatedRequest.title : "آگهی حذف شده",
-            } as ReportData;
-        });
-
-        return reports;
-    } catch (error: any) {
-        console.error("Error fetching reports for admin:", error);
-        throw new Error("مشکلی در بارگذاری گزارش‌ها پیش آمد.");
+    console.error("Error toggling bookmark:", error);
+    throw new Error("مشکلی در ذخیره کردن آگهی پیش آمد.");
     }
 }
 
-export async function resolveReport(reportId: string, action: 'dismiss' | 'delete-request'): Promise<void> {
-    try {
-        const reportRef = doc(db, 'reports', reportId);
-        const reportSnap = await getDoc(reportRef);
+// ==============================================================================
+// CHAT FUNCTIONS - MOVED TO LOCAL BACKEND
+// ==============================================================================
 
-        if (!reportSnap.exists()) throw new Error("گزارش مورد نظر یافت نشد.");
+// All chat functions are now handled by the local backend server
+// See backend/server.js for implementation
 
-        const batch = writeBatch(db);
-        if (action === 'delete-request') {
-            const requestId = reportSnap.data().requestId;
-            batch.delete(doc(db, 'requests', requestId));
-        }
-        batch.update(reportRef, { status: 'resolved' });
-        await batch.commit();
-
-    } catch (error: any) {
-        console.error("Error resolving report:", error);
-        throw new Error("مشکلی در پردازش گزارش پیش آمد.");
-    }
+export async function sendMessage(messageData: any): Promise<{ success: boolean; error?: string; id?: string }> {
+  throw new Error("Chat functionality moved to local backend");
 }
 
-export type ThemeSettings = {
-    primary?: string;
-    background?: string;
-    accent?: string;
-};
-
-export async function getThemeSettings(): Promise<ThemeSettings | null> {
-    try {
-        const settingsRef = doc(db, 'settings', 'theme');
-        const docSnap = await getDoc(settingsRef);
-        if (docSnap.exists()) {
-            return docSnap.data() as ThemeSettings;
-        }
-        return null;
-    } catch (error) {
-        console.error("Error getting theme settings:", error);
-        return null;
-    }
+export async function editMessage(data: any): Promise<void> {
+  throw new Error("Chat functionality moved to local backend");
 }
 
-export async function updateThemeSettings(settings: ThemeSettings): Promise<void> {
-    try {
-        const settingsRef = doc(db, 'settings', 'theme');
-        await setDoc(settingsRef, settings, { merge: true });
-    } catch (error: any) {
-        console.error("Error updating theme settings:", error);
-        throw new Error("مشکلی در ذخیره تنظیمات پیش آمد.");
-    }
+export async function markConversationAsRead(conversationId: string, userId: string): Promise<void> {
+  console.log("Chat functionality moved to local backend");
 }
 
-export async function savePushSubscription(userId: string, token: string): Promise<void> {
-    if (!userId || !token) {
-        throw new Error("User ID and token are required.");
-    }
-    try {
-        const pushTokenDocRef = doc(db, 'pushTokens', userId);
-        await setDoc(pushTokenDocRef, {
-            tokens: arrayUnion(token)
-        }, { merge: true });
-    } catch (error: any) {
-        console.error("Error saving push subscription token:", error);
-        throw new Error("مشکلی در ذخیره اطلاعات نوتیفیکیشن پیش آمد.");
-    }
+export async function setTypingStatus(conversationId: string, userId: string, isTyping: boolean): Promise<void> {
+  console.log("Chat functionality moved to local backend");
 }
 
-const businessesCollection = collection(db, 'businesses');
-const businessCategoriesCollection = collection(db, 'business_categories');
-
-
-const CreateBusinessSchema = z.object({
-    businessName: z.string().min(2, 'نام کسب‌وکار باید حداقل ۲ کاراکتر باشد.').max(50),
-    description: z.string().min(10, 'توضیحات باید حداقل ۱۰ کاراکتر باشد.').max(1000),
-    category: z.string().min(1, 'انتخاب دسته‌بندی الزامی است.'),
-    categoryPath: z.string(),
-    province: z.string().min(1, 'استان الزامی است.'),
-    city: z.string().min(1, 'شهر الزامی است.'),
-    user: z.object({
-        userId: z.string(),
-        userName: z.string(),
-        username: z.string(),
-        avatarImage: z.string().url().optional().nullable(),
-    }),
-});
-
-type CreateBusinessData = z.infer<typeof CreateBusinessSchema>;
-
-export async function createBusiness(data: CreateBusinessData): Promise<{ id: string }> {
-    try {
-        const validatedData = CreateBusinessSchema.parse(data);
-        const { user, ...businessData } = validatedData;
-        
-        const existingBusinessQuery = query(businessesCollection, where('userId', '==', user.userId), limit(1));
-        const existingBusinessSnap = await getDocs(existingBusinessQuery);
-        if (!existingBusinessSnap.empty) {
-            throw new Error("هر کاربر فقط می‌تواند یک کسب‌وکار ثبت کند.");
-        }
-
-        const displayName = user.userName || 'کاربر';
-        const avatarFallback = displayName.match(/[a-zA-Z]/)
-            ? displayName.replace(/[^a-zA-Z]/g, '').charAt(0).toUpperCase()
-            : displayName.trim().charAt(0) || 'ک';
-
-        const docRef = await addDoc(businessesCollection, {
-            ...businessData,
-            userId: user.userId,
-            userName: displayName,
-            username: user.username,
-            avatarImage: user.avatarImage || null,
-            avatarFallback,
-            timestamp: firestoreServerTimestamp(),
-            status: 'pending',
-            traits: {},
-        });
-        
-        revalidatePath('/businesses');
-        revalidatePath('/profile');
-        
-        return { id: docRef.id };
-    } catch (error: any) {
-        console.error("Error creating business:", error);
-        if (error.message.includes("یک کسب‌وکار")) throw error;
-        throw new Error("مشکلی در ثبت کسب‌وکار شما پیش آمد.");
-    }
+export async function createCallOffer(callerId: string, calleeId: string, conversationId: string, offer: any): Promise<string> {
+  throw new Error("Call functionality moved to local backend");
 }
 
-export async function getUserBusiness(userId: string): Promise<Business | null> {
-    if (!userId) return null;
-    try {
-        const q = query(businessesCollection, where('userId', '==', userId), limit(1));
-        const querySnapshot = await getDocs(q);
-        if (querySnapshot.empty) {
-            return null;
-        }
-        const docSnap = querySnapshot.docs[0];
-        const data = docSnap.data();
-        return {
-            ...data,
-            id: docSnap.id,
-            timestamp: data.timestamp.toMillis(),
-        } as Business;
-    } catch (error) {
-        console.error("Error fetching user business:", error);
-        throw new Error("مشکلی در دریافت اطلاعات کسب‌وکار شما پیش آمد.");
-    }
+export async function answerCall(callId: string, answer: any): Promise<void> {
+  throw new Error("Call functionality moved to local backend");
 }
 
-const GetBusinessesSchema = z.object({
-    category: z.string().optional().nullable(),
-    location: z.array(z.string()).optional().nullable(),
-});
-
-export async function getBusinesses(params: z.infer<typeof GetBusinessesSchema>): Promise<Business[]> {
-    try {
-        const { category, location } = GetBusinessesSchema.parse(params);
-        let constraints: QueryConstraint[] = [where('status', '==', 'approved')];
-
-        if (category && category !== 'all') {
-            constraints.push(where('category', '>=', category), where('category', '<=', category + '\uf8ff'));
-        }
-        if (location && location.length > 0) {
-            constraints.push(where('city', 'in', location));
-        }
-
-        constraints.push(orderBy('timestamp', 'desc'));
-
-        const q = query(businessesCollection, ...constraints);
-        const querySnapshot = await getDocs(q);
-
-        return querySnapshot.docs.map(doc => ({
-            ...doc.data(),
-            id: doc.id,
-            timestamp: doc.data().timestamp.toMillis(),
-        } as Business));
-    } catch (error: any) {
-        console.error("Error fetching businesses:", error);
-        if (error.code === 'failed-precondition') {
-            throw new Error("ایندکس مورد نیاز برای این فیلتر وجود ندارد.");
-        }
-        throw new Error("خطا در بارگذاری لیست کسب‌وکارها.");
-    }
+export async function addIceCandidate(callId: string, candidate: any, userType: 'caller' | 'callee'): Promise<void> {
+  throw new Error("Call functionality moved to local backend");
 }
 
+export async function hangUp(callId: string): Promise<void> {
+  throw new Error("Call functionality moved to local backend");
+}
 
-export async function getAdminBusinesses(status: 'all' | 'pending' | 'approved' | 'rejected' = 'all'): Promise<Business[]> {
-    try {
-        let constraints: QueryConstraint[] = [];
-        if (status !== 'all') {
-            constraints.push(where('status', '==', status));
-        }
-        constraints.push(orderBy('timestamp', 'desc'));
-        
-        const q = query(businessesCollection, ...constraints);
+// ==============================================================================
+// ADDITIONAL FUNCTIONS NEEDED BY OTHER COMPONENTS
+// ==============================================================================
+
+export async function getCategories(): Promise<Category[]> {
+  try {
+    const categoriesRef = collection(db, 'categories');
+    const q = query(categoriesRef, orderBy('name'));
         const snapshot = await getDocs(q);
         
-        return snapshot.docs.map(doc => ({
-            ...doc.data(),
-            id: doc.id,
-            timestamp: doc.data().timestamp.toMillis()
-        } as Business));
-    } catch (err: any) {
-        console.error("Error fetching admin businesses:", err);
-        throw new Error("خطا در بارگذاری کسب‌وکارها برای پنل مدیریت.");
-    }
-}
-
-export async function updateBusinessStatus(id: string, status: 'approved' | 'rejected'): Promise<void> {
-  try {
-    const businessDocRef = doc(db, 'businesses', id);
-    await updateDoc(businessDocRef, { status });
-    revalidatePath('/admin/businesses');
-  } catch (error: any) {
-    console.error("Error updating business status:", error);
-    throw new Error("مشکلی در به‌روزرسانی وضعیت کسب‌وکار پیش آمد.");
-  }
-}
-
-
-const UpdateBusinessSchema = z.object({
-  businessId: z.string(),
-  businessName: z.string().min(2, 'نام کسب‌وکار باید حداقل ۲ کاراکتر باشد.').max(50),
-  description: z.string().min(10, 'توضیحات باید حداقل ۱۰ کاراکتر باشد.').max(1000),
-  traits: z.record(z.any()),
-});
-
-export async function updateBusiness(data: z.infer<typeof UpdateBusinessSchema>): Promise<void> {
-  try {
-    const { businessId, ...updateData } = UpdateBusinessSchema.parse(data);
-    const businessRef = doc(db, 'businesses', businessId);
-
-    await updateDoc(businessRef, updateData);
-
-    revalidatePath(`/businesses`);
-    revalidatePath(`/business-panel/${businessId}/edit`);
-    revalidatePath(`/profile`);
-  } catch (error: any) {
-    console.error("Error updating business:", error);
-    throw new Error("مشکلی در به‌روزرسانی اطلاعات کسب‌وکار پیش آمد.");
-  }
-}
-
-export async function getBusinessById(id: string): Promise<Business | null> {
-    if (!id) return null;
-    try {
-        const docRef = doc(db, 'businesses', id);
-        const docSnap = await getDoc(docRef);
-        if (!docSnap.exists()) {
-            return null;
-        }
-        const data = docSnap.data();
-        return {
-            ...data,
-            id: docSnap.id,
-            timestamp: data.timestamp.toMillis(),
-        } as Business;
+    const categories: Category[] = [];
+    snapshot.forEach((doc) => {
+      categories.push({ id: doc.id, ...doc.data() } as Category);
+    });
+    
+    return categories;
     } catch (error) {
-        console.error("Error fetching business by ID:", error);
-        throw new Error("مشکلی در دریافت اطلاعات کسب‌وکار پیش آمد.");
-    }
+    console.error('Error fetching categories:', error);
+    return [];
+  }
 }
 
-async function seedInitialBusinessCategories() {
-  console.log("Seeding business categories...");
-  
-  async function addCategoryRecursive(categoryData: any, parentId: string | null = null, parentSlug: string = '') {
-    const currentSlug = parentSlug ? `${parentSlug}/${categoryData.slug}` : categoryData.slug;
+export async function getLocations(): Promise<{ provinces: Province[]; cities: City[] }> {
+  try {
+    const locationsRef = collection(db, 'locations');
+    const snapshot = await getDocs(locationsRef);
     
-    const newCategory = {
-      name: categoryData.name,
-      label: categoryData.name,
-      value: currentSlug,
-      slug: currentSlug,
-      parentId: parentId,
-      description: categoryData.description || null,
-      traits: categoryData.traits || [],
-    };
+    const provinces: Province[] = [];
+    const cities: City[] = [];
     
-    const docRef = await addDoc(businessCategoriesCollection, newCategory);
-    console.log(`Added: ${currentSlug}`);
-    
-    if (categoryData.subCategories) {
-      for (const subCat of categoryData.subCategories) {
-        await addCategoryRecursive(subCat, docRef.id, currentSlug);
+    snapshot.forEach((doc) => {
+      const data = doc.data();
+      if (data.type === 'province') {
+        provinces.push({ name: data.name, cities: [] });
+      } else if (data.type === 'city') {
+        cities.push({
+          name: data.name,
+          province: data.province,
+          neighborhoods: data.neighborhoods || [],
+        });
       }
-    }
+    });
+    
+    return { provinces, cities };
+    } catch (error) {
+    console.error('Error fetching locations:', error);
+    return { provinces: [], cities: [] };
   }
+}
 
-  for (const cat of initialBusinessCategories) {
-      await addCategoryRecursive(cat);
+export async function getThemeSettings(): Promise<any> {
+  // Mock theme settings for now
+  return {
+    theme: 'light',
+    primaryColor: '#3b82f6',
+    secondaryColor: '#64748b'
+  };
+}
+
+export async function searchRequests(query: string): Promise<RequestData[]> {
+  try {
+    const requestsRef = collection(db, 'requests');
+    const q = query(
+      requestsRef,
+      where('title', '>=', query),
+      where('title', '<=', query + '\uf8ff'),
+      orderBy('title'),
+      limit(10)
+    );
+    
+    const snapshot = await getDocs(q);
+    const requests: RequestData[] = [];
+    
+    snapshot.forEach((doc) => {
+      requests.push({ id: doc.id, ...doc.data() } as RequestData);
+    });
+    
+    return requests;
+  } catch (error) {
+    console.error('Error searching requests:', error);
+    return [];
   }
-
-  console.log("Firestore business categories seeded successfully.");
 }
 
 export async function getBusinessCategories(): Promise<BusinessCategory[]> {
   try {
-    const countSnapshot = await getCountFromServer(businessCategoriesCollection);
-    if (countSnapshot.data().count === 0) {
-      console.log("Business Categories collection is empty, attempting to seed...");
-      await seedInitialBusinessCategories();
-    }
-
-    const querySnapshot = await getDocs(query(businessCategoriesCollection));
-    const allCategories: BusinessCategory[] = querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-    } as BusinessCategory));
-
-    const categoryMap = new Map(allCategories.map(cat => [cat.id, { ...cat, subCategories: [] as BusinessCategory[] }]));
+    const categoriesRef = collection(db, 'businessCategories');
+    const q = query(categoriesRef, orderBy('name'));
+    const snapshot = await getDocs(q);
     
-    let nestedCategories: BusinessCategory[] = [];
-
-    allCategories.forEach(cat => {
-      const catWithSubs = categoryMap.get(cat.id);
-      if (!catWithSubs) return;
-      if (cat.parentId && categoryMap.has(cat.parentId)) {
-        const parent = categoryMap.get(cat.parentId)!;
-        parent.subCategories.push(catWithSubs);
-      } else {
-        nestedCategories.push(catWithSubs);
-      }
+    const categories: BusinessCategory[] = [];
+    snapshot.forEach((doc) => {
+      categories.push({ id: doc.id, ...doc.data() } as BusinessCategory);
     });
     
-    const sortRecursive = (categories: BusinessCategory[]) => {
-      categories.sort((a, b) => a.name.localeCompare(b.name, 'fa'));
-      categories.forEach(cat => {
-        if (cat.subCategories && cat.subCategories.length > 0) {
-          sortRecursive(cat.subCategories);
-        }
-      });
-    };
-    sortRecursive(nestedCategories);
-
-    return nestedCategories;
-  } catch (error: any) {
-    console.error("Error fetching business categories:", error);
-    throw new Error("مشکلی در بارگذاری دسته‌بندی‌های کسب‌وکار پیش آمد.");
+    return categories;
+  } catch (error) {
+    console.error('Error fetching business categories:', error);
+    return [];
   }
 }
 
-const CreateBusinessCategorySchema = z.object({
-  name: z.string().min(1, 'نام الزامی است.'),
-  slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
-  parentId: z.string().nullable().optional(),
-  description: z.string().optional(),
-});
-
-export async function createBusinessCategory(data: z.infer<typeof CreateBusinessCategorySchema>): Promise<void> {
+export async function getBusinesses(filters: {
+  category?: string;
+  status?: 'active' | 'inactive' | 'pending';
+  searchQuery?: string;
+  pageSize?: number;
+  lastDoc?: QueryDocumentSnapshot;
+}): Promise<{
+  businesses: Business[];
+  nextCursor: QueryDocumentSnapshot | null;
+  hasMore: boolean;
+}> {
   try {
-    const validatedData = CreateBusinessCategorySchema.parse(data);
-    let finalSlug = validatedData.slug;
-    if (validatedData.parentId && validatedData.parentId !== 'none') {
-      const parentDoc = await getDoc(doc(db, 'business_categories', validatedData.parentId));
-      if (parentDoc.exists()) {
-        finalSlug = `${parentDoc.data().slug}/${validatedData.slug}`;
-      } else {
-        throw new Error('دسته والد انتخاب شده معتبر نیست.');
-      }
+    const businessesRef = collection(db, 'businesses');
+    const constraints: QueryConstraint[] = [];
+    
+    if (filters.status) {
+      constraints.push(where('status', '==', filters.status));
     }
-    await addDoc(businessCategoriesCollection, {
-      ...validatedData,
-      parentId: validatedData.parentId || null,
-      slug: finalSlug,
-      value: finalSlug,
-      label: validatedData.name,
-      traits: [],
+    
+    if (filters.searchQuery) {
+      const sq = filters.searchQuery.trim();
+      constraints.push(where('title', '>=', sq), where('title', '<=', sq + '\uf8ff'));
+      constraints.push(orderBy('title'));
+      constraints.push(limit(FILTER_RESULT_LIMIT));
+        } else {
+      constraints.push(orderBy('timestamp', 'desc'));
+      if (filters.lastDoc) {
+        constraints.push(startAfter(filters.lastDoc));
+      }
+      constraints.push(limit(filters.pageSize || PAGE_SIZE));
+    }
+    
+    const q = query(businessesRef, ...constraints);
+    const snapshot = await getDocs(q);
+    
+    const businesses: Business[] = [];
+    snapshot.forEach((doc) => {
+      businesses.push({ id: doc.id, ...doc.data() } as Business);
     });
-  } catch (error: any) {
-      throw error;
+    
+    const hasMore = snapshot.size === (filters.pageSize || PAGE_SIZE);
+    const nextCursor = hasMore ? snapshot.docs[snapshot.docs.length - 1] : null;
+    
+    return { businesses, nextCursor, hasMore };
+  } catch (error) {
+    console.error('Error fetching businesses:', error);
+    return { businesses: [], nextCursor: null, hasMore: false };
   }
 }
 
-const UpdateBusinessCategorySchema = z.object({
-  id: z.string(),
-  name: z.string().min(1, 'نام الزامی است.'),
-  slug: z.string().min(1, 'نامک الزامی است.').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'نامک فقط میتواند شامل حروف انگلیسی کوچک، اعداد و خط تیره باشد.'),
-  parentId: z.string().nullable().optional(),
-  description: z.string().optional(),
-  traits: z.array(z.object({
-    id: z.string(),
-    name: z.string().min(1, 'نام ویژگی الزامی است.'),
-    type: z.enum(['text', 'number', 'tags', 'gallery']),
-    description: z.string().optional(),
-  })).optional(),
-});
+export async function submitReport(data: {
+  type: 'spam' | 'inappropriate' | 'fake' | 'other';
+  targetId: string;
+  targetType: 'request' | 'business' | 'user';
+  description?: string;
+  reporterId: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const reportsRef = collection(db, 'reports');
+    const reportData = {
+      ...data,
+      status: 'pending',
+      createdAt: firestoreServerTimestamp(),
+      updatedAt: firestoreServerTimestamp(),
+    };
+    
+    await addDoc(reportsRef, reportData);
+    
+    revalidatePath('/');
+    return { success: true };
+    } catch (error) {
+    console.error('Error submitting report:', error);
+    return { success: false, error: 'خطا در ارسال گزارش' };
+  }
+}
 
-
-export async function updateBusinessCategory(data: z.infer<typeof UpdateBusinessCategorySchema>): Promise<void> {
-    const validatedData = UpdateBusinessCategorySchema.parse(data);
-    const { id, name, slug, parentId, description, traits } = validatedData;
-    const docRef = doc(db, 'business_categories', id);
-    const docSnap = await getDoc(docRef);
-
-    if (!docSnap.exists()) {
-        throw new Error('دسته مورد نظر برای ویرایش یافت نشد.');
-    }
-    const oldData = docSnap.data() as BusinessCategory;
-
-    let newFinalSlug = slug;
-    if (parentId && parentId !== 'none') {
-        if (parentId === id) throw new Error('یک دسته‌بندی نمی‌تواند والد خودش باشد.');
-        const parentDoc = await getDoc(doc(db, 'business_categories', parentId));
-        if (parentDoc.exists()) {
-            newFinalSlug = `${parentDoc.data().slug}/${slug}`;
-        } else {
-             newFinalSlug = slug;
-        }
-    } else {
-        const parts = oldData.slug.split('/');
-        parts[parts.length - 1] = slug;
-        newFinalSlug = parts.join('/');
-    }
-
-    const batch = writeBatch(db);
-    batch.update(docRef, {
-        name,
-        label: name,
-        value: newFinalSlug,
-        slug: newFinalSlug,
-        parentId: parentId && parentId !== 'none' ? parentId : null,
-        description: description || null,
-        traits: traits || [],
+export async function createBusiness(businessData: Omit<Business, 'id' | 'timestamp'>): Promise<string> {
+  try {
+    const businessesRef = collection(db, 'businesses');
+    const docRef = await addDoc(businessesRef, {
+      ...businessData,
+      timestamp: firestoreServerTimestamp(),
     });
-
-    if (newFinalSlug !== oldData.slug) {
-        const descendantsQuery = query(
-            businessCategoriesCollection,
-            where('slug', '>=', oldData.slug + '/'),
-            where('slug', '<', oldData.slug + '/\uf8ff')
-        );
-        const descendantsSnapshot = await getDocs(descendantsQuery);
-        for (const childDoc of descendantsSnapshot.docs) {
-            const childData = childDoc.data();
-            const newChildSlug = childData.slug.replace(oldData.slug, newFinalSlug);
-            batch.update(childDoc.ref, { slug: newChildSlug, value: newChildSlug });
-        }
-    }
-
-    await batch.commit();
+    
+    revalidatePath('/businesses');
+    return docRef.id;
+  } catch (error) {
+    console.error('Error creating business:', error);
+    throw new Error('خطا در ایجاد کسب‌وکار');
+  }
 }
 
-
-export async function deleteBusinessCategory(id: string): Promise<void> {
-    try {
-        const childrenQuery = query(businessCategoriesCollection, where('parentId', '==', id));
-        const childrenSnapshot = await getDocs(childrenQuery);
-        if (!childrenSnapshot.empty) {
-            throw new Error('نمی‌توانید دسته‌بندی‌ای که دارای فرزند است را حذف کنید.');
-        }
-        await deleteDoc(doc(db, 'business_categories', id));
-    } catch (error: any) {
-        if (error instanceof Error) throw error;
-        throw new Error("مشکلی در حذف دسته‌بندی پیش آمد.");
+export async function getBookmarkedRequests(userId: string): Promise<Request[]> {
+  try {
+    if (USE_LOCAL_BACKEND) {
+      // In local backend mode, return empty array for now
+      return [];
     }
+    
+    const bookmarksRef = collection(db, 'bookmarks');
+    const q = query(
+      bookmarksRef,
+      where('userId', '==', userId),
+      orderBy('createdAt', 'desc')
+    );
+    
+    const snapshot = await getDocs(q);
+    const bookmarkedRequestIds = snapshot.docs.map(doc => doc.data().requestId);
+    
+    if (bookmarkedRequestIds.length === 0) {
+      return [];
+    }
+    
+    const requestsRef = collection(db, 'requests');
+    const requestsQuery = query(
+      requestsRef,
+      where('__name__', 'in', bookmarkedRequestIds)
+    );
+    
+    const requestsSnapshot = await getDocs(requestsQuery);
+    const requests: Request[] = [];
+    
+    requestsSnapshot.forEach((doc) => {
+      const data = doc.data();
+      requests.push({
+        id: doc.id,
+        ...data,
+        timestamp: data.timestamp?.toMillis?.() || data.timestamp?.seconds * 1000 || Date.now(),
+      } as Request);
+    });
+    
+    return requests;
+  } catch (error) {
+    console.error('Error getting bookmarked requests:', error);
+    return [];
+  }
 }
 
-// ==============================================================================
-// REALTIME DATABASE FUNCTIONS (Chat System)
-// ==============================================================================
-
-const SendMessageSchema = z.object({
-    conversationId: z.string(),
-    senderId: z.string(),
-    recipientId: z.string(),
-    requestId: z.string().optional(),
-    requestTitle: z.string().optional(),
-    text: z.string(),
-    type: z.enum(['text', 'image', 'audio', 'video']).default('text'),
-    mediaUrl: z.string().url().optional().nullable(),
-    replyTo: z.object({
-        messageId: z.string(),
-        text: z.string(),
-        senderName: z.string(),
-    }).nullable().optional(),
-});
-type SendMessageData = z.infer<typeof SendMessageSchema>;
-
-export async function sendMessage(data: SendMessageData): Promise<{ success: boolean; error?: string; messageId?: string }> {
-    try {
-        const validation = SendMessageSchema.parse(data);
-        const { conversationId, senderId, recipientId, requestId, requestTitle, ...messageData } = validation;
-
-        // --- Guard Clauses for required IDs ---
-        if (!senderId) throw new Error("برای ارسال پیام باید وارد شوید.");
-        if (!recipientId) throw new Error("مخاطب پیام مشخص نیست.");
-        if (!conversationId) throw new Error("شناسه گفتگو نامعتبر است.");
-        
-        if (!messageData.text.trim() && !messageData.mediaUrl) {
-            return { success: false, error: "پیام نمی‌تواند خالی باشد." };
-        }
-        
-        const conversationRef = ref(rtdb, `conversations/${conversationId}`);
-        const conversationSnap = await get(conversationRef);
-
-        const newMessageRef = push(ref(rtdb, `messages/${conversationId}`));
-        const messageId = newMessageRef.key!;
-
-        const lastMessageText =
-            messageData.type === 'text'
-                ? messageData.text
-                : messageData.type === 'image'
-                ? '🖼️ تصویر'
-                : messageData.type === 'video'
-                ? '📹 ویدیو'
-                : '🎤 پیام صوتی';
-        
-        const updates: { [key: string]: any } = {};
-        
-        // Create new message
-        updates[`/messages/${conversationId}/${messageId}`] = {
-            ...messageData,
-            senderId,
-            timestamp: rtdbServerTimestamp(),
-            readBy: { [senderId]: true }
-        };
-
-        // Update conversation metadata
-        const lastMessagePayload = {
-            id: messageId,
-            text: lastMessageText,
-            senderId: senderId,
-            timestamp: rtdbServerTimestamp(),
-        };
-
-        if (!conversationSnap.exists()) {
-            // If conversation doesn't exist, create it along with user-conversation links
-            updates[`/conversations/${conversationId}`] = {
-                participantIds: { [senderId]: true, [recipientId]: true },
-                createdAt: rtdbServerTimestamp(),
-                updatedAt: rtdbServerTimestamp(),
-                requestId: requestId || null,
-                requestTitle: requestTitle || null,
-                lastMessage: lastMessagePayload,
-                unreadCount: { [senderId]: 0, [recipientId]: 1 },
-            };
-            updates[`/userConversations/${senderId}/${conversationId}`] = true;
-            updates[`/userConversations/${recipientId}/${conversationId}`] = true;
-        } else {
-            // If it exists, just update it
-            const currentUnreadCount = conversationSnap.val().unreadCount?.[recipientId] || 0;
-            updates[`/conversations/${conversationId}/lastMessage`] = lastMessagePayload;
-            updates[`/conversations/${conversationId}/updatedAt`] = rtdbServerTimestamp();
-            updates[`/conversations/${conversationId}/unreadCount/${recipientId}`] = currentUnreadCount + 1;
-        }
-
-        // Always clear sender's typing status after sending a message
-        updates[`/typingStatus/${conversationId}/${senderId}`] = false;
-
-        await update(ref(rtdb), updates);
-
-        revalidatePath(`/chat/${conversationId}`);
-        revalidatePath('/chat');
-
-        return { success: true, messageId: messageId };
-    } catch (error: any) {
-        console.error("Error sending message (RTDB):", error);
-        return { success: false, error: error.message || "مشکلی در ارسال پیام پیش آمد." };
+export async function getUserRequests(userId: string): Promise<Request[]> {
+  try {
+    if (USE_LOCAL_BACKEND) {
+      // In local backend mode, return empty array for now
+      return [];
     }
+    
+    const requestsRef = collection(db, 'requests');
+    const q = query(
+      requestsRef,
+      where('userId', '==', userId),
+      orderBy('timestamp', 'desc')
+    );
+    
+    const snapshot = await getDocs(q);
+    const requests: Request[] = [];
+    
+    snapshot.forEach((doc) => {
+      const data = doc.data();
+      requests.push({
+        id: doc.id,
+        ...data,
+        timestamp: data.timestamp?.toMillis?.() || data.timestamp?.seconds * 1000 || Date.now(),
+      } as Request);
+    });
+    
+    return requests;
+  } catch (error) {
+    console.error('Error getting user requests:', error);
+    return [];
+  }
 }
 
-const EditMessageSchema = z.object({
-    conversationId: z.string(),
-    messageId: z.string(),
-    newText: z.string().min(1, "متن پیام نمی‌تواند خالی باشد."),
-});
-type EditMessageData = z.infer<typeof EditMessageSchema>;
-
-export async function editMessage(data: EditMessageData): Promise<void> {
-    try {
-        const validation = EditMessageSchema.parse(data);
-        const { conversationId, messageId, newText } = validation;
-
-        const updates: { [key: string]: any } = {};
-        updates[`/messages/${conversationId}/${messageId}/text`] = newText;
-        updates[`/messages/${conversationId}/${messageId}/editedAt`] = rtdbServerTimestamp();
-
-        const conversationSnap = await get(ref(rtdb, `conversations/${conversationId}`));
-        if (conversationSnap.exists() && conversationSnap.val().lastMessage?.id === messageId) {
-            updates[`/conversations/${conversationId}/lastMessage/text`] = newText;
-        }
-
-        await update(ref(rtdb), updates);
-    } catch (error: any) {
-        console.error("Error editing message (RTDB):", error);
-        throw new Error("مشکلی در ویرایش پیام پیش آمد.");
+export async function purchaseJump(requestId: string, userId: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (USE_LOCAL_BACKEND) {
+      // In local backend mode, return success for now
+      return { success: true };
     }
+    
+    const requestRef = doc(db, 'requests', requestId);
+    const requestSnap = await getDoc(requestRef);
+    
+    if (!requestSnap.exists()) {
+      return { success: false, error: 'درخواست یافت نشد' };
+    }
+    
+    const requestData = requestSnap.data();
+    const currentJumps = requestData.jumps || 0;
+    
+    await updateDoc(requestRef, {
+      jumps: currentJumps + 1,
+      updatedAt: firestoreServerTimestamp(),
+    });
+    
+    revalidatePath('/');
+    return { success: true };
+  } catch (error) {
+    console.error('Error purchasing jump:', error);
+    return { success: false, error: 'خطا در خرید جهش' };
+  }
 }
 
-export async function markConversationAsRead(conversationId: string, userId: string): Promise<void> {
-    if (!userId || !conversationId) return;
-    try {
-        const unreadCountRef = ref(rtdb, `conversations/${conversationId}/unreadCount/${userId}`);
-        await set(unreadCountRef, 0);
-    } catch (error: any) {
-        console.error("Error marking conversation as read (RTDB):", error);
+export async function getUserBusiness(userId: string): Promise<Business | null> {
+  try {
+    if (USE_LOCAL_BACKEND) {
+      // In local backend mode, return null for now
+      return null;
     }
+    
+    const businessesRef = collection(db, 'businesses');
+    const q = query(
+      businessesRef,
+      where('userId', '==', userId),
+      limit(1)
+    );
+    
+    const snapshot = await getDocs(q);
+    
+    if (snapshot.empty) {
+      return null;
+    }
+    
+    const doc = snapshot.docs[0];
+    const data = doc.data();
+    
+    return {
+      id: doc.id,
+      ...data,
+      timestamp: data.timestamp?.toMillis?.() || data.timestamp?.seconds * 1000 || Date.now(),
+    } as Business;
+  } catch (error) {
+    console.error('Error getting user business:', error);
+    return null;
+  }
 }
 
-export async function setTypingStatus(conversationId: string, userId: string, isTyping: boolean): Promise<void> {
-    if (!userId || !conversationId) return;
-    try {
-        const typingRef = ref(rtdb, `typingStatus/${conversationId}/${userId}`);
-        await set(typingRef, isTyping);
-    } catch (error: any) {
-        console.warn("Could not set typing status (RTDB):", error);
+export async function updateUserProfile(userId: string, profileData: Partial<UserProfile>): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (USE_LOCAL_BACKEND) {
+      // In local backend mode, return success for now
+      return { success: true };
     }
-}
-
-export async function createCallOffer(callerId: string, calleeId: string, conversationId: string, offer: any): Promise<string> {
-    if (!callerId || !calleeId || !conversationId) throw new Error("شناسه‌های تماس نامعتبر است.");
-    try {
-        const callRef = push(ref(rtdb, 'calls'));
-        await set(callRef, {
-            callerId,
-            calleeId,
-            conversationId,
-            offer,
-            status: 'ringing',
-            createdAt: rtdbServerTimestamp(),
-        });
-        return callRef.key!;
-    } catch (error) {
-        console.error('Error creating call offer (RTDB):', error);
-        throw new Error('مشکلی در ایجاد تماس پیش آمد.');
-    }
-}
-
-export async function answerCall(callId: string, answer: any): Promise<void> {
-    if (!callId) return;
-    try {
-        const callRef = ref(rtdb, `calls/${callId}`);
-        await update(callRef, { answer, status: 'connected' });
-    } catch (error) {
-        console.error('Error answering call (RTDB):', error);
-        throw new Error('مشکلی در پاسخ به تماس پیش آمد.');
-    }
-}
-
-export async function addIceCandidate(callId: string, candidate: any, userType: 'caller' | 'callee'): Promise<void> {
-    if (!callId) return;
-    try {
-        const candidatesRef = ref(rtdb, `calls/${callId}/${userType}Candidates`);
-        await push(candidatesRef, candidate);
-    } catch (error: any) {
-        console.error(`Error adding ${userType} ICE candidate (RTDB):`, error);
-    }
-}
-
-export async function hangUp(callId: string): Promise<void> {
-    if (!callId) return;
-    try {
-        const callRef = ref(rtdb, `calls/${callId}`);
-        const callDoc = await get(callRef);
-        if (callDoc.exists()) {
-            await update(callRef, { status: 'ended' });
-            setTimeout(async () => {
-                await remove(callRef);
-            }, 10000); 
-        }
-    } catch (error: any) {
-        console.error('Error hanging up call (RTDB):', error);
-    }
+    
+    const userRef = doc(db, 'users', userId);
+    await updateDoc(userRef, {
+      ...profileData,
+      updatedAt: firestoreServerTimestamp(),
+    });
+    
+    revalidatePath('/profile');
+    return { success: true };
+  } catch (error) {
+    console.error('Error updating user profile:', error);
+    return { success: false, error: 'خطا در به‌روزرسانی پروفایل' };
+  }
 }

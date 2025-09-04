@@ -52,17 +52,15 @@ function ProfileRequestItem({ request, onJumpSuccess }: { request: RequestData, 
     };
 
     const isClickable = request.status === 'approved';
-    const Wrapper = isClickable ? Link : 'div';
-    const wrapperProps = isClickable ? { href: `/requests/${request.id}` } : {};
 
     return (
-        <Wrapper {...wrapperProps} className="block w-full">
+        <div className="block w-full">
             <div className={`p-3 rounded-lg border border-border/30 flex justify-between items-center ${isClickable ? 'hover:bg-muted/50 transition-colors cursor-pointer' : 'opacity-70'}`}>
                 <div className="flex-1 min-w-0">
                     <p className="font-semibold text-sm text-foreground truncate">{request.title}</p>
                     <div className="flex items-center gap-2 mt-1">
                         <p className="text-xs text-muted-foreground">{request.categoryPath || 'دسته‌بندی نشده'}</p>
-                        {request.jumps > 0 && (
+                        {request.jumps && request.jumps > 0 && (
                             <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-400 gap-1 text-xs">
                                 <Rocket className="h-3 w-3" />
                                 <span>{request.jumps} پرش</span>
@@ -73,20 +71,30 @@ function ProfileRequestItem({ request, onJumpSuccess }: { request: RequestData, 
                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                     {statusBadgeMap[request.status] || null} 
                     {request.status === 'approved' && (
-                         <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={handleJumpClick}
-                            disabled={isJumping}
-                            className="h-8 text-xs"
-                         >
-                             {isJumping ? <Loader2 className="h-4 w-4 animate-spin"/> : <Rocket className="h-4 w-4" />}
-                             <span className="hidden sm:inline-block mr-1">پرش</span>
-                         </Button>
+                         <>
+                           <Button
+                              asChild
+                              size="sm"
+                              variant="outline"
+                              className="h-8 text-xs"
+                           >
+                              <Link href={`/requests/${request.id}`}>مشاهده</Link>
+                           </Button>
+                           <Button
+                              onClick={handleJumpClick}
+                              size="sm"
+                              variant="outline"
+                              disabled={isJumping}
+                              className="h-8 text-xs"
+                           >
+                               {isJumping ? <Loader2 className="h-4 w-4 animate-spin"/> : <Rocket className="h-4 w-4" />}
+                               <span className="hidden sm:inline-block mr-1">پرش</span>
+                           </Button>
+                         </>
                     )}
                 </div>
             </div>
-        </Wrapper>
+        </div>
     );
 }
 
