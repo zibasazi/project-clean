@@ -1,0 +1,19 @@
+{
+    "folders": [
+        {
+            "name": "project-clean",
+            "path": "."
+        }
+    ],
+    "settings": {
+        "git.defaultCloneDirectory": ".",
+        "git.autoRepositoryDetection": true
+    },
+    "extensions": {
+        "recommendations": [
+            "ms-vscode.vscode-typescript-next",
+            "bradlc.vscode-tailwindcss",
+            "esbenp.prettier-vscode"
+        ]
+    }
+}
