@@ -3,12 +3,12 @@
 
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 import { auth } from '@/lib/firebase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-const BusinessPanelPage = () => {
+const BusinessPanelPageContent = () => {
   const { userProfile, loading } = useAuth();
   const router = useRouter();
 
@@ -39,6 +39,16 @@ const BusinessPanelPage = () => {
         </CardContent>
       </Card>
     </div>
+  );
+};
+
+const BusinessPanelPage = () => {
+  return (
+    <Suspense fallback={
+      <div className="flex h-screen items-center justify-center">در حال بارگذاری...</div>
+    }>
+      <BusinessPanelPageContent />
+    </Suspense>
   );
 };
 

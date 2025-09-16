@@ -12,8 +12,9 @@ import { City, decodeLocationParams, encodeLocationParams } from '@/lib/location
 import { useRouter, useSearchParams } from 'next/navigation';
 import { citiesToUrlParam } from '@/lib/url-params';
 import { cookieManager } from '@/lib/cookie-manager';
+import { Suspense } from 'react';
 
-export function LocationSelector({ children }: { children: React.ReactNode }) {
+function LocationSelectorContent({ children }: { children: React.ReactNode }) {
   const { filters, setFilters } = useFilters();
   const { toast } = useToast();
   const router = useRouter();
@@ -112,5 +113,13 @@ export function LocationSelector({ children }: { children: React.ReactNode }) {
         description="شهرهای مورد نظر خود را انتخاب کنید"
       />
     </>
+  );
+}
+
+export function LocationSelector({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <LocationSelectorContent>{children}</LocationSelectorContent>
+    </Suspense>
   );
 }

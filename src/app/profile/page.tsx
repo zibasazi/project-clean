@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, User, Package, Rocket, Shield, Edit, AtSign, Loader2, Bookmark, Briefcase } from 'lucide-react';
@@ -123,7 +123,7 @@ function RequestList({ title, icon: Icon, requests, loading, emptyMessage, ctaTe
 
 
 // Main component for the entire profile page
-export default function ProfilePage() {
+function ProfilePageContent() {
     const { toast } = useToast();
     const router = useRouter();
     const { userProfile, loading: authLoading } = useAuth();
@@ -345,5 +345,18 @@ export default function ProfilePage() {
             onSuccess={fetchAllUserData}
         />
         </>
+    );
+}
+
+// Wrapper component with Suspense
+export default function ProfilePage() {
+    return (
+        <Suspense fallback={
+            <div className="flex h-screen w-full items-center justify-center bg-muted/20">
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+            </div>
+        }>
+            <ProfilePageContent />
+        </Suspense>
     );
 }

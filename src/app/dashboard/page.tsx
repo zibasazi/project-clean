@@ -3,12 +3,12 @@
 
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 
-const DashboardPage = () => {
+const DashboardPageContent = () => {
   const { user, userProfile, loading } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -62,6 +62,16 @@ const DashboardPage = () => {
         </CardContent>
       </Card>
     </div>
+  );
+};
+
+const DashboardPage = () => {
+  return (
+    <Suspense fallback={
+      <div className="flex h-screen items-center justify-center">در حال بارگذاری...</div>
+    }>
+      <DashboardPageContent />
+    </Suspense>
   );
 };
 
