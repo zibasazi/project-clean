@@ -1,0 +1,319 @@
+
+'use client';
+
+import * as React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ChevronLeft, Dot, ArrowRight } from 'lucide-react';
+import type { Category } from '@/lib/constants';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from './ui/button';
+import { cn } from '@/lib/utils';
+import { Separator } from './ui/separator';
+import { SheetTitle } from './ui/sheet';
+
+interface CategorySelectorProps {
+  isDesktop: boolean;
+  nestedCategories: Category[];
+  onClose: () => void;
+  onSelect: (category: Category) => void;
+  getIcon: (slug: string) => React.ElementType;
+}
+
+const DesktopView = ({
+    nestedCategories,
+    onClose,
+    onSelect,
+    getIcon,
+}: Omit<CategorySelectorProps, 'isDesktop'>) => {
+    const [activeCol1, setActiveCol1] = React.useState<Category | null>(null);
+    const [activeCol2, setActiveCol2] = React.useState<Category | null>(null);
+
+    React.useEffect(() => {
+        if(nestedCategories.length > 0 && !activeCol1) {
+            setActiveCol1(nestedCategories[0]);
+        }
+    }, [nestedCategories, activeCol1]);
+
+    const col2Categories = activeCol1?.subCategories || [];
+    const col3Categories = activeCol2?.subCategories || [];
+    
+    const handleItemClick = (category: Category) => {
+        onSelect(category);
+        onClose();
+    }
+
+    const MenuItem = ({ category, onHover, onClick, isActive, hasSub }: {
+        category: Category,
+        onHover: () => void,
+        onClick: (cat: Category) => void,
+        isActive: boolean,
+        hasSub: boolean,
+    }) => {
+        const Icon = getIcon(category.value) || Dot;
+        
+        return (
+            <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onClick(category)}
+                onMouseEnter={onHover}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick(category)}
+                className={cn(
+                    "flex w-full items-center justify-between h-10 px-3 rounded-md cursor-pointer",
+                    isActive ? "bg-muted font-semibold" : "hover:bg-muted/50"
+                )}
+            >
+                <div className="flex items-center gap-3 overflow-hidden">
+                    <Icon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                    <span className="truncate">{category.name}</span>
+                </div>
+                {hasSub && <ChevronLeft className="h-4 w-4 flex-shrink-0" />}
+            </div>
+        );
+    };
+
+    return (
+        <div className="flex h-[450px]" onMouseLeave={() => setActiveCol2(null)}>
+            {/* Column 1 */}
+            <div className="w-1/3 border-l">
+                <ScrollArea className="h-full p-2">
+                    {nestedCategories.map(cat => (
+                        <MenuItem
+                            key={cat.id}
+                            category={cat}
+                            onHover={() => {
+                                setActiveCol1(cat);
+                                setActiveCol2(null);
+                            }}
+                            onClick={() => handleItemClick(cat)}
+                            isActive={activeCol1?.id === cat.id}
+                            hasSub={!!cat.subCategories && cat.subCategories.length > 0}
+                        />
+                    ))}
+                </ScrollArea>
+            </div>
+            {/* Column 2 */}
+            <div className="w-1/3 border-l">
+                <AnimatePresence>
+                {activeCol1 && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.2 }}
+                        className="h-full"
+                    >
+                         <ScrollArea className="h-full p-2">
+                             <div
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => handleItemClick(activeCol1)}
+                                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleItemClick(activeCol1)}
+                                className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
+                            >
+                                همه موارد {activeCol1.name}
+                            </div>
+                            <Separator className="my-1" />
+                             {col2Categories.map(cat => (
+                                <MenuItem
+                                    key={cat.id}
+                                    category={cat}
+                                    onHover={() => setActiveCol2(cat)}
+                                    onClick={() => handleItemClick(cat)}
+                                    isActive={activeCol2?.id === cat.id}
+                                    hasSub={!!cat.subCategories && cat.subCategories.length > 0}
+                                />
+                             ))}
+                        </ScrollArea>
+                    </motion.div>
+                )}
+                </AnimatePresence>
+            </div>
+            {/* Column 3 */}
+            <div className="w-1/3">
+                 <AnimatePresence>
+                    {activeCol2 && (
+                       <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.2 }}
+                            className="h-full"
+                        >
+                             <ScrollArea className="h-full p-2">
+                                <div
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => handleItemClick(activeCol2)}
+                                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleItemClick(activeCol2)}
+                                    className="flex w-full items-center justify-start text-right h-10 px-3 font-semibold rounded-md cursor-pointer hover:bg-muted/50"
+                                >
+                                    همه موارد {activeCol2.name}
+                                </div>
+                                <Separator className="my-1" />
+                                {col3Categories.map(cat => (
+                                    <MenuItem
+                                        key={cat.id}
+                                        category={cat}
+                                        onHover={() => {}}
+                                        onClick={() => handleItemClick(cat)}
+                                        isActive={false}
+                                        hasSub={!!cat.subCategories && cat.subCategories.length > 0}
+                                    />
+                                ))}
+                            </ScrollArea>
+                       </motion.div>
+                    )}
+                 </AnimatePresence>
+            </div>
+        </div>
+    );
+};
+
+const MobileView = ({
+  nestedCategories,
+  onClose,
+  onSelect,
+  getIcon,
+}: Omit<CategorySelectorProps, 'isDesktop'>) => {
+    const [history, setHistory] = React.useState<Category[][]>([nestedCategories]);
+    const [direction, setDirection] = React.useState(1); // 1 for forward, -1 for back
+    
+    const currentLevel = history[history.length - 1];
+    
+    const findParentCategory = (levels: Category[][]): Category | null => {
+        if (levels.length <= 1) return null;
+        const currentItems = levels[levels.length - 1];
+        if (!currentItems || currentItems.length === 0) return null;
+        
+        const parentValue = currentItems[0].parent;
+        if (!parentValue) return null;
+
+        const previousLevel = levels[levels.length - 2];
+        return previousLevel.find(cat => cat.value === parentValue) || null;
+    };
+    
+    const parentCategory = findParentCategory(history);
+    const parentCategoryName = parentCategory ? parentCategory.name : "همه دسته‌بندی‌ها";
+
+    const handleSelect = (category: Category) => {
+        if (category.subCategories && category.subCategories.length > 0) {
+            setDirection(1);
+            setHistory(prev => [...prev, category.subCategories!]);
+        } else {
+            onSelect(category);
+            onClose();
+        }
+    }
+
+    const handleBack = () => {
+        if(history.length > 1) {
+            setDirection(-1);
+            setHistory(prev => prev.slice(0, -1));
+        } else {
+            onClose();
+        }
+    }
+    
+    const handleSelectAll = () => {
+        if(parentCategory){
+            onSelect(parentCategory); 
+            onClose();
+        }
+    };
+
+    const slideVariants = {
+        enter: (direction: number) => ({
+            x: direction > 0 ? '100%' : '-100%',
+            opacity: 0,
+        }),
+        center: {
+            x: 0,
+            opacity: 1,
+        },
+        exit: (direction: number) => ({
+            x: direction < 0 ? '100%' : '-100%',
+            opacity: 0,
+        }),
+    };
+
+    return (
+        <div className="flex h-full flex-col">
+            <header className="flex items-center p-4 border-b">
+                <Button variant="ghost" size="icon" onClick={handleBack} className="flex-shrink-0">
+                    <ArrowRight className="w-5 h-5" />
+                </Button>
+                <div className="flex-grow text-center">
+                   <SheetTitle>{parentCategoryName}</SheetTitle>
+                </div>
+                <div className="w-10 flex-shrink-0"></div>
+            </header>
+            <div className="relative flex-1 overflow-hidden">
+                <AnimatePresence initial={false} custom={direction}>
+                    <motion.div
+                        key={history.length}
+                        custom={direction}
+                        variants={slideVariants}
+                        initial="enter"
+                        animate="center"
+                        exit="exit"
+                        transition={{ type: "tween", ease: "easeInOut", duration: 0.3 }}
+                        className="absolute inset-0"
+                    >
+                         <ScrollArea className="h-full">
+                            <div className="p-2 space-y-1">
+                                {history.length > 1 && (
+                                    <>
+                                        <div
+                                            role="button"
+                                            tabIndex={0}
+                                            className="flex w-full items-center text-right h-12 px-3 text-base rounded-md cursor-pointer hover:bg-muted/50"
+                                            onClick={handleSelectAll}
+                                            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelectAll()}
+                                        >
+                                            همه موارد {parentCategoryName}
+                                        </div>
+                                        <Separator />
+                                    </>
+                                )}
+                                {currentLevel.map(cat => {
+                                    const Icon = getIcon(cat.value) || Dot;
+                                    const hasSub = !!cat.subCategories && cat.subCategories.length > 0;
+                                    return (
+                                         <div
+                                            key={cat.id}
+                                            role="button"
+                                            tabIndex={0}
+                                            className="flex w-full items-center justify-between h-12 px-3 text-base rounded-md cursor-pointer hover:bg-muted/50"
+                                            onClick={() => handleSelect(cat)}
+                                            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelect(cat)}
+                                        >
+                                            <div className="flex items-center gap-3 overflow-hidden">
+                                                <Icon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                                                <span className="truncate">{cat.name}</span>
+                                            </div>
+                                            {hasSub && <ChevronLeft className="h-5 w-5 flex-shrink-0" />}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </ScrollArea>
+                    </motion.div>
+                </AnimatePresence>
+            </div>
+        </div>
+    );
+}
+
+export function CategorySelector({
+  isDesktop,
+  nestedCategories,
+  onSelect,
+  onClose,
+  getIcon,
+}: CategorySelectorProps) {
+
+  if (isDesktop) {
+    return <DesktopView nestedCategories={nestedCategories} onSelect={onSelect} onClose={onClose} getIcon={getIcon} />
+  }
+
+  return <MobileView nestedCategories={nestedCategories} onSelect={onSelect} onClose={onClose} getIcon={getIcon} />
+}

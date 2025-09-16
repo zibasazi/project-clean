@@ -1,0 +1,56 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Allow public read access to requests, categories, and locations
+    match /requests/{requestId} {
+      allow read: if true;
+      // Write access is handled by server actions with admin privileges
+      allow write: if false; 
+    }
+    
+    match /categories/{categoryId} {
+        allow read: if true;
+        allow write: if false;
+    }
+
+    match /locations/{locationId} {
+        allow read: if true;
+        allow write: if false;
+    }
+    
+    match /businesses/{businessId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Secure user-specific data
+    match /users/{userId} {
+      allow read: if request.auth != null; // Any authenticated user can read public profiles
+      allow write: if request.auth != null && request.auth.uid == userId; // Only the user can write to their own profile
+      
+      // Bookmarks are private to the user
+      match /bookmarks/{requestId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+    
+    match /reports/{reportId} {
+        // Only authenticated users can create reports
+        allow create: if request.auth != null;
+        allow read, update, delete: if false; // Managed by admin
+    }
+    
+    match /notification_subscriptions/{subscriptionId} {
+        allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+        allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+        allow update: if false;
+    }
+    
+    match /settings/{docId} {
+        allow read: if true; // Theme settings can be public
+        allow write: if false; // Managed by admin
+    }
+  }
+}

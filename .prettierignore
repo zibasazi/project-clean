@@ -1,0 +1,16 @@
+node_modules/
+.next/
+dist/
+build/
+*.min.js
+*.min.css
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+.env*
+public/
+coverage/
+.nyc_output/
+*.log
+*.tsbuildinfo
+

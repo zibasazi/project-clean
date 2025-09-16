@@ -1,0 +1,100 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserRole() in ['admin', 'super-admin'];
+    }
+
+    // --- Collections Rules ---
+
+    // Collection: users
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if (isSignedIn() && isOwner(userId)) || isAdmin();
+
+      match /bookmarks/{requestId} {
+        allow read, write, delete: if isSignedIn() && isOwner(userId);
+      }
+    }
+
+    // Collection: requests
+    match /requests/{requestId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+    }
+    
+    // Collection: businesses
+    match /businesses/{businessId} {
+      allow read: if resource.data.status == 'approved' || (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow list: if true; // Queries must be filtered by status on the client.
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+    }
+
+    // Collection: conversations
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds; // This was the key fix
+      allow create: if isSignedIn() && request.auth.uid in request.resource.data.participantIds;
+      allow update: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        allow write: if isSignedIn() && request.auth.uid == request.resource.data.senderId;
+      }
+    }
+
+    // Collection: reports
+    match /reports/{reportId} {
+      allow create: if isSignedIn();
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Read-only for users, Writable for admins
+    match /categories/{doc=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /locations/{doc=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+     match /settings/{doc=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Collection: pushTokens
+    match /pushTokens/{userId} {
+      allow write: if isSignedIn() && isOwner(userId);
+    }
+
+    // Collection: calls
+    match /calls/{callId} {
+      allow create: if isSignedIn();
+      allow read, update: if isSignedIn() && (request.auth.uid == resource.data.callerId || request.auth.uid == resource.data.calleeId);
+
+      match /{candidatesCollection}/{candidateId} {
+        allow create: if isSignedIn();
+      }
+    }
+  }
+}

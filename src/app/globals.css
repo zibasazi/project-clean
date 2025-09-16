@@ -1,0 +1,190 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 208 100% 97%; /* PRD: Light Gray #F0F8FF */
+    --foreground: 222 43% 11%; /* PRD Derived: Dark Slate Blue #101626 */
+
+    /* For Glasmorphism, card background is semi-transparent white */
+    --card-rgb: 255 255 255; /* Pure White */
+    --card: hsla(0 0% 100% / 0.95); /* Increased opacity for readability */
+    --card-foreground: 222 43% 11%; /* Same as main foreground */
+
+    /* For Glasmorphism, popover background is semi-transparent */
+    --popover-rgb: 240 248 255; /* Base color like background, but with alpha */
+    --popover: hsla(208 100% 97% / 0.98); /* Increased opacity for readability */
+    --popover-foreground: 222 43% 11%;
+
+    --primary: 220 79% 66%; /* PRD: Muted Blue #6495ED */
+    --primary-foreground: 0 0% 100%; /* White */
+
+    --secondary: 208 60% 90%; /* Lighter shade of muted blue/gray */
+    --secondary-foreground: 222 43% 11%;
+
+    --muted: 208 60% 94%; /* Even lighter for muted elements */
+    --muted-foreground: 210 30% 40%; 
+
+    --accent: 208 60% 90%; /* Using secondary color */
+    --accent-foreground: 222 43% 11%; /* Using secondary foreground */
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 208 25% 80%; /* Made border more defined for contrast */
+    --input: 208 30% 88%; 
+    --ring: 220 79% 66%; /* Primary color for focus rings */
+
+    --chart-1: 12 76% 61%;
+    --chart-2: 173 58% 39%;
+    --chart-3: 197 37% 24%;
+    --chart-4: 43 74% 66%;
+    --chart-5: 27 87% 67%;
+    --radius: 0.5rem;
+
+    --sidebar-background: 208 60% 92%; 
+    --sidebar-foreground: 210 40% 15%;
+    --sidebar-primary: 220 79% 60%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 208 80% 88%;
+    --sidebar-accent-foreground: 210 40% 10%;
+    --sidebar-border: 208 30% 80%;
+    --sidebar-ring: 220 79% 66%;
+    
+    --component-inactive-color: hsl(var(--muted-foreground));
+    --component-bg: hsl(var(--card));
+    --component-shadow: hsl(var(--border));
+    --component-active-bg: hsl(var(--secondary));
+    --component-line-inactive-color: hsl(var(--border));
+    --component-active-color-default: hsl(var(--accent-foreground));
+  }
+
+  .dark {
+    --background: 210 20% 10%; /* PRD Dark: Darker background */
+    --foreground: 208 100% 97%; /* PRD Dark: Light text */
+
+    /* For Glasmorphism in dark mode */
+    --card-rgb: 30 35 46; /* Base for HSL(210 20% 14%) */
+    --card: hsla(210 20% 14% / 0.85); /* Dark semi-transparent card with more transparency */
+    --card-foreground: 208 100% 97%;
+
+    --popover-rgb: 20 23 30; /* Base for HSL(210 20% 10%) */
+    --popover: hsla(210 20% 10% / 0.85); /* Dark semi-transparent popover with more transparency */
+    --popover-foreground: 208 100% 97%;
+
+    --primary: 220 79% 66%; /* PRD Dark: Muted Blue */
+    --primary-foreground: 0 0% 100%; /* White, good contrast on the blue */
+
+    --secondary: 210 20% 20%;
+    --secondary-foreground: 208 100% 97%;
+
+    --muted: 210 20% 18%; 
+    --muted-foreground: 208 60% 70%;
+
+    --accent: 210 20% 20%;
+    --accent-foreground: 208 100% 97%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 210 20% 25%; 
+    --input: 210 20% 22%; 
+    --ring: 220 79% 70%; /* Lighter primary for focus rings */
+
+    --chart-1: 220 70% 50%;
+    --chart-2: 160 60% 45%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
+
+    --sidebar-background: 210 20% 12%;
+    --sidebar-foreground: 208 100% 95%;
+    --sidebar-primary: 220 79% 60%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 20% 20%;
+    --sidebar-accent-foreground: 208 100% 97%;
+    --sidebar-border: 210 20% 25%;
+    --sidebar-ring: 220 79% 66%;
+    
+    --component-inactive-color: hsl(var(--muted-foreground));
+    --component-bg: var(--card);
+    --component-shadow: hsl(var(--border));
+    --component-active-bg: hsl(var(--secondary));
+    --component-line-inactive-color: hsl(var(--muted-foreground));
+    --component-active-color-default: hsl(var(--accent-foreground));
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    @apply leading-relaxed tracking-wide font-body; 
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-headline;
+  }
+}
+
+@layer utilities {
+  @keyframes iconBounce {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    20% {
+      transform: translateY(-0.3em);
+    }
+    40% {
+      transform: translateY(0);
+    }
+    60% {
+      transform: translateY(-0.1em);
+    }
+    80% {
+      transform: translateY(0);
+    }
+  }
+
+  .menu {
+    @apply flex items-center justify-center p-2 backdrop-blur-lg border shadow-lg bg-background/80 border-border rounded-full;
+  }
+  .menu__item {
+    @apply relative flex items-center cursor-pointer bg-transparent border-none rounded-full p-3 transition-colors duration-300 ease-in-out;
+    color: var(--component-inactive-color);
+  }
+  .menu__item.active {
+    color: var(--component-active-color, var(--component-active-color-default));
+  }
+  .menu__item.active .menu__icon {
+    animation: iconBounce 0.6s ease;
+  }
+  .menu__item::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 3px;
+    background-color: var(--component-line-inactive-color);
+    transition: width 0.4s ease;
+    border-radius: 2px;
+  }
+  .menu__item.active::after {
+    width: var(--lineWidth);
+    background-color: var(--component-active-color, var(--component-active-color-default));
+  }
+  .menu__icon {
+    @apply flex items-center justify-center flex-shrink-0 z-10;
+  }
+  .menu__icon .icon {
+    @apply w-6 h-6;
+  }
+  .menu__text {
+    @apply font-semibold text-sm whitespace-nowrap transition-all duration-300 ease-in-out;
+  }
+}

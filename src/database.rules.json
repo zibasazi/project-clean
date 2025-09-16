@@ -1,0 +1,71 @@
+
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "userConversations": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "$conversationId": {
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "conversations": {
+      "$conversationId": {
+        ".read": "data.child('participantIds').child(auth.uid).exists()",
+        // Allow write if the user is authenticated and is creating the conversation with themselves as a participant
+        ".write": "auth != null && newData.child('participantIds').child(auth.uid).exists()",
+        ".indexOn": "updatedAt",
+        "participantIds": {
+            "$uid": {
+                // A user can only add themselves or remove themselves (or be added by another valid participant)
+                ".validate": "newData.val() === true || newData.val() === null"
+            }
+        },
+        "unreadCount": {
+          "$uid": {
+            // A user can update their own unread count, or another user in the chat can increment it
+            ".write": "auth != null && (auth.uid === $uid || root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists())"
+          }
+        },
+        "lastMessage": {
+           // Any participant can update the last message
+           ".write": "auth != null && data.parent().child('participantIds').child(auth.uid).exists()"
+        }
+      }
+    },
+    "messages": {
+      "$conversationId": {
+        ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+        ".indexOn": "timestamp",
+        "$messageId": {
+          ".write": "newData.child('senderId').val() === auth.uid",
+          ".validate": "newData.hasChildren(['senderId', 'timestamp', 'type'])"
+        }
+      }
+    },
+    "typingStatus": {
+      "$conversationId": {
+        ".read": "root.child('conversations/' + $conversationId + '/participantIds/' + auth.uid).exists()",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "calls": {
+      "$callId": {
+        ".read": "auth != null && (data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)",
+        ".write": "auth != null && (!data.exists() || data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)",
+        ".indexOn": "calleeId"
+      }
+    }
+  }
+}
+
+    

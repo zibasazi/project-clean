@@ -1,0 +1,26 @@
+
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default rules: Deny all reads and writes
+    // match /{allPaths=**} {
+    //   allow read, write: if false;
+    // }
+
+    // Allow public read access to all files
+    match /{allPaths=**} {
+      allow read;
+    }
+
+    // Allow write access only for authenticated users
+    // and for files smaller than 5MB.
+    // We can add more specific path-based rules later, e.g.,
+    // match /users/{userId}/{allPaths=**} {
+    //   allow write: if request.auth != null && request.auth.uid == userId;
+    // }
+    match /{allPaths=**} {
+      allow write: if request.auth != null && request.resource.size < 5 * 1024 * 1024;
+    }
+  }
+}
