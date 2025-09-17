@@ -1,8 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { Button } from '@/components/ui/button';
+import { ButtonColorful as Button } from '@/components/ui/button-colorful';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { UserCircle, User as UserIcon, Settings, LogOut, User } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -17,9 +18,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   LayoutDashboard,
-  LogOut,
-  User,
-  Settings,
   Bell,
   Star,
   HelpCircle,
@@ -130,15 +128,13 @@ export function UserMenu({
 
   if (!userProfile) {
     return (
-      <Button
-        variant={variant}
-        size={size}
-        onClick={openAuthModal}
-        className={cn('gap-2', className)}
-      >
-        <User className={iconSizes[size]} />
-        {showLabel && !isMobile && 'ورود'}
-      </Button>
+        <Button
+          onClick={openAuthModal}
+          className={cn('gap-2', className)}
+          aria-label="ورود یا ثبت‌نام"
+        >
+          <UserCircle className={iconSizes[size]} />
+        </Button>
     );
   }
 
@@ -148,8 +144,6 @@ export function UserMenu({
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
       <DropdownMenuTrigger asChild>
         <Button
-          variant={variant}
-          size={size}
           className={cn(
             'gap-2 p-0 h-auto bg-transparent hover:bg-muted/50',
             className
@@ -157,14 +151,17 @@ export function UserMenu({
         >
           <div className="flex items-center gap-2">
             <Avatar className={cn(sizeClasses[size])}>
-              <AvatarImage src={userProfile.avatar} alt={userProfile.name} />
-              <AvatarFallback className="bg-primary/10 text-primary">
-                {userProfile.name?.charAt(0) || 'U'}
-              </AvatarFallback>
+              {userProfile.photoURL ? (
+                <AvatarImage src={userProfile.photoURL} alt={userProfile.displayName || userProfile.username} />
+              ) : (
+                <AvatarFallback className="bg-primary/10 text-primary">
+                  <UserCircle className={iconSizes[size]} />
+                </AvatarFallback>
+              )}
             </Avatar>
             {showLabel && !isMobile && (
               <div className="flex flex-col items-start">
-                <span className="text-sm font-medium">{userProfile.name}</span>
+                <span className="text-sm font-medium">{userProfile.displayName || userProfile.username}</span>
                 <div className="flex items-center gap-1">
                   <RoleIcon className={cn('h-3 w-3', getRoleColor(userProfile.role))} />
                   <span className={cn('text-xs', getRoleColor(userProfile.role))}>
@@ -187,14 +184,17 @@ export function UserMenu({
         <DropdownMenuLabel className="p-3">
           <div className="flex items-center gap-3">
             <Avatar className="h-12 w-12">
-              <AvatarImage src={userProfile.avatar} alt={userProfile.name} />
-              <AvatarFallback className="bg-primary/10 text-primary text-lg">
-                {userProfile.name?.charAt(0) || 'U'}
-              </AvatarFallback>
+              {userProfile.photoURL ? (
+                <AvatarImage src={userProfile.photoURL} alt={userProfile.displayName || userProfile.username} />
+              ) : (
+                <AvatarFallback className="bg-primary/10 text-primary text-lg">
+                  <UserCircle className="h-6 w-6" />
+                </AvatarFallback>
+              )}
             </Avatar>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <h4 className="font-semibold truncate">{userProfile.name}</h4>
+                <h4 className="font-semibold truncate">{userProfile.displayName || userProfile.username}</h4>
                 <Badge variant="secondary" className="text-xs">
                   <RoleIcon className="h-3 w-3 me-1" />
                   {getRoleLabel(userProfile.role)}
@@ -203,16 +203,27 @@ export function UserMenu({
               <p className="text-sm text-muted-foreground truncate">
                 {userProfile.email}
               </p>
-              {userProfile.phone && (
+              {userProfile.phoneNumber && (
                 <p className="text-xs text-muted-foreground flex items-center gap-1">
                   <Phone className="h-3 w-3" />
-                  {userProfile.phone}
+                  {userProfile.phoneNumber}
                 </p>
               )}
             </div>
           </div>
         </DropdownMenuLabel>
 
+            {showLabel && !isMobile && (
+              <div className="flex flex-col items-start">
+                <span className="text-sm font-medium">{userProfile.displayName || userProfile.username}</span>
+                <div className="flex items-center gap-1">
+                  <RoleIcon className={cn('h-3 w-3', getRoleColor(userProfile.role))} />
+                  <span className={cn('text-xs', getRoleColor(userProfile.role))}>
+                    {getRoleLabel(userProfile.role)}
+                  </span>
+                </div>
+              </div>
+            )}
         <DropdownMenuSeparator />
 
         {/* Quick Actions */}
@@ -246,16 +257,16 @@ export function UserMenu({
           <DropdownMenuLabel className="text-xs font-medium text-muted-foreground px-2 py-1">
             حساب کاربری
           </DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => handleNavigation('/profile')}>
-            <User className="me-2 h-4 w-4" />
-            پروفایل
-            <DropdownMenuShortcut>P</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => handleNavigation('/dashboard')}>
-            <LayoutDashboard className="me-2 h-4 w-4" />
-            داشبورد
-            <DropdownMenuShortcut>D</DropdownMenuShortcut>
-          </DropdownMenuItem>
+           <DropdownMenuItem onClick={() => handleNavigation('/profile')}>
+             <UserIcon className="me-2 h-4 w-4" />
+             پروفایل
+             <DropdownMenuShortcut>P</DropdownMenuShortcut>
+           </DropdownMenuItem>
+           <DropdownMenuItem onClick={() => handleNavigation('/admin/dashboard')}>
+             <LayoutDashboard className="me-2 h-4 w-4" />
+             پنل مدیریت
+             <DropdownMenuShortcut>A</DropdownMenuShortcut>
+           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => handleNavigation('/favorites')}>
             <Star className="me-2 h-4 w-4" />
             علاقه‌مندی‌ها
@@ -273,7 +284,6 @@ export function UserMenu({
 
         <DropdownMenuSeparator />
 
-        {/* Communication */}
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-xs font-medium text-muted-foreground px-2 py-1">
             ارتباطات
@@ -340,24 +350,21 @@ export function UserMenuCompact({ className }: { className?: string }) {
 
   if (!userProfile) {
     return (
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={openAuthModal}
-        className={cn('h-8 w-8 p-0', className)}
-      >
-        <User className="h-4 w-4" />
-        <span className="sr-only">ورود</span>
-      </Button>
+       <Button
+         onClick={openAuthModal}
+         className={cn('h-8 w-8 p-0', className)}
+       >
+         <UserIcon className="h-4 w-4" />
+         <span className="sr-only">ورود</span>
+       </Button>
     );
   }
 
   return (
-    <UserMenu 
-      showLabel={false}
-      size="sm"
-      variant="ghost"
-      className={cn('h-8 w-8 p-0', className)}
-    />
+     <UserMenu 
+       showLabel={false}
+       size="sm"
+       className={cn('h-8 w-8 p-0', className)}
+     />
   );
 }

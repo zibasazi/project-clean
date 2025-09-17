@@ -121,7 +121,7 @@ export const WireframeMain: React.FC<WireframeLayoutProps> = ({
 };
 
 // Wireframe Sidebar Component
-export const WireframeSidebar: React.FC<WireframeLayoutProps> => ({
+export const WireframeSidebar: React.FC<WireframeLayoutProps> = ({
   children,
   padding = 'lg',
   margin = 'md',

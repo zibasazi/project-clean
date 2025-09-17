@@ -152,7 +152,7 @@ function ToastItem({ toast }: ToastItemProps) {
   return (
     <SlideIn
       direction="right"
-      className={cn(
+    className={cn(
         'relative p-4 rounded-lg border shadow-lg backdrop-blur-sm',
         'transform transition-all duration-300 ease-out',
         isVisible ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0',
@@ -298,13 +298,13 @@ export function ToastComponent({ toast, onDismiss, className }: ToastComponentPr
 
   return (
     <FadeIn
-      className={cn(
+    className={cn(
         'relative p-4 rounded-lg border shadow-lg backdrop-blur-sm',
         'transform transition-all duration-300 ease-out',
         isVisible ? 'opacity-100' : 'opacity-0',
         getBackgroundColor(),
-        className
-      )}
+      className
+    )}
     >
       <div className="flex items-start space-x-3">
         <div className="flex-shrink-0">

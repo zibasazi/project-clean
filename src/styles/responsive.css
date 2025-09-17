@@ -1,0 +1,253 @@
+/* سیستم ریسپانسیو برای تمام سایت */
+
+/* تنظیمات عمومی برای دسترسی‌پذیری */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  line-height: 1.6;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif, 'Vazir', 'Tanha';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* تنظیمات فوکوس برای دسترسی‌پذیری */
+*:focus {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* تنظیمات دکمه‌ها */
+button, [role="button"] {
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+button:disabled, [role="button"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* تنظیمات لینک‌ها */
+a {
+  color: #3b82f6;
+  text-decoration: none;
+  transition: color 0.2s ease-in-out;
+}
+
+a:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+a:focus {
+  text-decoration: underline;
+}
+
+/* تنظیمات فرم‌ها */
+input, textarea, select {
+  font-size: 16px; /* جلوگیری از زوم در iOS */
+  transition: all 0.2s ease-in-out;
+}
+
+input:focus, textarea:focus, select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* تنظیمات ریسپانسیو برای موبایل */
+@media (max-width: 640px) {
+  /* تنظیمات عمومی موبایل */
+  body {
+    font-size: 14px;
+  }
+  
+  h1 {
+    font-size: 1.8rem;
+  }
+  
+  h2 {
+    font-size: 1.5rem;
+  }
+  
+  h3 {
+    font-size: 1.3rem;
+  }
+  
+  /* تنظیمات دکمه‌ها در موبایل */
+  button, [role="button"] {
+    min-height: 44px; /* حداقل اندازه برای لمس راحت */
+    min-width: 44px;
+    padding: 0.75rem 1rem;
+  }
+  
+  /* تنظیمات فرم‌ها در موبایل */
+  input, textarea, select {
+    min-height: 44px;
+    padding: 0.75rem;
+    font-size: 16px;
+  }
+  
+  /* تنظیمات جدول‌ها در موبایل */
+  .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  table {
+    min-width: 600px;
+  }
+  
+  /* تنظیمات کارت‌ها در موبایل */
+  .card {
+    margin: 0.5rem;
+    padding: 1rem;
+  }
+  
+  /* تنظیمات navigation در موبایل */
+  .nav-mobile {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: white;
+    border-top: 1px solid #e5e7eb;
+    padding: 0.5rem;
+    z-index: 50;
+  }
+  
+  .nav-mobile button {
+    flex: 1;
+    padding: 0.5rem;
+    text-align: center;
+    border: none;
+    background: transparent;
+  }
+}
+
+/* تنظیمات ریسپانسیو برای تبلت */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .container {
+    padding: 0 2rem;
+  }
+  
+  /* تنظیمات گرید در تبلت */
+  .grid-tablet-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .grid-tablet-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* تنظیمات ریسپانسیو برای دسکتاپ */
+@media (min-width: 1025px) {
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 2rem;
+  }
+}
+
+/* تنظیمات برای حالت dark mode */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+  }
+}
+
+/* تنظیمات برای کاهش حرکات */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* تنظیمات برای افزایش کنتراست */
+@media (prefers-contrast: high) {
+  button, [role="button"] {
+    border: 2px solid;
+  }
+  
+  input, textarea, select {
+    border: 2px solid;
+  }
+}
+
+/* کلاس‌های کمکی برای دسترسی‌پذیری */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  top: -40px;
+  left: 6px;
+  background: #000;
+  color: #fff;
+  padding: 8px;
+  text-decoration: none;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  top: 6px;
+}
+
+/* تنظیمات برای جلوگیری از تداخل */
+.no-overlap {
+  margin: 0.25rem;
+  z-index: auto;
+}
+
+.no-overlap:hover,
+.no-overlap:focus {
+  z-index: 10;
+}
+
+/* تنظیمات برای spacing مناسب */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* تنظیمات برای متن قابل خواندن */
+.readable-text {
+  line-height: 1.5;
+  letter-spacing: 0.025em;
+}
+
+/* تنظیمات برای کنتراست رنگ */
+.high-contrast {
+  background-color: #000;
+  color: #fff;
+  border: 2px solid #fff;
+}
+
+.high-contrast:hover {
+  background-color: #fff;
+  color: #000;
+  border: 2px solid #000;
+}

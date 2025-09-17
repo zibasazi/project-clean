@@ -253,10 +253,10 @@ export default function UsersManagementPage() {
         type: 'error',
         title: 'خطا در عملیات',
         message: 'مشکلی در انجام عملیات پیش آمد'
-      });
+        });
     }
   };
-
+  
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('fa-IR', {
       year: 'numeric',

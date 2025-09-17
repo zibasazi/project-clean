@@ -26,6 +26,7 @@ import {
   Lock,
   MapPin
 } from 'lucide-react';
+import { ButtonColorful } from '@/components/ui/button-colorful';
 
 // Form Input Variants
 type InputVariant = 'default' | 'filled' | 'outlined' | 'minimal';
@@ -56,6 +57,47 @@ interface WireframeInputProps extends WireframeProps {
   label?: string;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
+  className?: string;
+}
+
+interface WireframeTextareaProps extends WireframeProps {
+  placeholder?: string;
+  value?: string;
+  onChange?: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  onBlur?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
+  onFocus?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
+  variant?: InputVariant;
+  size?: InputSize;
+  isDisabled?: boolean;
+  isReadOnly?: boolean;
+  isRequired?: boolean;
+  error?: string;
+  helperText?: string;
+  label?: string;
+  rows?: number;
+  resize?: 'none' | 'vertical' | 'horizontal' | 'both';
+  padding?: string;
+  margin?: string;
+  className?: string;
+}
+
+interface WireframeSelectProps extends WireframeProps {
+  options: Array<{ value: string; label: string; disabled?: boolean }>;
+  placeholder?: string;
+  value?: string;
+  onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  onBlur?: (e: React.FocusEvent<HTMLSelectElement>) => void;
+  onFocus?: (e: React.FocusEvent<HTMLSelectElement>) => void;
+  variant?: InputVariant;
+  size?: InputSize;
+  isDisabled?: boolean;
+  isReadOnly?: boolean;
+  isRequired?: boolean;
+  error?: string;
+  helperText?: string;
+  label?: string;
+  padding?: string;
+  margin?: string;
   className?: string;
 }
 
@@ -109,13 +151,7 @@ export const WireframeInput = forwardRef<HTMLInputElement, WireframeInputProps>(
   const [isFocused, setIsFocused] = useState(false);
 
   const inputClasses = cn(
-    'w-full transition-all duration-200',
-    {
-      'border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900': variant === 'default',
-      'border-0 bg-gray-100 dark:bg-gray-800': variant === 'filled',
-      'border-2 border-gray-300 dark:border-gray-600 bg-transparent': variant === 'outlined',
-      'border-0 bg-transparent': variant === 'minimal',
-    },
+    'w-full transition-all duration-200 glassmorphism-input',
     {
       'px-3 py-2 text-sm': size === 'sm',
       'px-4 py-3 text-base': size === 'md',
@@ -123,7 +159,7 @@ export const WireframeInput = forwardRef<HTMLInputElement, WireframeInputProps>(
     },
     `p-${padding}`,
     `m-${margin}`,
-    'rounded-md',
+    'rounded-xl backdrop-blur-md bg-white/30 dark:bg-slate-900/30 border border-white/30 dark:border-slate-800/30 shadow-lg',
     {
       'focus:ring-2 focus:ring-primary focus:border-primary': !error,
       'border-red-500 focus:ring-2 focus:ring-red-500': error,
@@ -188,13 +224,14 @@ export const WireframeInput = forwardRef<HTMLInputElement, WireframeInputProps>(
         )}
         
         {type === 'password' && (
-          <button
+          <ButtonColorful
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+            className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 h-7 w-7 min-w-0 min-h-0 flex items-center justify-center bg-white/40 dark:bg-slate-900/40 shadow-none border-none"
+            aria-label={showPassword ? 'مخفی کردن رمز' : 'نمایش رمز'}
           >
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </button>
+          </ButtonColorful>
         )}
       </div>
       
@@ -217,10 +254,7 @@ export const WireframeInput = forwardRef<HTMLInputElement, WireframeInputProps>(
 WireframeInput.displayName = 'WireframeInput';
 
 // Wireframe Textarea Component
-export const WireframeTextarea = forwardRef<HTMLTextAreaElement, WireframeInputProps & {
-  rows?: number;
-  resize?: 'none' | 'vertical' | 'horizontal' | 'both';
-}>(({
+export const WireframeTextarea = forwardRef<HTMLTextAreaElement, WireframeTextareaProps>(({
   placeholder,
   value,
   onChange,
@@ -244,13 +278,7 @@ export const WireframeTextarea = forwardRef<HTMLTextAreaElement, WireframeInputP
   const [isFocused, setIsFocused] = useState(false);
 
   const textareaClasses = cn(
-    'w-full transition-all duration-200',
-    {
-      'border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900': variant === 'default',
-      'border-0 bg-gray-100 dark:bg-gray-800': variant === 'filled',
-      'border-2 border-gray-300 dark:border-gray-600 bg-transparent': variant === 'outlined',
-      'border-0 bg-transparent': variant === 'minimal',
-    },
+    'w-full transition-all duration-200 glassmorphism-input',
     {
       'px-3 py-2 text-sm': size === 'sm',
       'px-4 py-3 text-base': size === 'md',
@@ -258,7 +286,7 @@ export const WireframeTextarea = forwardRef<HTMLTextAreaElement, WireframeInputP
     },
     `p-${padding}`,
     `m-${margin}`,
-    'rounded-md',
+    'rounded-xl backdrop-blur-md bg-white/30 dark:bg-slate-900/30 border border-white/30 dark:border-slate-800/30 shadow-lg',
     `resize-${resize}`,
     {
       'focus:ring-2 focus:ring-primary focus:border-primary': !error,
@@ -292,7 +320,7 @@ export const WireframeTextarea = forwardRef<HTMLTextAreaElement, WireframeInputP
         ref={ref}
         placeholder={placeholder}
         value={value}
-        onChange={onChange}
+  onChange={onChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
         disabled={isDisabled}
@@ -322,14 +350,7 @@ export const WireframeTextarea = forwardRef<HTMLTextAreaElement, WireframeInputP
 WireframeTextarea.displayName = 'WireframeTextarea';
 
 // Wireframe Select Component
-export const WireframeSelect = forwardRef<HTMLSelectElement, WireframeInputProps & {
-  options: Array<{
-    value: string;
-    label: string;
-    disabled?: boolean;
-  }>;
-  placeholder?: string;
-}>(({
+export const WireframeSelect = forwardRef<HTMLSelectElement, WireframeSelectProps>(({
   options,
   placeholder,
   value,
@@ -352,13 +373,7 @@ export const WireframeSelect = forwardRef<HTMLSelectElement, WireframeInputProps
   const [isFocused, setIsFocused] = useState(false);
 
   const selectClasses = cn(
-    'w-full transition-all duration-200',
-    {
-      'border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900': variant === 'default',
-      'border-0 bg-gray-100 dark:bg-gray-800': variant === 'filled',
-      'border-2 border-gray-300 dark:border-gray-600 bg-transparent': variant === 'outlined',
-      'border-0 bg-transparent': variant === 'minimal',
-    },
+    'w-full transition-all duration-200 glassmorphism-input',
     {
       'px-3 py-2 text-sm': size === 'sm',
       'px-4 py-3 text-base': size === 'md',
@@ -366,7 +381,7 @@ export const WireframeSelect = forwardRef<HTMLSelectElement, WireframeInputProps
     },
     `p-${padding}`,
     `m-${margin}`,
-    'rounded-md',
+    'rounded-xl backdrop-blur-md bg-white/30 dark:bg-slate-900/30 border border-white/30 dark:border-slate-800/30 shadow-lg',
     {
       'focus:ring-2 focus:ring-primary focus:border-primary': !error,
       'border-red-500 focus:ring-2 focus:ring-red-500': error,
@@ -398,7 +413,7 @@ export const WireframeSelect = forwardRef<HTMLSelectElement, WireframeInputProps
       <select
         ref={ref}
         value={value}
-        onChange={onChange}
+  onChange={onChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
         disabled={isDisabled}
@@ -461,7 +476,7 @@ export const WireframeCheckbox: React.FC<{
   className
 }) => {
   const checkboxClasses = cn(
-    'w-4 h-4 text-primary bg-gray-100 border-gray-300 rounded focus:ring-primary focus:ring-2',
+    'w-4 h-4 text-primary glassmorphism-input bg-white/30 dark:bg-slate-900/30 border border-white/30 dark:border-slate-800/30 rounded focus:ring-primary focus:ring-2 backdrop-blur-md',
     {
       'opacity-50 cursor-not-allowed': isDisabled,
     },
@@ -528,7 +543,7 @@ export const WireframeRadio: React.FC<{
   className
 }) => {
   const radioClasses = cn(
-    'w-4 h-4 text-primary bg-gray-100 border-gray-300 focus:ring-primary focus:ring-2',
+    'w-4 h-4 text-primary glassmorphism-input bg-white/30 dark:bg-slate-900/30 border border-white/30 dark:border-slate-800/30 focus:ring-primary focus:ring-2 rounded-full backdrop-blur-md',
     {
       'opacity-50 cursor-not-allowed': isDisabled,
     },

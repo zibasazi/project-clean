@@ -1,147 +1,94 @@
 import { NextRequest, NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.ADMIN_JWT_SECRET || 'admin_secret_key_2024';
-
-// Mock ads data - در پروژه واقعی از دیتابیس استفاده کنید
-const mockAds = [
+// Mock data for ads
+let ads = [
   {
     id: '1',
-    title: 'نیاز به خرید لپ‌تاپ برای کارهای گرافیکی',
-    description: 'به دنبال لپ‌تاپ مناسب برای کارهای طراحی و گرافیک هستم. ترجیحاً برند اپل یا ایسوس',
-    category: 'موبایل و تکنولوژی',
-    subcategory: 'کامپیوتر',
-    location: 'تهران',
-    budget: '15,000,000 تومان',
-    status: 'pending',
-    user: {
-      id: '1',
-      name: 'احمد محمدی',
-      email: 'ahmad@example.com',
-      avatar: '/avatars/ahmad.jpg'
-    },
+    title: 'فروش آپارتمان ۳ خوابه در تهران',
+    description: 'آپارتمان ۳ خوابه با بالکن و پارکینگ',
+    category: 'املاک',
+    subcategory: 'فروش آپارتمان',
+    city: 'تهران',
+    district: 'ونک',
+    price: 2500000000,
+    status: 'active',
+    user: 'user1',
+    images: ['image1.jpg', 'image2.jpg'],
     createdAt: '2024-01-15T10:30:00Z',
     updatedAt: '2024-01-15T10:30:00Z',
-    views: 45,
-    jumps: 3
+    featured: false,
+    views: 150,
+    contact: {
+      phone: '09123456789',
+      email: 'seller@example.com'
+    }
   },
   {
     id: '2',
-    title: 'فروش آپارتمان 120 متری در نیاوران',
-    description: 'آپارتمان 3 خوابه با بالکن و پارکینگ در منطقه نیاوران',
-    category: 'املاک و مستغلات',
-    subcategory: 'فروش مسکونی',
-    location: 'تهران',
-    budget: '8,500,000,000 تومان',
-    status: 'approved',
-    user: {
-      id: '2',
-      name: 'فاطمه احمدی',
-      email: 'fatemeh@example.com'
-    },
-    createdAt: '2024-01-14T15:20:00Z',
-    updatedAt: '2024-01-14T16:45:00Z',
-    views: 128,
-    jumps: 12
-  },
-  {
-    id: '3',
-    title: 'خدمات تعمیرات موبایل',
-    description: 'تعمیر انواع موبایل و تبلت با گارانتی',
-    category: 'خدمات',
-    subcategory: 'تعمیرات',
-    location: 'اصفهان',
-    budget: 'قابل مذاکره',
-    status: 'rejected',
-    user: {
-      id: '3',
-      name: 'علی رضایی',
-      email: 'ali@example.com'
-    },
-    createdAt: '2024-01-13T09:15:00Z',
-    updatedAt: '2024-01-13T11:30:00Z',
-    views: 23,
-    jumps: 1
+    title: 'نیاز به راننده تاکسی',
+    description: 'به دنبال راننده با تجربه برای تاکسی',
+    category: 'استخدام',
+    subcategory: 'راننده',
+    city: 'تهران',
+    district: 'مرکز',
+    price: 0,
+    status: 'active',
+    user: 'user2',
+    images: [],
+    createdAt: '2024-01-14T14:20:00Z',
+    updatedAt: '2024-01-14T14:20:00Z',
+    featured: true,
+    views: 89,
+    contact: {
+      phone: '09987654321',
+      email: 'company@example.com'
+    }
   }
 ];
 
-function verifyAdminToken(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-
-  const token = authHeader.substring(7);
-
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
-    return decoded;
-  } catch (error) {
-    return null;
-  }
-}
-
+// GET - دریافت لیست آگهی‌ها
 export async function GET(request: NextRequest) {
   try {
-    const admin = verifyAdminToken(request);
-    if (!admin) {
-      return NextResponse.json(
-        { message: 'دسترسی غیرمجاز' },
-        { status: 401 }
-      );
-    }
-
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status');
-    const category = searchParams.get('category');
-    const search = searchParams.get('search');
-    const sortBy = searchParams.get('sortBy') || 'newest';
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '10');
+    const status = searchParams.get('status');
+    const category = searchParams.get('category');
+    const city = searchParams.get('city');
+    const search = searchParams.get('search');
 
-    let filteredAds = [...mockAds];
+    let filteredAds = [...ads];
 
-    // Apply filters
-    if (status && status !== 'all') {
+    // فیلتر بر اساس وضعیت
+    if (status) {
       filteredAds = filteredAds.filter(ad => ad.status === status);
     }
 
-    if (category && category !== 'all') {
+    // فیلتر بر اساس دسته‌بندی
+    if (category) {
       filteredAds = filteredAds.filter(ad => ad.category === category);
     }
 
+    // فیلتر بر اساس شهر
+    if (city) {
+      filteredAds = filteredAds.filter(ad => ad.city === city);
+    }
+
+    // جستجو در عنوان و توضیحات
     if (search) {
       filteredAds = filteredAds.filter(ad => 
-        ad.title.toLowerCase().includes(search.toLowerCase()) ||
-        ad.description.toLowerCase().includes(search.toLowerCase()) ||
-        ad.user.name.toLowerCase().includes(search.toLowerCase())
+        ad.title.includes(search) || ad.description.includes(search)
       );
     }
 
-    // Apply sorting
-    filteredAds.sort((a, b) => {
-      switch (sortBy) {
-        case 'newest':
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        case 'oldest':
-          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        case 'views':
-          return b.views - a.views;
-        case 'jumps':
-          return b.jumps - a.jumps;
-        default:
-          return 0;
-      }
-    });
-
-    // Apply pagination
+    // صفحه‌بندی
     const startIndex = (page - 1) * limit;
     const endIndex = startIndex + limit;
     const paginatedAds = filteredAds.slice(startIndex, endIndex);
 
     return NextResponse.json({
-      ads: paginatedAds,
+      success: true,
+      data: paginatedAds,
       pagination: {
         page,
         limit,
@@ -151,107 +98,112 @@ export async function GET(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Get ads error:', error);
+    console.error('Error fetching ads:', error);
     return NextResponse.json(
-      { message: 'خطا در سرور' },
+      { success: false, message: 'خطا در دریافت آگهی‌ها' },
       { status: 500 }
     );
   }
 }
 
-export async function PUT(request: NextRequest) {
+// POST - ایجاد آگهی جدید
+export async function POST(request: NextRequest) {
   try {
-    const admin = verifyAdminToken(request);
-    if (!admin) {
-      return NextResponse.json(
-        { message: 'دسترسی غیرمجاز' },
-        { status: 401 }
-      );
-    }
+    const body = await request.json();
+    
+    const newAd = {
+      id: Date.now().toString(),
+      ...body,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      views: 0,
+      status: 'pending' // آگهی‌های جدید در حالت انتظار تایید
+    };
 
-    const { adId, action, reason } = await request.json();
-
-    if (!adId || !action) {
-      return NextResponse.json(
-        { message: 'شناسه آگهی و عملیات الزامی است' },
-        { status: 400 }
-      );
-    }
-
-    // Find ad in mock data
-    const adIndex = mockAds.findIndex(ad => ad.id === adId);
-    if (adIndex === -1) {
-      return NextResponse.json(
-        { message: 'آگهی یافت نشد' },
-        { status: 404 }
-      );
-    }
-
-    // Update ad status
-    mockAds[adIndex].status = action;
-    mockAds[adIndex].updatedAt = new Date().toISOString();
-
-    // Log admin action
-    console.log(`Admin ${admin.username} ${action} ad ${adId}${reason ? ` with reason: ${reason}` : ''}`);
+    ads.push(newAd);
 
     return NextResponse.json({
-      message: 'عملیات با موفقیت انجام شد',
-      ad: mockAds[adIndex]
+      success: true,
+      data: newAd,
+      message: 'آگهی با موفقیت ایجاد شد'
     });
 
   } catch (error) {
-    console.error('Update ad error:', error);
+    console.error('Error creating ad:', error);
     return NextResponse.json(
-      { message: 'خطا در سرور' },
+      { success: false, message: 'خطا در ایجاد آگهی' },
       { status: 500 }
     );
   }
 }
 
-export async function DELETE(request: NextRequest) {
+// PUT - به‌روزرسانی آگهی
+export async function PUT(request: NextRequest) {
   try {
-    const admin = verifyAdminToken(request);
-    if (!admin) {
-      return NextResponse.json(
-        { message: 'دسترسی غیرمجاز' },
-        { status: 401 }
-      );
-    }
+    const body = await request.json();
+    const { id, ...updateData } = body;
 
-    const { searchParams } = new URL(request.url);
-    const adId = searchParams.get('id');
-
-    if (!adId) {
-      return NextResponse.json(
-        { message: 'شناسه آگهی الزامی است' },
-        { status: 400 }
-      );
-    }
-
-    // Find ad in mock data
-    const adIndex = mockAds.findIndex(ad => ad.id === adId);
+    const adIndex = ads.findIndex(ad => ad.id === id);
     if (adIndex === -1) {
       return NextResponse.json(
-        { message: 'آگهی یافت نشد' },
+        { success: false, message: 'آگهی یافت نشد' },
         { status: 404 }
       );
     }
 
-    // Soft delete (mark as deleted)
-    mockAds[adIndex].status = 'deleted';
-    mockAds[adIndex].updatedAt = new Date().toISOString();
-
-    // Log admin action
-    console.log(`Admin ${admin.username} deleted ad ${adId}`);
+    ads[adIndex] = {
+      ...ads[adIndex],
+      ...updateData,
+      updatedAt: new Date().toISOString()
+    };
 
     return NextResponse.json({
+      success: true,
+      data: ads[adIndex],
+      message: 'آگهی با موفقیت به‌روزرسانی شد'
+    });
+
+  } catch (error) {
+    console.error('Error updating ad:', error);
+    return NextResponse.json(
+      { success: false, message: 'خطا در به‌روزرسانی آگهی' },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE - حذف آگهی
+export async function DELETE(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, message: 'شناسه آگهی الزامی است' },
+        { status: 400 }
+      );
+    }
+
+    const adIndex = ads.findIndex(ad => ad.id === id);
+    if (adIndex === -1) {
+      return NextResponse.json(
+        { success: false, message: 'آگهی یافت نشد' },
+        { status: 404 }
+      );
+    }
+
+    ads.splice(adIndex, 1);
+
+    return NextResponse.json({
+      success: true,
       message: 'آگهی با موفقیت حذف شد'
     });
 
   } catch (error) {
-    console.error('Delete ad error:', error);
+    console.error('Error deleting ad:', error);
     return NextResponse.json(
-      { message: 'خطا در سرور' },
+      { success: false, message: 'خطا در حذف آگهی' },
       { status: 500 }
     );
   }

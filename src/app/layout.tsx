@@ -1,6 +1,7 @@
 
 import type {Metadata} from 'next';
 import './globals.css';
+import '../styles/responsive.css';
 import { Toaster } from "@/components/ui/toaster";
 import { Vazirmatn, Space_Grotesk as SpaceGroteskFont } from 'next/font/google';
 import { AuthProvider } from '@/contexts/AuthContext';

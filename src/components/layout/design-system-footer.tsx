@@ -3,7 +3,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { SPACING, BORDER_RADIUS, SHADOWS } from '@/lib/design-tokens';
-import { typography } from '@/lib/typography-system';
+import { typography, TYPOGRAPHY_SCALE } from '@/lib/typography-system';
 import Link from 'next/link';
 import { Facebook, Twitter, Instagram, Linkedin, Youtube, Mail, Phone, MapPin } from 'lucide-react';
 

@@ -1,191 +1,50 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 
 export type Theme = 'light' | 'dark' | 'system';
 
-export interface ThemeConfig {
+interface ThemeContextType {
   theme: Theme;
+  setTheme: (theme: Theme) => void;
   systemTheme: 'light' | 'dark';
   resolvedTheme: 'light' | 'dark';
 }
 
-export function useTheme() {
+const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+
+const storageKey = 'theme';
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>('system');
   const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>('light');
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
 
-  // Get system theme
-  const getSystemTheme = useCallback(() => {
-    if (typeof window === 'undefined') return 'light';
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }, []);
-
-  // Resolve theme based on current setting
-  const resolveTheme = useCallback((currentTheme: Theme, currentSystemTheme: 'light' | 'dark') => {
-    if (currentTheme === 'system') {
-      return currentSystemTheme;
+  useEffect(() => {
+    // Get stored theme
+    const storedTheme = localStorage.getItem(storageKey) as Theme;
+    if (storedTheme && ['light', 'dark', 'system'].includes(storedTheme)) {
+      setTheme(storedTheme);
     }
-    return currentTheme;
+
+    // Listen for system theme changes
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    setSystemTheme(mediaQuery.matches ? 'dark' : 'light');
+
+    const handleChange = (e: MediaQueryListEvent) => {
+      setSystemTheme(e.matches ? 'dark' : 'light');
+    };
+
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
-  // Apply theme to document
-  const applyTheme = useCallback((newTheme: 'light' | 'dark') => {
-    if (typeof window === 'undefined') return;
-
+  useEffect(() => {
     const root = window.document.documentElement;
     root.classList.remove('light', 'dark');
-    root.classList.add(newTheme);
-    
-    // Update meta theme-color
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', newTheme === 'dark' ? '#1f2937' : '#ffffff');
-    }
-  }, []);
 
-  // Initialize theme
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme') as Theme;
-    const currentSystemTheme = getSystemTheme();
-    
-    if (savedTheme && ['light', 'dark', 'system'].includes(savedTheme)) {
-      setTheme(savedTheme);
-    }
-    
-    setSystemTheme(currentSystemTheme);
-  }, [getSystemTheme]);
-
-  // Update resolved theme when theme or system theme changes
-  useEffect(() => {
-    const newResolvedTheme = resolveTheme(theme, systemTheme);
-    setResolvedTheme(newResolvedTheme);
-    applyTheme(newResolvedTheme);
-  }, [theme, systemTheme, resolveTheme, applyTheme]);
-
-  // Listen for system theme changes
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    
-    const handleChange = (e: MediaQueryListEvent) => {
-      const newSystemTheme = e.matches ? 'dark' : 'light';
-      setSystemTheme(newSystemTheme);
-    };
-
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
-
-  // Set theme function
-  const setThemeValue = useCallback((newTheme: Theme) => {
-    setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
-  }, []);
-
-  // Toggle between light and dark
-  const toggleTheme = useCallback(() => {
-    if (theme === 'light') {
-      setThemeValue('dark');
-    } else if (theme === 'dark') {
-      setThemeValue('system');
-    } else {
-      setThemeValue('light');
-    }
-  }, [theme, setThemeValue]);
-
-  // Cycle through themes
-  const cycleTheme = useCallback(() => {
-    const themes: Theme[] = ['light', 'dark', 'system'];
-    const currentIndex = themes.indexOf(theme);
-    const nextIndex = (currentIndex + 1) % themes.length;
-    setThemeValue(themes[nextIndex]);
-  }, [theme, setThemeValue]);
-
-  return {
-    theme,
-    systemTheme,
-    resolvedTheme,
-    setTheme: setThemeValue,
-    toggleTheme,
-    cycleTheme,
-    isDark: resolvedTheme === 'dark',
-    isLight: resolvedTheme === 'light',
-    isSystem: theme === 'system'
-  };
-}
-
-// Theme provider component
-export interface ThemeProviderProps {
-  children: React.ReactNode;
-  defaultTheme?: Theme;
-  storageKey?: string;
-  attribute?: string;
-  enableSystem?: boolean;
-  disableTransitionOnChange?: boolean;
-}
-
-export function ThemeProvider({
-  children,
-  defaultTheme = 'system',
-  storageKey = 'theme',
-  attribute = 'class',
-  enableSystem = true,
-  disableTransitionOnChange = false
-}: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(defaultTheme);
-  const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>('light');
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const stored = localStorage.getItem(storageKey) as Theme;
-    if (stored && ['light', 'dark', 'system'].includes(stored)) {
-      setTheme(stored);
-    }
-  }, [storageKey]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const getSystemTheme = () => {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    };
-
-    setSystemTheme(getSystemTheme());
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = () => setSystemTheme(getSystemTheme());
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const root = window.document.documentElement;
     const resolvedTheme = theme === 'system' ? systemTheme : theme;
-
-    if (disableTransitionOnChange) {
-      const css = document.createElement('style');
-      css.appendChild(
-        document.createTextNode(
-          `*{-webkit-transition:none!important;-moz-transition:none!important;-o-transition:none!important;-ms-transition:none!important;transition:none!important}`
-        )
-      );
-      document.head.appendChild(css);
-
-      root.classList.remove('light', 'dark');
-      root.classList.add(resolvedTheme);
-
-      const _ = window.getComputedStyle(css).opacity;
-      document.head.removeChild(css);
-    } else {
-      root.classList.remove('light', 'dark');
-      root.classList.add(resolvedTheme);
-    }
-  }, [theme, systemTheme, disableTransitionOnChange]);
+    root.classList.add(resolvedTheme);
+  }, [theme, systemTheme]);
 
   const value = {
     theme,
@@ -198,10 +57,20 @@ export function ThemeProvider({
   };
 
   return (
-    <div data-theme={theme} data-resolved-theme={theme === 'system' ? systemTheme : theme}>
-      {children}
-    </div>
+    <ThemeContext.Provider value={value}>
+      <div data-theme={theme} data-resolved-theme={theme === 'system' ? systemTheme : theme}>
+        {children}
+      </div>
+    </ThemeContext.Provider>
   );
+}
+
+export function useTheme() {
+  const context = useContext(ThemeContext);
+  if (context === undefined) {
+    throw new Error('useTheme must be used within a ThemeProvider');
+  }
+  return context;
 }
 
 // Hook for theme-aware colors
@@ -212,36 +81,44 @@ export function useThemeColors() {
     light: {
       background: 'bg-white',
       foreground: 'text-gray-900',
-      muted: 'bg-gray-100',
+      muted: 'bg-gray-50',
       mutedForeground: 'text-gray-500',
       border: 'border-gray-200',
-      input: 'bg-white border-gray-300',
+      input: 'bg-white',
+      ring: 'ring-gray-950',
       primary: 'bg-blue-600',
       primaryForeground: 'text-white',
       secondary: 'bg-gray-100',
       secondaryForeground: 'text-gray-900',
+      destructive: 'bg-red-500',
+      destructiveForeground: 'text-white',
       accent: 'bg-gray-100',
       accentForeground: 'text-gray-900',
-      destructive: 'bg-red-600',
-      destructiveForeground: 'text-white',
-      ring: 'ring-blue-600'
+      popover: 'bg-white',
+      popoverForeground: 'text-gray-950',
+      card: 'bg-white',
+      cardForeground: 'text-gray-950',
     },
     dark: {
-      background: 'bg-gray-900',
-      foreground: 'text-white',
+      background: 'bg-gray-950',
+      foreground: 'text-gray-50',
       muted: 'bg-gray-800',
       mutedForeground: 'text-gray-400',
-      border: 'border-gray-700',
-      input: 'bg-gray-800 border-gray-600',
+      border: 'border-gray-800',
+      input: 'bg-gray-950',
+      ring: 'ring-gray-300',
       primary: 'bg-blue-600',
       primaryForeground: 'text-white',
       secondary: 'bg-gray-800',
-      secondaryForeground: 'text-gray-100',
-      accent: 'bg-gray-800',
-      accentForeground: 'text-gray-100',
-      destructive: 'bg-red-600',
+      secondaryForeground: 'text-gray-50',
+      destructive: 'bg-red-500',
       destructiveForeground: 'text-white',
-      ring: 'ring-blue-600'
+      accent: 'bg-gray-800',
+      accentForeground: 'text-gray-50',
+      popover: 'bg-gray-950',
+      popoverForeground: 'text-gray-50',
+      card: 'bg-gray-950',
+      cardForeground: 'text-gray-50',
     }
   };
 
@@ -249,45 +126,72 @@ export function useThemeColors() {
 }
 
 // Hook for theme-aware CSS variables
-export function useThemeVariables() {
+export function useThemeCSS() {
   const { resolvedTheme } = useTheme();
 
-  const variables = {
+  const cssVariables = {
     light: {
       '--background': '0 0% 100%',
       '--foreground': '222.2 84% 4.9%',
-      '--muted': '210 40% 98%',
-      '--muted-foreground': '215.4 16.3% 46.9%',
-      '--border': '214.3 31.8% 91.4%',
-      '--input': '214.3 31.8% 91.4%',
+      '--card': '0 0% 100%',
+      '--card-foreground': '222.2 84% 4.9%',
+      '--popover': '0 0% 100%',
+      '--popover-foreground': '222.2 84% 4.9%',
       '--primary': '221.2 83.2% 53.3%',
       '--primary-foreground': '210 40% 98%',
-      '--secondary': '210 40% 98%',
+      '--secondary': '210 40% 96%',
       '--secondary-foreground': '222.2 84% 4.9%',
-      '--accent': '210 40% 98%',
+      '--muted': '210 40% 96%',
+      '--muted-foreground': '215.4 16.3% 46.9%',
+      '--accent': '210 40% 96%',
       '--accent-foreground': '222.2 84% 4.9%',
       '--destructive': '0 84.2% 60.2%',
       '--destructive-foreground': '210 40% 98%',
-      '--ring': '221.2 83.2% 53.3%'
+      '--border': '214.3 31.8% 91.4%',
+      '--input': '214.3 31.8% 91.4%',
+      '--ring': '222.2 84% 4.9%',
     },
     dark: {
       '--background': '222.2 84% 4.9%',
       '--foreground': '210 40% 98%',
-      '--muted': '217.2 32.6% 17.5%',
-      '--muted-foreground': '215 20.2% 65.1%',
-      '--border': '217.2 32.6% 17.5%',
-      '--input': '217.2 32.6% 17.5%',
+      '--card': '222.2 84% 4.9%',
+      '--card-foreground': '210 40% 98%',
+      '--popover': '222.2 84% 4.9%',
+      '--popover-foreground': '210 40% 98%',
       '--primary': '217.2 91.2% 59.8%',
       '--primary-foreground': '222.2 84% 4.9%',
       '--secondary': '217.2 32.6% 17.5%',
       '--secondary-foreground': '210 40% 98%',
+      '--muted': '217.2 32.6% 17.5%',
+      '--muted-foreground': '215 20.2% 65.1%',
       '--accent': '217.2 32.6% 17.5%',
       '--accent-foreground': '210 40% 98%',
       '--destructive': '0 62.8% 30.6%',
       '--destructive-foreground': '210 40% 98%',
-      '--ring': '217.2 91.2% 59.8%'
+      '--border': '217.2 32.6% 17.5%',
+      '--input': '217.2 32.6% 17.5%',
+      '--ring': '224.3 76.3% 94.1%',
     }
   };
 
-  return variables[resolvedTheme];
+  return cssVariables[resolvedTheme];
+}
+
+// Utility function to toggle theme
+export function toggleTheme() {
+  const currentTheme = localStorage.getItem(storageKey) as Theme;
+  const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+  localStorage.setItem(storageKey, newTheme);
+  return newTheme;
+}
+
+// Utility function to get theme from localStorage
+export function getStoredTheme(): Theme {
+  const stored = localStorage.getItem(storageKey);
+  return (stored as Theme) || 'system';
+}
+
+// Utility function to set theme in localStorage
+export function setStoredTheme(theme: Theme) {
+  localStorage.setItem(storageKey, theme);
 }
